@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { chooseMode, openMyMenu, stored, setRoundLength } from './helpers.js';
+import { createRound, defaultState } from '../../src/engine.js';
+import { grantRewards, initializeRewards } from '../../src/rewards.js';
+import { chooseMode, openMyMenu, seedStoredState, stored, setRoundLength } from './helpers.js';
 
 async function stars(page) { return page.locator('.topbar .star-counter b').textContent(); }
 
@@ -70,7 +72,7 @@ test('头像一致，昵称保存且按文本显示，错题从我的菜单打�
   await expect(page.locator('.review-library')).toHaveCount(0);
 });
 
-test('认读星星去重、规则流水可查、贴纸展示与庆祝重播不再次发奖', async ({ page }) => {
+test('认读星星去重、规则流水可查、贴纸展示与收藏册定位不再次发奖', async ({ page }) => {
   await page.goto('/');
   await page.locator('[data-action="known"]').click();
   expect(await stars(page)).toBe('1');
@@ -89,9 +91,10 @@ test('认读星星去重、规则流水可查、贴纸展示与庆祝重播不�
   await expect(page.locator('[data-reward="hello-bunny"]')).toHaveClass(/unlocked/);
   await page.locator('[data-action="equip-reward"][data-id="hello-bunny"]').click();
   await expect(page.locator('[data-reward="hello-bunny"]')).toContainText('展示中');
-  await page.locator('[data-action="reward-detail"][data-id="hello-bunny"]').click();
-  await page.locator('[data-action="replay-reward"]').click();
-  await expect(page.locator('dialog .reward-notice')).toContainText('出发小兔');
+  const preview = page.getByRole('button', { name: '放大查看出发小兔', exact: true });
+  await preview.click();
+  await page.getByRole('button', { name: '在收藏册查看', exact: true }).click();
+  await expect(preview).toBeFocused();
   expect(await stars(page)).toBe('1');
   await page.locator('[data-action="close-dialog"]').click();
   await expect(page.locator('.garden-display')).toContainText('出发小兔');
@@ -127,6 +130,88 @@ test('答错重试可收获新题星，完成有效练习每日加星，错题�
   await page.locator('[data-action="close-dialog"]').click();
   await page.locator('[data-action="library-exit"]').click();
   await expect(page.locator('.garden-display')).toContainText('窗边小树苗');
+});
+
+test('错题复习底部奖励可收起和定位到收藏册，同一题只奖励一次独立改正', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const state = defaultState();
+  const round = createRound('rules', state, 10);
+  const [question] = round.questions;
+  initializeRewards(state);
+  grantRewards(state, { type: 'answer', question });
+  for (let index = 0; index < 7; index++) grantRewards(state, { type: 'answer', question: { id: `previous-answer-${index}` } });
+  state.rewards.pending = [];
+  state.mistakes = [{ question, attempts: 1, time: Date.now() }];
+  state.mode = 'rules';
+  state.sessions['rules:all:all:retroflex:10'] = round;
+  await seedStoredState(page, state);
+  await page.goto('/');
+  await openMyMenu(page, '[data-action="reward-collection"]');
+  const collection = page.getByRole('dialog', { name: '我的奖励收藏册' });
+  await collection.getByRole('button', { name: '徽章', exact: true }).click();
+  await collection.getByRole('button', { name: '关闭弹窗' }).click();
+
+  const review = page.getByRole('dialog', { name: '错题复习' });
+  const notice = review.locator('.reward-notice');
+  const wrong = question.options.find(option => option !== question.answer);
+  const answer = (container, value) => container.locator('[data-action="answer"]').filter({ has: page.getByText(value, { exact: true }) });
+  const corrections = async () => (await stored(page)).rewards.events.filter(event => event.kind === 'review');
+  const complete = review.getByRole('button', { name: '完成复习' });
+
+  await chooseMode(page, 'mistakes');
+  await answer(review, question.answer).click();
+  await expect(notice).toContainText('勇气小蘑菇');
+  await expect(notice).toHaveCSS('position', 'sticky');
+  await expect(notice).toHaveCSS('bottom', '0px');
+  await notice.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+  const dialogBounds = await review.boundingBox();
+  const noticeBounds = await notice.boundingBox();
+  const bottomGap = dialogBounds.y + dialogBounds.height - noticeBounds.y - noticeBounds.height;
+  expect(bottomGap).toBeGreaterThanOrEqual(0);
+  expect(bottomGap).toBeLessThan(35);
+
+  const acknowledge = notice.getByRole('button', { name: '知道了', exact: true });
+  const view = notice.getByRole('button', { name: '查看', exact: true });
+  await expect(acknowledge).toHaveCSS('text-decoration-line', 'underline');
+  await expect(view).toHaveCSS('background-color', 'rgb(241, 228, 189)');
+  expect((await acknowledge.boundingBox()).x).toBeLessThan((await view.boundingBox()).x);
+  await acknowledge.click();
+  await expect(notice).toContainText('窗边小树苗');
+  expect((await stored(page)).rewards.pending).toEqual(['garden-sprout']);
+
+  await view.click();
+  await expect(page.locator('#reward-detail-name')).toHaveText('窗边小树苗');
+  await page.getByRole('button', { name: '在收藏册查看', exact: true }).click();
+  await expect(collection.getByRole('button', { name: '全部', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const item = collection.getByRole('button', { name: '放大查看窗边小树苗', exact: true });
+  await expect(item).toBeFocused();
+  await expect(item).toBeInViewport({ ratio: 1 });
+  expect(await collection.locator('.collection-body').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await collection.getByRole('button', { name: '关闭弹窗' }).click();
+  await expect(complete).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await complete.click();
+  expect(await corrections()).toHaveLength(1);
+
+  await page.getByRole('button', { name: '返回课程' }).click();
+  await answer(page.locator('#main-content'), wrong).click();
+  for (const attempt of [1, 2]) {
+    await chooseMode(page, 'mistakes');
+    await answer(review, wrong).click();
+    if (attempt === 1) await answer(review, question.answer).click();
+    else await review.getByRole('button', { name: '跳过并看答案' }).click();
+    await expect(notice).toHaveCount(0);
+    await complete.click();
+    expect(await corrections()).toHaveLength(1);
+    expect((await stored(page)).mistakes.map(entry => entry.question.id)).toEqual([question.id]);
+    expect((await stored(page)).history.filter(entry => entry.name === '拼音学习 · 错题复习' && entry.correct === 0)).toHaveLength(attempt);
+  }
+
+  await chooseMode(page, 'mistakes');
+  await answer(review, question.answer).click();
+  await complete.click();
+  expect(await corrections()).toHaveLength(1);
+  expect((await stored(page)).mistakes).toHaveLength(0);
 });
 
 test('末项发奖和本节练习同时可见，减少动态效果生效，清空记录包含奖励昵称', async ({ page }) => {

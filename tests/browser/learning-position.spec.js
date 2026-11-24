@@ -2,9 +2,13 @@ import { test, expect } from '@playwright/test';
 import { chineseTopics } from '../../src/chinese-topics.js';
 import { mathTopics } from '../../src/math-topics.js';
 import { groups } from '../../src/data.js';
-import { hanziCategories, hanziLessons } from '../../src/hanzi-data.js';
+import { defaultState, questionPool } from '../../src/engine.js';
+import { topicDefaults } from '../../src/chinese-engine.js';
+import { hanziCategories, hanziLessons, hanziQuestions } from '../../src/hanzi-data.js';
+import { createHanziState } from '../../src/hanzi-engine.js';
 import { phonicsLessons } from '../../src/phonics-data.js';
-import { chooseLearningCategory, chooseMode, openMyMenu, selectPhonicsLesson, selectTopic, stored } from './helpers.js';
+import { phonicsQuestions } from '../../src/phonics-engine.js';
+import { chooseLearningCategory, chooseMode, openMyMenu, seedStoredState, selectPhonicsLesson, selectTopic, stored } from './helpers.js';
 
 async function expectPosition(page, index, total, practice = false) {
   const position = page.locator('#main-content .learning-position');
@@ -14,6 +18,63 @@ async function expectPosition(page, index, total, practice = false) {
   await expect(position).toHaveCSS('font-size', '12px');
   await expect(page.locator('.mini-progress, .ct-lesson-counter')).toHaveCount(0);
 }
+
+test('错题列表默认收起，组名旁可开练，复习卡按当前批次计数', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = defaultState();
+  const math = mathTopics[0];
+  state.mistakes = questionPool('rules').slice(0, 11).map(question => ({ question, attempts: 1, time: Date.now() }));
+  state.hanzi = { ...createHanziState(), mistakes: hanziQuestions.slice(0, 2).map(question => question.id) };
+  state.phonics.mistakes = phonicsQuestions.filter(question => question.kind === 'alphabet').slice(0, 2).map(question => question.id);
+  state.topics[math.id] = { ...topicDefaults(math), mistakes: math.questions.slice(0, 2).map(question => question.id) };
+  await seedStoredState(page, state);
+  await page.goto('/');
+  await openMyMenu(page, '[data-id="mistakes"]');
+
+  const review = page.getByRole('dialog', { name: '错题复习' });
+  const position = review.locator('.learning-position');
+  const close = review.getByRole('button', { name: '关闭弹窗' });
+  for (const { id, title, count } of [
+    { id: 'pinyin', title: '语文 / 拼音学习', count: 11 },
+    { id: 'hanzi-structure', title: '语文 / 汉字笔画与结构', count: 2 },
+    { id: 'phonics', title: '英语 / 自然拼读', count: 2 },
+    { id: math.id, title: `数学 / ${math.name}`, count: 2 },
+  ]) {
+    const group = page.locator(`.review-mistake-group[data-feature="${id}"]`);
+    const summary = group.locator('summary');
+    const practice = group.getByRole('button', { name: '练这组错题' });
+    const items = group.locator('.review-items');
+    await expect(summary).toContainText(`${count} 题`);
+    await expect(items).toBeHidden();
+    await expect(practice).toBeVisible();
+    const headingBounds = await summary.boundingBox();
+    const buttonBounds = await practice.boundingBox();
+    expect(buttonBounds.y).toBeCloseTo(headingBounds.y, 0);
+    await practice.click();
+    await expect(position).toHaveText(`第 1 / ${count} 题`);
+    await expect(review.locator('.review-detail-source')).toHaveCount(1);
+    await expect(review.locator('.dialog-heading .review-detail-source')).toHaveText(`${title} · 练习题`);
+    await expect(review.getByRole('button', { name: '返回错题本' })).toHaveCount(0);
+    await review.locator('.quiz-actions').getByRole('button', { name: '跳过并看答案' }).click();
+    await review.locator('.quiz-actions').getByRole('button', { name: '下一题' }).click();
+    await expect(position).toHaveText(`第 2 / ${count} 题`);
+    await close.click();
+    await expect(practice).toBeFocused();
+    await expect(items).toBeHidden();
+  }
+
+  const pinyin = page.locator('.review-mistake-group[data-feature="pinyin"]');
+  const summary = pinyin.locator('summary');
+  const item = pinyin.locator('[data-action="library-item"]').first();
+  await summary.press('Enter');
+  await expect(item).toBeVisible();
+  await item.click();
+  await expect(position).toHaveText('第 1 / 1 题');
+  await close.click();
+  await expect(item).toBeFocused();
+  await summary.click();
+  await expect(item).toBeHidden();
+});
 
 for (const subject of [{ id: 'chinese', topics: chineseTopics }, { id: 'math', topics: mathTopics }]) {
   for (const topic of subject.topics) {

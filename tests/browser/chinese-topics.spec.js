@@ -30,6 +30,7 @@ for (const topic of chineseTopics) {
     }
     await page.locator('[data-action="ct-known"]').click();
     await page.reload();
+    await page.locator('[data-action="ct-lesson"]').first().click();
     await page.locator('[data-action="ct-known"]').click();
     expect((await stored(page)).topics[topic.id].known).toHaveLength(1);
     await expect(page.locator('.star-counter b')).toHaveText('2');
@@ -145,6 +146,7 @@ test('字词主题在浏览器存储不可用时仍能学习、查字和作答',
   for (const topic of chineseTopics) {
     await selectTopic(page, topic.name);
     await page.locator('[data-action="ct-known"]').click();
+    await page.locator('[data-action="ct-lesson"]').first().click();
     await expect(page.locator('[data-action="ct-known"]')).toContainText('已经认识');
     await startCombinedPractice(page);
     await page.locator('[data-action="ct-skip"]').click();

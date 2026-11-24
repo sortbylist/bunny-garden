@@ -48,8 +48,10 @@ test('独立入口、自由切换、笔顺前后演示与刷新恢复，拼音�
 test('自评与奖励去重，所有结构与偏旁示例可直接访问', async ({ page }) => {
   await openHanzi(page);
   await page.locator('[data-action="hz-known"]').click();
+  await page.locator('[data-action="hz-previous"]').click();
   await page.locator('[data-action="hz-known"]').click();
   await page.reload();
+  await page.locator('[data-action="hz-previous"]').click();
   await page.locator('[data-action="hz-known"]').click();
   expect((await stored(page)).hanzi.known).toEqual(['stroke-horizontal']);
   await expect(page.locator('.star-counter b')).toHaveText('1');
@@ -135,6 +137,7 @@ test('本地存储不可用时仍可学习和答题', async ({ page }) => {
   });
   await openHanzi(page);
   await page.locator('[data-action="hz-known"]').click();
+  await page.locator('[data-action="hz-previous"]').click();
   await expect(page.locator('[data-action="hz-known"]')).toContainText('已经认识');
   await page.getByRole('tab', { name: '练习', exact: true }).click();
   await page.locator('[data-action="hz-skip"]').click();

@@ -80,7 +80,8 @@ export function topicQuizCard(topic, state) {
   const english = topic.subject === 'english';
   const waitingForAudio = english && question.clip && !state.heard && !round.revealed;
   const title = state.label || (round.scope === 'review' ? '错题复习' : topic.categories.find(category => category.id === round.scope)?.name || '综合');
-  return `<section class="hz-card ct-quiz quiz-card ct-sentence-card" aria-label="${topic.name}练习"><div class="hz-card-heading quiz-top"><h2 class="category-badge" data-activity-heading tabindex="-1">${icon('pen')}练习 · ${escape(title)}</h2>${learningPosition(round.index, round.questions.length, { practice: true })}${state.cardFavorite('question', question.id)}</div>
+  const position = state.position ?? learningPosition(round.index, round.questions.length, { practice: true });
+  return `<section class="hz-card ct-quiz quiz-card ct-sentence-card" aria-label="${topic.name}练习"><div class="hz-card-heading quiz-top"><h2 class="category-badge" data-activity-heading tabindex="-1">${icon('pen')}练习 · ${escape(title)}</h2>${position}${state.cardFavorite('question', question.id)}</div>
     ${question.passage ? readingPassage(question.passage, state.showPinyin, round.revealed ? question.evidence : []) : ''}
     ${question.display ? `<p class="ct-context">${english ? englishText(question.display) : read(question.display)}</p>` : ''}<h3 class="ct-prompt">${read(question.prompt)}</h3>
     ${english ? englishQuizAudio(question, round.revealed, state.heard, state.preview) : ''}
@@ -91,7 +92,7 @@ export function topicQuizCard(topic, state) {
         `hz-option answer-option${choice ? '' : learningTokenClass(option)} ${round.revealed && option === question.answer ? 'is-correct correct-answer' : round.selected === option ? 'is-wrong wrong-answer' : ''}`);
     }).join('')}</div>
     <div class="hz-feedback answer-feedback ${round.revealed && round.selected === question.answer ? 'success' : round.revealed || round.responses[round.index] ? 'warning' : ''}" role="status">${round.revealed ? `<strong>${round.selected === question.answer ? '答对啦！' : '先认识答案，再来练一练。'}</strong><p>${read(question.explanation)}</p>` : round.responses[round.index] ? `<strong>${question.clip ? '再听一次或先看答案。' : '再试一次。读一读题目，也可以先看答案。'}</strong>` : waitingForAudio ? '先听完题目，再选一个答案。' : '仔细观察，选一个答案。'}</div>
-    ${state.preview ? '' : `<div class="hz-actions quiz-actions">${control('learn', '回到学习')}${round.revealed ? control('advance', round.index === round.questions.length - 1 ? '查看本轮结果' : '下一题', '', 'solid-button') : control('skip', '先看答案', waitingForAudio ? 'disabled' : '')}</div>`}</section>`;
+    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${control('learn', '回到学习')}${round.revealed ? control('advance', round.index === round.questions.length - 1 ? '查看本轮结果' : '下一题', '', 'solid-button') : control('skip', '先看答案', waitingForAudio ? 'disabled' : '')}</div>`}</section>`;
 }
 
 export function dictionaryEntryCard(entry, read) {
@@ -148,14 +149,14 @@ export function handleTopicAction(root, topic, action, data) {
   if (action.startsWith('ct-activity-')) updateTopicActivity(topic, state, action.slice('ct-activity-'.length), data.value);
   if (action === 'ct-category' && topic.categories.some(item => item.id === data.id)) { state.category = data.id; state.lessonId = topic.lessons.find(item => item.category === data.id).id; state.view = 'learn'; }
   if (action === 'ct-lesson' && topic.lessons.some(item => item.id === data.id && item.category === state.category)) state.lessonId = data.id;
-  if (['ct-previous', 'ct-next'].includes(action)) {
-    const lessons = topic.lessons.filter(item => item.category === state.category);
-    const next = lessons[lessons.indexOf(lesson) + (action === 'ct-next' ? 1 : -1)];
-    if (next) state.lessonId = next.id;
-  }
   if (action === 'ct-known') {
     if (!state.known.includes(lesson.id)) state.known.push(lesson.id);
     outcome.reward = grantRewards(root, { type: 'recognize', item: { id: lesson.id, text: `${topic.name} · ${lesson.title}` } });
+  }
+  if (['ct-previous', 'ct-next', 'ct-known'].includes(action)) {
+    const lessons = topic.lessons.filter(item => item.category === state.category);
+    const next = lessons[lessons.indexOf(lesson) + (action === 'ct-previous' ? -1 : 1)];
+    if (next) state.lessonId = next.id;
   }
   if (action === 'ct-page' && data.id === 'learn') state.view = 'learn';
   if (action === 'ct-page' && data.id === 'practice') startTopicRound(topic, state, data.category, state.practiceLength, false);

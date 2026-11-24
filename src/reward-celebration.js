@@ -1,14 +1,14 @@
 import { rewardCatalog } from './rewards.js';
 import { rewardMotionArt } from './reward-viewer.js';
 
-const noticeDuration = 20_000;
+const starsNoticeDuration = 3_000;
+const rewardNoticeDuration = 5_000;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
-export function createRewardCelebration({ getState, persist, mainDialog, myTarget, playSound }) {
+export function createRewardCelebration({ getState, persist, mainDialog, myTarget, playSound, viewNotice }) {
   let notice = null;
   let timer = null;
   let closing = false;
-  let replay = null;
   let starsOnly = null;
   const starAmounts = new Map();
   const paused = () => document.hidden || mainDialog.open && ['collection-dialog', 'reward-help-dialog', 'reward-rules-dialog', 'reward-detail-dialog'].some(name => mainDialog.classList.contains(name));
@@ -20,26 +20,33 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
     if (notice?.tagName === 'DIALOG') notice.close();
     notice?.remove();
     notice = null;
-    replay = null;
   }
 
   function resume() {
     queueMicrotask(pump);
   }
 
+  function handleNoticeClick(event) {
+    const control = event.target.closest('button[data-action]');
+    if (!control) return;
+    event.stopPropagation();
+    if (control.dataset.action === 'reward-notice-view') viewNotice(control.dataset.id);
+    else if (control.dataset.action === 'dismiss-reward') dismiss();
+  }
+
   function pump() {
-    if (notice || closing || !replay && paused()) return;
+    if (notice || closing || paused()) return;
     const state = getState();
     const pending = state.rewards.pending;
-    const identifier = replay || pending[0];
+    const identifier = pending[0];
     const reward = rewardCatalog.find(item => item.id === identifier);
     if (!reward && !starsOnly) return;
     const gold = reward?.tier === 'gold';
     const animated = motion();
     const art = reward ? rewardMotionArt(reward, { animated, className: gold ? 'gold-prize' : '' }) : '<span class="reward-star-symbol" aria-hidden="true">★</span>';
     notice = document.createElement(gold ? 'dialog' : 'aside');
+    notice.addEventListener('click', handleNoticeClick);
     notice.dataset.rewardNotice = identifier || 'stars';
-    notice.dataset.replay = replay ? 'true' : 'false';
     const extra = reward ? starAmounts.get(identifier) || 0 : starsOnly;
     const retroactive = reward && state.rewards.unlockDetails[identifier]?.retroactive;
     const count = pending.length > 1 ? `还有 ${pending.length - 1} 件收获等着你` : '每一步成长，都值得庆祝';
@@ -51,16 +58,19 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
       notice.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
       notice.showModal();
       notice.querySelector('.gold-accept').focus();
-      if (!replay) playSound();
+      playSound();
     } else {
       notice.className = `reward-notice ${animated ? 'animate-reward' : ''}`;
       notice.setAttribute('role', 'status');
       notice.setAttribute('aria-live', 'polite');
       const viewReward = reward ? ` data-id="${reward.id}"` : '';
-      notice.innerHTML = `<div class="reward-confetti" aria-hidden="true">${Array.from({ length: 9 }, (_, index) => `<i style="--i:${index}"></i>`).join('')}</div>${art}<div class="reward-notice-copy"><strong>${reward ? `解锁了${escape(reward.name)}` : `收获 ${extra} 颗成长星`}</strong><p>${extra && reward ? `+${extra} 星 · ` : ''}${reward ? escape(reward.rule) : '认真尝试，值得庆祝'}</p><small>${retroactive ? '根据历史学习记录补发 · ' : ''}${reward ? count : ''}</small></div><button type="button" data-action="reward-notice-view"${viewReward} class="reward-notice-view">查看</button><button type="button" data-action="dismiss-reward" class="reward-notice-ack">知道了</button><button type="button" data-action="dismiss-reward" class="reward-notice-close" aria-label="收起奖励提示">×</button>`;
+      notice.innerHTML = `<div class="reward-confetti" aria-hidden="true">${Array.from({ length: 9 }, (_, index) => `<i style="--i:${index}"></i>`).join('')}</div>${art}<div class="reward-notice-copy"><strong>${reward ? `解锁了${escape(reward.name)}` : `收获 ${extra} 颗成长星`}</strong><p>${extra && reward ? `+${extra} 星 · ` : ''}${reward ? escape(reward.rule) : '认真尝试，值得庆祝'}</p><small>${retroactive ? '根据历史学习记录补发 · ' : ''}${reward ? count : ''}</small></div><button type="button" data-action="dismiss-reward" class="reward-notice-ack">知道了</button><button type="button" data-action="reward-notice-view"${viewReward} class="reward-notice-view">查看</button><button type="button" data-action="dismiss-reward" class="reward-notice-close" aria-label="收起奖励提示">×</button>`;
+      const overlay = mainDialog.open && !mainDialog.classList.contains('review-card-dialog');
+      if (overlay) notice.setAttribute('popover', 'manual');
       (mainDialog.open ? mainDialog : document.body).append(notice);
+      if (overlay) notice.showPopover();
     }
-    timer = setTimeout(() => dismiss({ animate: false }), noticeDuration);
+    timer = setTimeout(() => dismiss({ animate: false }), reward ? rewardNoticeDuration : starsNoticeDuration);
   }
 
   async function dismiss({ animate = true } = {}) {
@@ -80,8 +90,7 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
         { transform: `translate(${horizontal}px, ${vertical}px) scale(.08)`, opacity: 0 },
       ], { duration: 700, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
     }
-    if (current.dataset.replay === 'true') replay = null;
-    else if (identifier === 'stars') starsOnly = null;
+    if (identifier === 'stars') starsOnly = null;
     else {
       const rewards = getState().rewards;
       rewards.pending = rewards.pending.filter(id => id !== identifier);
@@ -97,10 +106,7 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
 
   function celebrate(result) {
     if (!result || !result.stars && !result.unlocked?.length) return;
-    if (result.replay) {
-      clear();
-      replay = result.unlocked[0];
-    } else if (result.unlocked?.length) {
+    if (result.unlocked?.length) {
       starAmounts.set(result.unlocked[0], result.stars || 0);
       starsOnly = null;
     } else if (!getState().rewards.pending.length && !notice) starsOnly = result.stars;

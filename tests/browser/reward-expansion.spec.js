@@ -6,6 +6,12 @@ import { openMyMenu, selectTopic, seedStoredState as seed, setRoundLength, store
 
 function fresh() { const state = defaultState(); initializeRewards(state); return state; }
 
+async function pauseRewardClock(page) {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 60_000);
+}
+
 test('收藏总则、分类和特例帮助支持摘要、全文、返回焦点与未解锁范围', async ({ page }) => {
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
@@ -51,10 +57,11 @@ test('从领奖提示打开预览，关闭后直接返回学习页并继续奖�
   const state = fresh();
   for (let index = 0; index < 10; index++) grantRewards(state, { type: 'answer', question: { id: `queued-${index}` } });
   await seed(page, state);
-  await page.clock.install();
+  await pauseRewardClock(page);
   await page.goto('/');
   await expect(page.locator('.reward-notice')).toContainText('好奇放大镜');
   await page.getByRole('button', { name: '知道了', exact: true }).click();
+  await page.clock.runFor(250);
   await expect(page.locator('.reward-notice')).toContainText('知识纸飞机');
   await expect(page.locator('.reward-notice .reward-plane')).toHaveCSS('animation-name', 'viewer-plane-orbit');
   await page.locator('.reward-notice-view').click();
@@ -71,7 +78,7 @@ test('从领奖提示打开预览，关闭后直接返回学习页并继续奖�
   await expect(plane).toHaveCSS('animation-name', 'none');
   await page.locator('[data-viewer-action="motion"]').click();
   await expect(plane).toHaveCSS('animation-name', 'viewer-plane-orbit');
-  await page.clock.runFor(20_000);
+  await page.clock.runFor(6_000);
   await expect(page.locator('#reward-detail-name')).toBeVisible();
   await expect(page.locator('.reward-notice')).toHaveCount(0);
   await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
@@ -95,7 +102,7 @@ test('星星提示的查看打开星星明细', async ({ page }) => {
   const state = fresh();
   state.rewards.unlocks['hello-bunny'] = Date.now();
   await seed(page, state);
-  await page.clock.install();
+  await pauseRewardClock(page);
   await page.goto('/');
   await page.locator('[data-action="known"]').click();
   const notice = page.locator('[data-reward-notice="stars"]');
@@ -103,40 +110,46 @@ test('星星提示的查看打开星星明细', async ({ page }) => {
   await notice.getByRole('button', { name: '查看', exact: true }).click();
   const ledger = page.getByRole('dialog', { name: '每颗星星，都有来处' });
   await expect(notice).toHaveCount(0);
-  await page.clock.runFor(20_000);
+  await page.clock.runFor(4_000);
   await expect(ledger.locator('.reward-ledger')).toContainText('第一次认识：a');
   await ledger.getByRole('button', { name: '关闭弹窗' }).click();
   await expect(notice).toHaveCount(0);
+  await page.locator('[data-action="known"]').click();
+  await expect(notice).toContainText('收获 1 颗成长星');
+  await page.clock.runFor(2_000);
+  await expect(notice).toBeVisible();
+  await page.clock.runFor(1_100);
+  await expect(notice).toHaveCount(0);
 });
 
-test('普通提示悬停和聚焦时仍在 20 秒自动收起并继续下一件', async ({ page }) => {
+test('普通收藏奖励悬停和聚焦时仍在 5 秒自动收起并继续下一件', async ({ page }) => {
   const state = fresh();
   for (let index = 0; index < 10; index++) grantRewards(state, { type: 'answer', question: { id: `automatic-${index}` } });
   await seed(page, state);
-  await page.clock.install();
+  await pauseRewardClock(page);
   await page.goto('/');
   const notice = page.locator('.reward-notice');
   await expect(notice).toContainText('好奇放大镜');
   await notice.hover();
   await notice.getByRole('button', { name: '查看', exact: true }).focus();
-  await page.clock.runFor(19_000);
+  await page.clock.runFor(4_000);
   await expect(notice).toContainText('好奇放大镜');
   await page.clock.runFor(1_300);
   await expect(notice).toContainText('知识纸飞机');
 });
 
-test('金牌颁奖显示 20 秒后自动收起并继续队列', async ({ page }) => {
+test('金牌颁奖显示 5 秒后自动收起并继续队列', async ({ page }) => {
   const state = fresh();
   state.rewards.unlocks['stage-math-1-gold'] = Date.now();
   state.rewards.pending = ['stage-math-1-gold'];
   await seed(page, state);
-  await page.clock.install();
+  await pauseRewardClock(page);
   await page.goto('/');
   const gold = page.locator('.gold-celebration');
   await expect(gold).toBeVisible();
-  await page.clock.runFor(19_000);
+  await page.clock.runFor(4_999);
   await expect(gold).toBeVisible();
-  await page.clock.runFor(1_300);
+  await page.clock.runFor(251);
   await expect(gold).toHaveCount(0);
   await expect(page.locator('.reward-notice')).toContainText('金色向日葵');
 });
@@ -170,7 +183,6 @@ test('数学普通本节练习自动判定完成，刷新后保留小节成果',
   await page.getByRole('button', { name: '数学', exact: true }).click();
   await selectTopic(page, '数的认识', 'math');
   await page.locator('[data-action="ct-known"]').click();
-  await page.locator('[data-action="ct-next"]').click();
   await page.locator('[data-action="ct-known"]').click();
   const shortcut = page.getByRole('tab', { name: '练习', exact: true });
   const sectionId = `math-numbers/${await shortcut.getAttribute('data-category')}`;

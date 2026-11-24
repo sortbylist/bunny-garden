@@ -57,6 +57,8 @@ test('音频失败可转文字学习，口语自评独立记录，320px 无整�
   await expect(page.getByRole('heading', { name: '情景口语' })).toBeVisible();
   await expect(page.getByRole('list', { name: '示范对话' })).toContainText('Can I borrow your pencil, please?');
   await page.getByRole('button', { name: '我能说啦' }).click();
+  await expect(page.locator('.learning-position b')).toHaveText('2');
+  await page.locator('[data-action="ct-previous"]').click();
   await expect(page.getByRole('button', { name: /已自评能说/ })).toHaveAttribute('aria-pressed', 'true');
   expect((await topicState(page, 'english-speaking')).round).toBeNull();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

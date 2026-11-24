@@ -78,7 +78,11 @@
 .reward-ledger li strong{font-size:14px;font-weight:500;overflow-wrap:anywhere}
 .reward-ledger li small{display:block;font-size:12px;line-height:1.7;color:#af98a8;margin-top:7px}
 .reward-ledger li b{color:#b59a53;font-size:18px;white-space:nowrap}
-.collection-dialog{width:min(880px,calc(100% - 32px))}
+.collection-dialog{--collection-padding:27px;width:min(880px,calc(100% - 32px));padding:0;overflow:hidden}
+.collection-dialog[open]{display:flex;flex-direction:column}
+.collection-dialog>.dialog-heading{flex:none;margin:0;padding:12px var(--collection-padding);border-bottom:1px solid #eadfe6}
+.collection-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px var(--collection-padding) var(--collection-padding)}
+@media(max-width:760px){.collection-dialog{--collection-padding:22px}}
 .collection-intro{display:flex;align-items:center;gap:15px;justify-content:space-between;flex-wrap:wrap}
 .collection-intro p{font-size:16px;line-height:1.8}
 .collection-intro>div>span{display:block;color:#a48b9b;font-size:13px;line-height:1.8;margin-top:7px}
@@ -93,7 +97,7 @@
 .reward-kind{font-size:11px;color:#a38e6d;min-height:20px}
 .reward-card .reward-art{margin:8px 0 12px;width:115px;height:115px}
 .reward-preview-trigger{padding:0;border:0;border-radius:22px;background:transparent;cursor:zoom-in}
-.reward-preview-trigger:hover{background:#f5ecd7}
+.reward-preview-trigger:is(:hover,:focus){background:#f5ecd7}
 .reward-preview-trigger:not(:disabled):active{transform:none}
 .reward-preview-trigger,.garden-display .equipped-item{position:relative}
 .reward-motion-hint{display:none}
@@ -131,7 +135,7 @@
 .reward-notice-copy{min-width:0;flex:1}
 .reward-notice strong{font-size:15px;line-height:1.6}
 .reward-notice p{font-size:12px;line-height:1.8;margin-top:4px}
-.reward-notice-view{font-size:13px;color:#987149;text-decoration:underline;min-height:44px;padding:5px}
+.reward-notice-ack{font-size:13px;color:#987149;text-decoration:underline;min-height:44px;padding:5px}
 .reward-notice-close{position:absolute;right:-8px;top:-10px;width:29px;height:29px;background:#fff9ed;border:1px solid #e0ca9e;border-radius:50%;color:#b19b72}
 .reward-notice-close .icon{height:14px;width:14px}
 .reward-confetti{position:absolute;pointer-events:none;inset:0;overflow:visible;display:none}
@@ -140,7 +144,9 @@
 .reward-confetti i{position:absolute;width:7px;height:13px;border-radius:3px;left:calc(9% + var(--i)*10%);top:25%;background:#d3b8d6;opacity:0;animation:reward-spark .9s calc(var(--i)*.035s) ease-out}
 .reward-confetti i:nth-child(3n){background:#dfb566}
 .reward-confetti i:nth-child(3n + 1){background:#a4be93}
-dialog .reward-notice{position:sticky;bottom:0;left:auto;transform:none;width:100%;margin-top:20px;box-shadow:0 -3px 15px #866b7715}
+dialog:has(>.reward-notice[popover]){anchor-name:--reward-dialog}
+.reward-notice[popover]{position-anchor:--reward-dialog;top:68px;top:max(68px,calc(anchor(top,0px) + 68px));bottom:auto;margin:0;overflow:visible}
+.review-card-dialog>.reward-notice{position:sticky;bottom:0;left:auto;transform:none;width:100%;margin-top:20px;box-shadow:0 -3px 15px #866b7715}
 .no-reward-motion .play-selector-toggle .icon{transition:none}
 .records-grid span{font-size:14px}
 .history-list li{font-size:15px}
@@ -179,7 +185,7 @@ dialog .reward-notice{position:sticky;bottom:0;left:auto;transform:none;width:10
 .reward-scope li{padding:8px 0;font-size:13px;line-height:1.8}
 .reward-scope li span{display:block;color:#9d8696;font-size:12px}
 .reward-notice small{display:block;font-size:11px;color:#a08c71;margin-top:4px}
-.reward-notice-ack{min-width:52px;min-height:44px;font-size:12px;border-radius:9px;background:#f1e4bd;color:#816942;padding:7px}
+.reward-notice-view{min-width:52px;min-height:44px;font-size:12px;border-radius:9px;background:#f1e4bd;color:#816942;padding:7px}
 .reward-star-symbol{font-size:36px;color:#d6ae49}
 .gold-celebration{inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;padding:32px 20px;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 42%,#fff6d9 0%,#f9eacb 42%,#eed9bc 100%);overflow:hidden;color:#785522;text-align:center}
 .gold-celebration[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
@@ -204,7 +210,7 @@ dialog .reward-notice{position:sticky;bottom:0;left:auto;transform:none;width:10
 @keyframes gold-rays-turn{to{transform:rotate(360deg)}}
 @keyframes gold-sparkle{from{opacity:.2;transform:translateY(10px) scale(.7)}to{opacity:.8;transform:translateY(-10px) scale(1.1)}}
 @media(pointer:coarse){.reward-help-button::after{inset:-9px}}
-@media(max-width:760px){.collection-filters{gap:6px}.collection-filter{padding:10px 12px}.reward-notice{flex-wrap:wrap}.reward-notice-ack{margin-left:auto}.gold-celebration[open]{gap:10px}.gold-celebration p{font-size:14px}.gold-close{right:12px;top:12px}}
+@media(max-width:760px){.collection-filters{gap:6px}.collection-filter{padding:10px 12px}.reward-notice{flex-wrap:wrap}.reward-notice-ack{font-size:12px}.reward-notice-view{margin-left:auto}.gold-celebration[open]{gap:10px}.gold-celebration p{font-size:14px}.gold-close{right:12px;top:12px}}
 @media(max-width:760px){.reward-notice>.reward-motion-art{width:51px;height:51px}}
 @media(prefers-reduced-motion:reduce){.gold-motion .gold-rays,.gold-motion .gold-sparkles i{animation:none!important}}
 @media(max-width:760px){.play-mode-group-1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}.play-mode-group-1 h3{margin-bottom:0;align-self:center}.play-mode-group-1 .play-mode-buttons{grid-column:1/-1;grid-row:2}.play-mode-group-1 .play-selector-toggle{grid-column:2;grid-row:1}}

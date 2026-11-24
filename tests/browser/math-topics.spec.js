@@ -81,6 +81,7 @@ test('数学自评、首次成绩、刷新、错题复习和学习记录完整�
   await selectTopic(page, topic.name, 'math');
   await page.locator('[data-action="ct-known"]').click();
   const stars = await page.locator('.star-counter b').textContent();
+  await page.locator('[data-action="ct-lesson"]').first().click();
   await page.locator('[data-action="ct-known"]').click();
   await expect(page.locator('.star-counter b')).toHaveText(stars);
   await page.locator('[data-action="ct-activity-example"]').click();

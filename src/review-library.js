@@ -111,7 +111,7 @@ function records(state, topics, subject, topicById) {
     <section class="review-panel"><h2>练习记录</h2>${days.size ? [...days].map(([day, entries]) => `<section class="review-day"><h3>${escape(day)}</h3><ul class="history-list">${entries.map(entry => `<li><span>${escape(entry.name)}<small>${subjectLabels[entry.subject]}</small></span><b>${entry.correct} / ${entry.total}<small>${entry.skipped === undefined ? '首次答对' : `首次答对 · 跳过 ${entry.skipped} 题`}</small></b></li>`).join('')}</ul></section>`).join('') : '<p>完成一轮练习后，成绩会出现在这里。</p>'}</section>`;
 }
 
-export function renderLibrary(view, filters, state, topics, topicById) {
+export function renderLibrary(view, filters, state, topics, topicById, expandedGroups) {
   const items = view === 'records' ? [] : libraryItems(view, state, topics, topicById);
   const bySubject = items.filter(item => filters.subject === 'all' || item.subject === filters.subject);
   const themes = new Map(bySubject.map(item => [item.feature, item.source]));
@@ -128,10 +128,19 @@ export function renderLibrary(view, filters, state, topics, topicById) {
   const filtered = byTheme.filter(item => (filters.section === 'all' || item.section === filters.section)
     && (filters.type === 'all' || item.type === filters.type));
   const groups = groupBy(filtered, item => view === 'mistakes' ? item.source : '');
-  const lists = [...groups].map(([source, entries]) => `<section class="review-panel">
-    ${source ? `<div class="review-group"><h2>${escape(source)} <small>${entries.length} 题</small></h2>${action('library-review-group', entries.length > reviewBatchSize ? `开始复习 · ${reviewBatchSize} 题` : '练这组错题', 'pen', `data-id="${escape(entries[0].feature)}"`)}</div>` : ''}
-    <ul class="review-items">${entries.map(item => `<li><button type="button" data-action="library-item" data-ref="${encodeURIComponent(item.ref)}"><span><strong>${escape(item.title)}</strong><small>${item.type === 'learn' ? '学习卡' : '练习题'}${source ? '' : ` · ${escape(item.source)}`}</small></span>${icon('chevron')}</button></li>`).join('')}</ul>
-  </section>`).join('');
+  const lists = [...groups].map(([source, entries]) => {
+    const list = `<ul class="review-items">${entries.map(item => `<li><button type="button" data-action="library-item" data-ref="${encodeURIComponent(item.ref)}"><span><strong>${escape(item.title)}</strong><small>${item.type === 'learn' ? '学习卡' : '练习题'}${source ? '' : ` · ${escape(item.source)}`}</small></span>${icon('chevron')}</button></li>`).join('')}</ul>`;
+    if (!source) return `<section class="review-panel">${list}</section>`;
+    const feature = entries[0].feature;
+    const practice = action('library-review-group', entries.length > reviewBatchSize ? `开始复习 · ${reviewBatchSize} 题` : '练这组错题', 'pen', `data-id="${escape(feature)}"`, 'outline-button review-group-practice');
+    return `<section class="review-panel review-mistake-group" data-feature="${escape(feature)}">
+      <details class="lesson-details"${expandedGroups.has(feature) ? ' open' : ''}>
+        <summary>${escape(source)} <span class="review-group-count">${entries.length} 题</span></summary>
+        ${list}
+      </details>
+      ${practice}
+    </section>`;
+  }).join('');
   return `<section class="review-library" aria-labelledby="library-title">
     ${action('library-exit', '返回课程', 'book', '', 'outline-button review-return')}
     <div class="page-heading"><div><h1 id="library-title">${libraryTitles[view]}</h1><p>${descriptions[view]}</p></div></div>

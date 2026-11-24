@@ -3,11 +3,12 @@ import { defaultState } from '../../src/engine.js';
 import { initializeRewards } from '../../src/rewards.js';
 import { openMyMenu, seedStoredState, stored } from './helpers.js';
 
-async function seed(page, { obtained = [], animations = true, equipped = {} } = {}) {
+async function seed(page, { obtained = [], animations = true, equipped = {}, pending = [] } = {}) {
   const state = defaultState();
   initializeRewards(state);
   for (const id of obtained) state.rewards.unlocks[id] = Date.now();
   Object.assign(state.rewards.equipped, equipped);
+  state.rewards.pending = pending;
   state.settings.animations = animations;
   await seedStoredState(page, state);
 }
@@ -62,6 +63,9 @@ test('成长花园与个人空间的佩戴物品可播放动效，关闭后返�
   await page.keyboard.press('Escape');
   await expect(page.locator('.profile-dialog')).toBeVisible();
   await expect(profileItem).toBeFocused();
+  await profileItem.click();
+  await page.getByRole('button', { name: '在收藏册查看', exact: true }).click();
+  await expect(page.getByRole('button', { name: '放大查看出发小兔', exact: true })).toBeFocused();
   expect(await savedRewards(page)).toEqual(before);
 });
 
@@ -83,7 +87,7 @@ test('所有物品正常彩色展示，只有已获得物品盖印，未获得�
   await expect(page.locator('.reward-detail-dialog')).toBeVisible();
   await expect(page.locator('.reward-preview-status')).toContainText('尚未获得');
   await expect(page.locator('.reward-detail-progress')).toContainText('0 / 6');
-  await expect(page.locator('[data-action="replay-reward"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '在收藏册查看', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '返回收藏册', exact: true })).toHaveCount(0);
   const rotation = page.getByRole('slider', { name: '旋转芽芽种子' });
   await page.getByRole('button', { name: '向右旋转', exact: true }).click();
@@ -140,13 +144,15 @@ test('小兔、风车、飞行物品与金牌使用各自动效，预览不发�
   }
   await page.locator('[data-action="reward-filter"][data-id="medal"]').click();
   const trigger = page.locator('.reward-preview-trigger').last();
+  const content = page.locator('.collection-body');
   await trigger.scrollIntoViewIfNeeded();
-  const scroll = await page.locator('.collection-dialog').evaluate(element => element.scrollTop);
+  const scroll = await content.evaluate(element => element.scrollTop);
+  expect(scroll).toBeGreaterThan(0);
   await trigger.click();
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-action="reward-filter"][data-id="medal"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(trigger).toBeFocused();
-  expect(await page.locator('.collection-dialog').evaluate(element => element.scrollTop)).toBeCloseTo(scroll, 0);
+  expect(await content.evaluate(element => element.scrollTop)).toBeCloseTo(scroll, 0);
   expect(await savedRewards(page)).toEqual(before);
 });
 
@@ -305,20 +311,60 @@ for (const viewport of [{ width: 1440, height: 1100 }, { width: 390, height: 844
   });
 }
 
-test('主题徽章在花园、收藏卡片、大图和颁奖中使用同一学习图标', async ({ page }) => {
-  await seed(page, { obtained: ['topic-hanzi-structure'], equipped: { badge: 'topic-hanzi-structure' } });
+test('主题徽章共用学习图标，从花园和分类详情定位到收藏册预览', async ({ page }) => {
+  const id = 'topic-hanzi-structure';
+  await seed(page, { obtained: [id], equipped: { badge: id }, pending: [id] });
   await page.goto('/');
-  const gardenIcon = page.locator('.garden-display .reward-topic-icon');
+  const gardenItem = page.locator('.garden-display [data-action="equipped-reward-preview"]');
+  const gardenIcon = gardenItem.locator('.reward-topic-icon');
   await expect(gardenIcon).toHaveAttribute('data-icon', 'pen');
   const expected = await gardenIcon.innerHTML();
-  await openMyMenu(page, '[data-action="reward-collection"]');
-  const cardIcon = page.locator('[data-reward="topic-hanzi-structure"] .reward-topic-icon');
-  expect(await cardIcon.innerHTML()).toEqual(expected);
-  await page.locator('[data-action="reward-detail"][data-id="topic-hanzi-structure"]').click();
-  expect(await page.locator('.reward-viewer .reward-topic-icon').innerHTML()).toEqual(expected);
-  await page.locator('[data-action="replay-reward"]').click();
-  expect(await page.locator('.reward-notice .reward-topic-icon').innerHTML()).toEqual(expected);
+  const notice = page.locator('.reward-notice');
+  expect(await notice.locator('.reward-topic-icon').innerHTML()).toEqual(expected);
+  await notice.getByRole('button', { name: '知道了', exact: true }).click();
+  const before = await savedRewards(page);
+  const collection = page.getByRole('dialog', { name: '我的奖励收藏册' });
+  const preview = collection.locator(`[data-action="reward-detail"][data-id="${id}"]`);
+  const all = collection.getByRole('button', { name: '全部', exact: true });
+  const badge = collection.getByRole('button', { name: '徽章', exact: true });
+  await gardenItem.click();
+  for (const source of ['花园', '徽章分类']) {
+    expect(await page.locator('.reward-viewer .reward-topic-icon').innerHTML(), source).toEqual(expected);
+    await page.getByRole('button', { name: '在收藏册查看', exact: true }).click();
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
+    await expect(preview).toBeFocused();
+    await expect(preview).toBeInViewport({ ratio: 1 });
+    expect(await collection.locator('.collection-body').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    expect(await preview.locator('.reward-topic-icon').innerHTML()).toEqual(expected);
+    if (source === '花园') {
+      await badge.click();
+      await expect(badge).toHaveAttribute('aria-pressed', 'true');
+      await preview.click();
+    }
+  }
+  expect(await savedRewards(page)).toEqual(before);
 });
+
+for (const width of [390, 1440]) {
+  test(`奖励收藏册在 ${width}px 从分隔线下方滚动，标题和关闭按钮固定`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await openCollection(page);
+    const collection = page.getByRole('dialog', { name: '我的奖励收藏册' });
+    const header = collection.locator('.dialog-heading');
+    const content = collection.locator('.collection-body');
+    const close = header.getByRole('button', { name: '关闭弹窗' });
+    const initial = await header.boundingBox();
+    expect((await content.boundingBox()).y).toBeCloseTo(initial.y + initial.height, 0);
+    expect(initial.width).toBeCloseTo(await collection.evaluate(element => element.clientWidth), 0);
+    await content.evaluate(element => { element.scrollTop = element.scrollHeight; });
+    expect(await content.evaluate(element => element.scrollTop)).toBeGreaterThan(500);
+    expect(await collection.evaluate(element => element.scrollTop)).toBe(0);
+    expect((await header.boundingBox()).y).toBeCloseTo(initial.y, 0);
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await close.click();
+    await expect(collection).toBeHidden();
+  });
+}
 
 test('预览中可以查看未获得奖牌的条件，返回后继续操作且不消费待颁奖队列', async ({ page }) => {
   await page.goto('/');

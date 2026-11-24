@@ -10,8 +10,12 @@
 .review-panel{margin:0 0 14px;padding:18px;background:#fffdfb;border:1px solid #e8d9e1;border-radius:16px}
 .review-panel h2{font-size:1.15rem;margin:0 0 10px}
 .review-group h2{margin:0}
-.review-group h2 small{font-weight:normal}
 .review-group{justify-content:space-between;margin-bottom:10px}
+.review-mistake-group{--review-group-practice-width:9rem;position:relative;padding-block:6px}
+.review-mistake-group>.lesson-details{margin:0}
+.review-mistake-group summary{min-height:44px;padding-inline-end:calc(var(--review-group-practice-width) + 10px);color:var(--ui-button-text);font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.review-group-count{margin-inline-start:6px;color:var(--ui-feedback-text);font-size:14px;font-weight:400;white-space:nowrap}
+.review-group-practice{position:absolute;inset-block-start:6px;inset-inline-end:18px;inline-size:var(--review-group-practice-width);min-height:44px;padding-inline:8px}
 .review-items,.review-progress{list-style:none;padding:0;margin:0}
 .review-items li+li,.review-progress li+li{border-top:1px solid #eadfe6}
 .review-items button{width:100%;min-height:56px;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;font:inherit;color:inherit;border:0;border-radius:9px;background:transparent;padding:10px;cursor:pointer}
@@ -23,9 +27,10 @@
 .review-card-dialog{width:min(850px,calc(100% - 24px));max-width:none}
 .review-card-dialog .study-card,.review-card-dialog .quiz-card,.review-card-dialog .ph-card{margin:0;width:100%;min-width:0}
 .review-detail-source{margin:0 0 12px;color:#806575}
+.dialog-heading .review-detail-source{margin:3px 0 0;font-size:14px;line-height:1.7}
 .review-detail-meta{margin-top:14px}
 .review-detail-actions{margin:0 0 14px}
 .review-detail-actions:last-child{margin-bottom:0}
 .ph-modes{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
 .ph-modes>div>strong{display:block;margin-bottom:7px;font-size:.9rem;color:#755969}
-@media(max-width:760px){.review-library{margin-top:14px}.review-filters .review-filter-picker{flex:1 1 136px}.review-panel{padding:12px}.review-card-dialog .quiz-card,.review-card-dialog .study-card{padding:16px}}
+@media(max-width:760px){.review-library{margin-top:14px}.review-filters .review-filter-picker{flex:1 1 136px}.review-panel{padding:12px}.review-mistake-group{padding-block:6px}.review-group-practice{inset-inline-end:12px}.review-card-dialog .quiz-card,.review-card-dialog .study-card{padding:16px}}

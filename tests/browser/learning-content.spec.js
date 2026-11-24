@@ -29,7 +29,7 @@ test('词语分类新增六类，扩充词卡可学习、自评并恢复进度',
   await page.getByRole('button', { name: '博物馆', exact: true }).click();
   await page.locator('[data-action="ct-known"]').click();
   await page.reload();
-  await expect(page.locator('.ct-lesson-intro h3')).toHaveAttribute('aria-label', '博物馆');
+  await expect(page.locator('.ct-lesson-intro h3')).toHaveAttribute('aria-label', '体育馆');
   expect((await stored(page)).topics['word-categories'].known).toContain('word-categories:lesson:博物馆');
 });
 

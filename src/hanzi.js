@@ -68,12 +68,13 @@ export function hanziQuizCard(state) {
   const response = round.responses[round.index];
   const sample = strokes.find(item => item.id === question.strokeId);
   const title = state.label || (round.scope === 'review' ? '错题复习' : hanziCategories.find(category => category.id === round.scope)?.name || '综合');
-  return `<section class="hz-card hz-quiz quiz-card" aria-label="汉字练习"><div class="hz-card-heading quiz-top"><h2 class="category-badge" data-activity-heading tabindex="-1">${icon('pen')}练习 · ${escape(title)}</h2>${learningPosition(round.index, round.questions.length, { practice: true })}${state.cardFavorite('question', question.id)}</div>
+  const position = state.position ?? learningPosition(round.index, round.questions.length, { practice: true });
+  return `<section class="hz-card hz-quiz quiz-card" aria-label="汉字练习"><div class="hz-card-heading quiz-top"><h2 class="category-badge" data-activity-heading tabindex="-1">${icon('pen')}练习 · ${escape(title)}</h2>${position}${state.cardFavorite('question', question.id)}</div>
     <h3 class="question-prompt">${read(question.prompt)}</h3>
     ${sample ? writingGrid([sample], 1, '待辨认的笔画，请观察形状') : `<div class="hz-question-character">${question.display}</div>`}
     <div class="hz-options answer-grid">${question.options.map((option, index) => control('answer', learningAnswerLabel(index, read(option)), `data-value="${escape(option)}" aria-label="${escape(option)}" ${round.revealed || state.passive ? 'disabled' : ''}`, `hz-option answer-option${learningTokenClass(option)} ${round.revealed && option === question.answer ? 'is-correct correct-answer' : round.selected === option ? 'is-wrong wrong-answer' : ''}`)).join('')}</div>
     <div class="hz-feedback answer-feedback ${round.revealed && round.selected === question.answer ? 'success' : round.revealed || response ? 'warning' : ''}" role="status">${round.revealed ? `<strong>${round.selected === question.answer ? '答对啦！' : '先认识答案，再来练一练。'}</strong><p>${read(question.explanation)}</p>` : response ? '<strong>再试一次，你可以的。</strong><p>也可以先看答案，再回到学习卡观察。</p>' : '仔细观察，选一个答案。'}</div>
-    ${state.preview ? '' : `<div class="hz-actions quiz-actions">${control('learn', '回到学习')}${round.revealed ? control('advance', round.index === round.questions.length - 1 ? '查看本轮结果' : '下一题', '', 'solid-button') : control('skip', '先看答案')}</div>`}
+    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${control('learn', '回到学习')}${round.revealed ? control('advance', round.index === round.questions.length - 1 ? '查看本轮结果' : '下一题', '', 'solid-button') : control('skip', '先看答案')}</div>`}
   </section>`;
 }
 
@@ -109,18 +110,18 @@ export function handleHanziAction(root, action, data) {
     const next = hanziLessons.find(item => item.id === data.id && item.category === state.category);
     if (next) { state.lessonId = next.id; state.strokeStep = 0; }
   }
-  if (['hz-previous', 'hz-next'].includes(action)) {
+  if (action === 'hz-known') {
+    if (!state.known.includes(lesson.id)) state.known.push(lesson.id);
+    outcome.reward = grantRewards(root, { type: 'recognize', item: { id: `hanzi:${lesson.id}`, text: `汉字学习 · ${lesson.title}` } });
+  }
+  if (['hz-previous', 'hz-next', 'hz-known'].includes(action)) {
     const items = hanziLessons.filter(item => item.category === state.category);
-    const next = items[items.indexOf(lesson) + (action === 'hz-next' ? 1 : -1)];
+    const next = items[items.indexOf(lesson) + (action === 'hz-previous' ? -1 : 1)];
     if (next) { state.lessonId = next.id; state.strokeStep = 0; }
   }
   if (action.startsWith('hz-stroke-') && lesson.strokes) {
     const next = action === 'hz-stroke-next' ? state.strokeStep + 1 : action === 'hz-stroke-previous' ? state.strokeStep - 1 : action === 'hz-stroke-jump' ? Number(data.index) : 0;
     if (Number.isInteger(next)) state.strokeStep = Math.max(0, Math.min(lesson.strokes.length, next));
-  }
-  if (action === 'hz-known') {
-    if (!state.known.includes(lesson.id)) state.known.push(lesson.id);
-    outcome.reward = grantRewards(root, { type: 'recognize', item: { id: `hanzi:${lesson.id}`, text: `汉字学习 · ${lesson.title}` } });
   }
   if (action === 'hz-page' && data.id === 'learn') state.view = 'learn';
   if (action === 'hz-page' && data.id === 'practice') startHanziRound(state, data.category, state.practiceLength, false);

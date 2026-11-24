@@ -9,23 +9,41 @@ const paint = locator => locator.evaluate(element => {
   return Object.fromEntries(['backgroundColor', 'borderColor', 'borderRadius', 'boxShadow', 'fontSize', 'fontWeight', 'padding', 'minHeight'].map(property => [property, style[property]]));
 });
 
-for (const [topic, prefix] of [['查字典', 'ct'], ['汉字笔画与结构', 'hz']]) {
-  test(`${topic}统一按钮后仍可标记、翻页和开始本节练习`, async ({ page }) => {
+for (const [subject, topic, prefix] of [
+  ['chinese', '查字典', 'ct'],
+  ['chinese', '汉字笔画与结构', 'hz'],
+  ['math', '数的认识', 'ct'],
+  ['english', '主题词汇', 'ct'],
+]) {
+  test(`${topic}自评后自动前进，刷新恢复位置，末项保留本节练习`, async ({ page }) => {
     await page.goto('/');
-    await selectTopic(page, topic);
+    if (subject !== 'chinese') await chooseSubject(page, subject);
+    await selectTopic(page, topic, subject);
+    if (prefix === 'hz') {
+      await page.locator('.nav-tabs [data-action="hz-category"][data-id="order"]').click();
+      await page.locator('[data-action="hz-stroke-next"]').click();
+    }
     const known = page.locator(`[data-action="${prefix}-known"]`);
+    const lessons = page.locator(`[data-action="${prefix}-lesson"]`);
+    const previous = page.locator(`[data-action="${prefix}-previous"]`);
+    const position = page.locator('.learning-position b');
+    await expect(position).toHaveText('1');
     await expect(known).toHaveAttribute('aria-pressed', 'false');
     await known.click();
+    await expect(position).toHaveText('2');
+    await expect(known).toHaveAttribute('aria-pressed', 'false');
+    if (prefix === 'hz') await expect(page.locator('[data-action="hz-stroke-previous"]')).toBeDisabled();
+    await page.reload();
+    await expect(position).toHaveText('2');
+    await previous.click();
     await expect(known).toHaveAttribute('aria-pressed', 'true');
     await expect(known).toContainText('已经认识啦');
-    await page.reload();
+    await expect(previous).toBeDisabled();
+    await lessons.last().click();
+    await known.click();
+    await expect(lessons.last()).toHaveAttribute('aria-pressed', 'true');
     await expect(known).toHaveAttribute('aria-pressed', 'true');
-    await page.locator(`[data-action="${prefix}-next"]`).click();
-    await expect(known).toHaveAttribute('aria-pressed', 'false');
-    await page.locator(`[data-action="${prefix}-previous"]`).click();
-    await expect(known).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator(`[data-action="${prefix}-previous"]`)).toBeDisabled();
-    await page.getByRole('tab', { name: '练习', exact: true }).click();
+    await page.locator(`.card-navigation [data-action="${prefix}-start"]`).click();
     await expect(page.locator(prefix === 'ct' ? '.ct-quiz' : '.hz-quiz')).toBeVisible();
   });
 }

@@ -64,7 +64,7 @@ test('换学科后仍能查看原收藏和另一科错题，复习后续做原�
   await expect(page.locator('.review-items button')).toHaveCount(0);
 
   await openMyMenu(page, '[data-id="mistakes"]');
-  await expect(page.locator('.review-group')).toHaveCount(2);
+  await expect(page.locator('.review-mistake-group')).toHaveCount(2);
   const theme = page.locator('#library-filter-feature');
   const section = page.locator('#library-filter-section');
   await theme.click();
