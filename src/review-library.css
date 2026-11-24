@@ -1,5 +1,7 @@
 .review-library{max-width:980px;margin:25px auto 40px}
 .review-library .page-heading{margin:10px 0 20px}
+.review-library .review-return{font-size:16px}
+.review-return .icon{width:18px;height:18px}
 .review-filters,.review-group,.review-detail-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .review-filters{margin-bottom:14px}
 .review-filters .review-filter-picker{position:relative;flex:0 1 220px}

@@ -133,7 +133,7 @@ export function renderLibrary(view, filters, state, topics, topicById) {
     <ul class="review-items">${entries.map(item => `<li><button type="button" data-action="library-item" data-ref="${encodeURIComponent(item.ref)}"><span><strong>${escape(item.title)}</strong><small>${item.type === 'learn' ? '学习卡' : '练习题'}${source ? '' : ` · ${escape(item.source)}`}</small></span>${icon('chevron')}</button></li>`).join('')}</ul>
   </section>`).join('');
   return `<section class="review-library" aria-labelledby="library-title">
-    ${action('library-exit', '返回课程', 'book', '', 'text-button')}
+    ${action('library-exit', '返回课程', 'book', '', 'outline-button review-return')}
     <div class="page-heading"><div><h1 id="library-title">${libraryTitles[view]}</h1><p>${descriptions[view]}</p></div></div>
     <div class="review-filters" role="group" aria-label="筛选">
     ${filterPicker('subject', '学科', Object.entries(subjectLabels), filters.subject)}

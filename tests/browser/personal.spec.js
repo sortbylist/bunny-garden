@@ -62,6 +62,12 @@ test('头像一致，昵称保存且按文本显示，错题从我的菜单打�
   await openMyMenu(page, '[data-id="mistakes"]');
   await expect(page.locator('#library-title')).toHaveText('错题本');
   await expect(page.locator('.my-menu')).not.toHaveAttribute('open', '');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const returnButton = page.getByRole('button', { name: '返回课程' });
+  await expect(returnButton).toHaveCSS('font-size', '16px');
+  expect((await returnButton.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await returnButton.click();
+  await expect(page.locator('.review-library')).toHaveCount(0);
 });
 
 test('认读星星去重、规则流水可查、贴纸展示与庆祝重播不再次发奖', async ({ page }) => {
