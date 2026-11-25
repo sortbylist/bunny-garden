@@ -126,8 +126,8 @@ export function advancePhonicsRound(state, round, name, now = Date.now(), lesson
   if (first >= 0) { round.index = first; return true; }
   for (const id of round.ids) round.responses[id] ??= { answer: null, correct: false, skipped: true, time: now };
   round.finished = true;
+  round.finishedAt = now;
   state.history.push({ id: round.id, name, time: now, ...(lessonId ? { lessonId } : {}), ...phonicsStats(round) });
-  state.history = state.history.slice(-100);
   return true;
 }
 
@@ -174,10 +174,11 @@ export function normalizePhonicsState(saved) {
           if (question.kind === 'spelling' && typeof round.drafts?.[id] === 'string') clean.drafts[id] = round.drafts[id].slice(0, 40);
         }
         clean.finished = clean.ids.length > 0 && clean.ids.every(id => phonicsQuestionComplete(clean, id) && clean.responses[id]) && round.finished === true;
+        if (Number.isFinite(round.finishedAt)) clean.finishedAt = round.finishedAt;
         state.sessions[key] = clean;
       }
     }
-    state.history = Array.isArray(saved.history) ? saved.history.filter(entry => entry && typeof entry.name === 'string' && Number.isFinite(entry.time) && Number.isInteger(entry.total) && entry.total > 0 && entry.total <= 20 && Number.isInteger(entry.correct) && entry.correct >= 0 && entry.correct <= entry.total && Number.isInteger(entry.skipped) && entry.skipped >= 0 && entry.skipped <= entry.total - entry.correct).slice(-100) : [];
+    state.history = Array.isArray(saved.history) ? saved.history.filter(entry => entry && typeof entry.name === 'string' && Number.isFinite(entry.time) && Number.isInteger(entry.total) && entry.total > 0 && entry.total <= 20 && Number.isInteger(entry.correct) && entry.correct >= 0 && entry.correct <= entry.total && Number.isInteger(entry.skipped) && entry.skipped >= 0 && entry.skipped <= entry.total - entry.correct) : [];
     if (saved.reviews && typeof saved.reviews === 'object') {
       state.reviews = Object.fromEntries(Object.entries(saved.reviews).filter(([id, review]) => phonicsQuestionById.has(id) && Number.isInteger(review?.success) && review.success >= 0 && review.success <= 3 && Number.isFinite(review.due)));
     }

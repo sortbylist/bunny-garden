@@ -131,16 +131,15 @@ export function handleHanziAction(root, action, data) {
   if (action === 'hz-learn') state.view = 'learn';
   if (['hz-answer', 'hz-skip'].includes(action)) {
     const result = answerHanzi(state, action === 'hz-skip' ? null : data.value);
-    if (result?.correct) {
-      outcome.correct = true;
-      outcome.reward = grantRewards(root, { type: 'answer', question: result.question, reviewed: result.reviewed });
+    if (result) {
+      outcome.correct = result.correct;
+      outcome.reward = grantRewards(root, { type: 'answer', ...result });
     }
   }
   if (action === 'hz-advance') {
     const history = advanceHanziRound(state);
     if (history) {
       root.history.push(history);
-      root.history = root.history.slice(-100);
       outcome.reward = grantRewards(root, { type: 'round', topicId: 'hanzi-structure', questions: state.round.questions, responses: state.round.responses, mode: 'hanzi-structure', name: history.name, total: history.total, answered: state.round.responses.filter(response => response && !response.skipped).length });
     }
   }

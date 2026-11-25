@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultState } from '../src/engine.js';
-import { rewardCatalog, initializeRewards, grantRewards, recordMastery, refreshRewards, rewardProgress, rewardStats, equipReward } from '../src/rewards.js';
+import { rewardCatalog, initializeRewards, grantRewards, recordMastery, refreshRewards, rewardProgress, rewardStats, equipReward, claimReward } from '../src/rewards.js';
 import { rewardTopics, rewardStages, rewardSections, phonicsRewardModules, sectionProgress } from '../src/reward-curriculum.js';
 import { rewardHelp } from '../src/reward-help.js';
 import { subjects } from '../src/data.js';
@@ -20,7 +20,8 @@ function completeSection(rewards, section) {
 }
 
 test('目录包含中间里程碑、三科主题与五套奖牌，标识唯一，摘要不超过100字', () => {
-  assert.equal(new Set(rewardCatalog.map(reward => reward.id)).size, 88);
+  assert.equal(new Set(rewardCatalog.map(reward => reward.id)).size, rewardCatalog.length);
+  assert.deepEqual(['animals', 'monsters', 'weapons'].map(series => rewardCatalog.filter(reward => reward.series === series).length), [44, 46, 26]);
   assert.deepEqual(rewardCatalog.filter(reward => reward.id.startsWith('solved-')).map(reward => reward.target), [50, 75, 100, 150, 200, 250, 300]);
   assert.equal(rewardCatalog.filter(reward => reward.type === 'medal').length, 15);
   assert.deepEqual(rewardStages.filter(stage => stage.subject === 'english').map(stage => stage.id), ['english-1']);
@@ -56,7 +57,7 @@ test('所有主题徽章复用学习入口图标，汉字结构用笔，英语�
   assert.equal(rewardCatalog.find(item => item.topicId === 'hanzi-structure').icon, 'pen');
 });
 
-test('后加90题徽章追溯100题历史，只补发一次且不增加星星', context => {
+test('后加90题徽章从零开始，近期答题仅用于去重', context => {
   const state = fresh();
   for (let index = 0; index < 100; index++) grantRewards(state, { type: 'answer', question: { id: `historical-${index}` } }, date);
   const stars = rewardStats(state.rewards).stars;
@@ -64,11 +65,15 @@ test('后加90题徽章追溯100题历史，只补发一次且不增加星星', 
   rewardCatalog.push(lateReward);
   context.after(() => rewardCatalog.splice(rewardCatalog.indexOf(lateReward), 1));
   initializeRewards(state, date);
-  assert.ok(state.rewards.unlocks[lateReward.id]);
-  assert.equal(state.rewards.unlockDetails[lateReward.id].retroactive, true);
+  assert.equal(state.rewards.unlocks[lateReward.id], undefined);
+  assert.equal(rewardProgress(state.rewards, lateReward).value, 0);
   initializeRewards(state, date);
-  assert.equal(state.rewards.pending.filter(id => id === lateReward.id).length, 1);
   assert.equal(rewardStats(state.rewards).stars, stars);
+  const repeated = state.rewards.events.find(event => event.kind === 'solve').id.slice(6);
+  grantRewards(state, { type: 'answer', question: { id: repeated } }, date);
+  assert.equal(rewardProgress(state.rewards, lateReward).value, 0);
+  grantRewards(state, { type: 'answer', question: { id: 'fresh-after-release' } }, date);
+  assert.equal(rewardProgress(state.rewards, lateReward).value, 1);
 });
 
 test('小节必须同时学习确认和独立80%，重试正确不能覆盖首次失败，轮次不能拼接', () => {
@@ -140,19 +145,85 @@ test('三色花圃按三科主题徽章计算，不以答题徽章或奖牌替�
   assert.equal(rewards.unlocks['garden-three-colors'], undefined);
   for (const subject of ['chinese', 'math', 'english']) {
     const topic = rewardTopics.find(item => item.subject === subject && !item.phonics);
-    rewards.unlocks[`topic-${topic.id}`] = date.getTime();
+    rewards.claims.push(`topic-${topic.id}`);
+    assert.equal(claimReward(rewards, `topic-${topic.id}`, date.getTime()), true);
   }
   refreshRewards(rewards);
   assert.ok(rewards.unlocks['garden-three-colors']);
 });
 
-test('旧英语认识和可证明答对记录补发，重复初始化不重复发星，缺失证据不虚构', () => {
+test('启动不把曾经作答和自评状态补发为奖励', () => {
   const state = fresh();
-  const english = { known: ['word-map'], sessions: { old: { ids: ['rule-1', 'rule-2'], responses: { 'rule-1': { answer: 'zed' } }, views: {} } } };
-  initializeRewards(state, date, english);
-  assert.equal(rewardStats(state.rewards).learned, 1);
-  assert.equal(rewardStats(state.rewards).solved, 1);
+  state.phonics.known = ['word-map'];
+  initializeRewards(state, date);
+  assert.equal(rewardStats(state.rewards).learned, 0);
+  assert.equal(rewardStats(state.rewards).solved, 0);
   assert.equal(Object.keys(state.rewards.mastery).length, 0);
-  initializeRewards(state, date, english);
-  assert.equal(rewardStats(state.rewards).stars, 2);
+  assert.equal(rewardStats(state.rewards).stars, 0);
+});
+
+test('按实际发生时间保留重复明细，过期后不扣旧进度', () => {
+  const state = fresh();
+  const reward = rewardCatalog.find(item => item.id === 'paper-plane');
+  const action = { type: 'answer', question: { id: 'same-question' } };
+  const later = days => new Date(date.getTime() + days * 86_400_000);
+  assert.equal(grantRewards(state, action, date).stars, 1);
+  assert.equal(grantRewards(state, action, later(30)).stars, 0);
+  assert.equal(state.rewards.events.filter(event => event.kind === 'solve').length, 2);
+  assert.equal(grantRewards(state, action, later(91)).stars, 0);
+  assert.equal(rewardProgress(state.rewards, reward).value, 1);
+  initializeRewards(state, later(182));
+  assert.equal(state.rewards.events.length, 0);
+  assert.equal(rewardProgress(state.rewards, reward).value, 1);
+  assert.equal(grantRewards(state, action, later(182)).stars, 1);
+  assert.equal(rewardProgress(state.rewards, reward).value, 2);
+});
+
+test('已达标的课程奖启动时待领，点击一次后保留，无追加历史发奖', () => {
+  const state = fresh();
+  const topic = rewardTopics.find(item => item.id === 'math-multiplication');
+  const id = `topic-${topic.id}`;
+  for (const section of topic.sections) completeSection(state.rewards, section);
+  initializeRewards(state, date);
+  assert.ok(state.rewards.claims.includes(id));
+  assert.equal(state.rewards.claimNotice, true);
+  assert.equal(state.rewards.unlocks[id], undefined);
+  assert.equal(state.rewards.pending.length, 0);
+  grantRewards(state, { type: 'answer', question: { id: 'any-other' } }, date);
+  assert.equal(state.rewards.unlocks[id], undefined);
+  assert.equal(claimReward(state.rewards, id, date.getTime()), true);
+  assert.equal(claimReward(state.rewards, id, date.getTime()), false);
+  initializeRewards(state, date);
+  assert.ok(state.rewards.unlocks[id]);
+  assert.ok(!state.rewards.claims.includes(id));
+});
+
+test('达标复习每天推进一只动物，每个有效练习日推进一只怪物', () => {
+  const state = fresh();
+  const section = [...rewardSections.values()].find(item => item.subject === 'math');
+  completeSection(state.rewards, section);
+  const questions = section.questionIds.slice(0, 5).map(id => ({ id }));
+  const action = { type: 'round', topicId: section.topicId, sectionId: section.id, questions, responses: questions.map(() => ({ correct: true })), mode: 'math-numbers', total: 5, answered: 5 };
+  const first = grantRewards(state, action, date);
+  assert.ok(first.unlocked.includes('world-chicken'));
+  assert.ok(first.unlocked.includes('world-slime'));
+  assert.deepEqual(grantRewards(state, action, date).unlocked, []);
+  const next = grantRewards(state, action, new Date(date.getTime() + 86_400_000));
+  assert.ok(next.unlocked.includes('world-pig'));
+  assert.ok(next.unlocked.includes('world-creeper'));
+});
+
+test('每件方块奖励使用独立的贴纸插画，钻石镐追加在武器系列末尾', () => {
+  const worldRewards = rewardCatalog.filter(reward => reward.art.startsWith('world-'));
+  const drawings = new Set();
+  for (const reward of worldRewards) {
+    const output = rewardArt(reward.art);
+    assert.match(output, /^<svg class="reward-art world-art/);
+    assert.match(output, /fill="#fffaf0" stroke="#fff"/);
+    const drawing = output.replace(/ data-subject="[^"]+"/, '');
+    assert.ok(!drawings.has(drawing), reward.id);
+    drawings.add(drawing);
+  }
+  assert.equal(drawings.size, 118);
+  assert.equal(worldRewards.filter(reward => reward.series === 'weapons').at(-1).id, 'world-diamond-pickaxe');
 });

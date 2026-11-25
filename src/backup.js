@@ -1,5 +1,7 @@
 import { dataVersion, decodeLearningData, encodeLearningData, isRecord } from './learning-data.js';
 import { writeLearningData } from './storage.js';
+import { markImportedMigrationSources, supportsDataVersion } from './storage-migrations.js';
+import { initializeRewards, pruneRewardDetails } from './rewards.js';
 
 export const backupFormat = 'bunny-learning-garden';
 export const backupVersion = dataVersion;
@@ -21,7 +23,7 @@ export function backupFilename(date) {
   return `小兔学习乐园-完整备份-${timestamp}.json`;
 }
 
-export function parseBackup(text) {
+function readBackup(text) {
   if (typeof text !== 'string' || new TextEncoder().encode(text).byteLength > maxBackupBytes) {
     throw new Error('备份文件过大，请选择不超过 20 MB 的 JSON 备份。');
   }
@@ -29,18 +31,23 @@ export function parseBackup(text) {
   try { backup = JSON.parse(text.replace(/^\uFEFF/, '')); }
   catch { throw new Error('无法读取 JSON，请选择由小兔学习乐园导出的备份文件。'); }
   if (!isRecord(backup) || backup.format !== backupFormat) throw new Error('这不是小兔学习乐园的备份文件。');
-  if (backup.version !== backupVersion || backup.data?.version !== dataVersion) {
+  if (!supportsDataVersion(backup.version) || backup.data?.version !== backup.version) {
     throw new Error('不支持此备份版本，本机记录未修改。');
   }
   if (typeof backup.producerVersion !== 'string' || typeof backup.exportedAt !== 'string' ||
       !Number.isFinite(Date.parse(backup.exportedAt)) || Object.keys(backup).length !== 5) {
     throw new Error('备份信息格式有误，本机记录未修改。');
   }
-  decodeLearningData(backup.data);
-  return backup;
+  return { backup, state: decodeLearningData(backup.data) };
+}
+
+export function parseBackup(text) {
+  return readBackup(text).backup;
 }
 
 export function createBackup(state, date = new Date(), producerVersion = appVersion) {
+  if (!state.rewards) initializeRewards(state, date);
+  pruneRewardDetails(state, date.getTime());
   const text = JSON.stringify({
     format: backupFormat,
     version: backupVersion,
@@ -53,10 +60,11 @@ export function createBackup(state, date = new Date(), producerVersion = appVers
 }
 
 export function restoreBackup(storage, backup) {
-  const checked = parseBackup(JSON.stringify(backup));
+  const { state } = readBackup(JSON.stringify(backup));
   try {
-    writeLearningData(storage, checked.data);
+    writeLearningData(storage, encodeLearningData(state));
   } catch {
     throw new Error('导入失败，原有记录已保留。请检查浏览器存储权限或可用空间。');
   }
+  markImportedMigrationSources(storage);
 }

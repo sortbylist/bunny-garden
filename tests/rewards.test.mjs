@@ -76,16 +76,16 @@ test('贴纸、徽章和摆件按真实进度解锁，未解锁不能展示，�
   assert.ok(state.rewards.unlocks.explorer);
 });
 
-test('初始化奖励时，对尚未入账的认识记录只补发一次', () => {
+test('初始化奖励时不将未入账的认识记录变为当日奖励', () => {
   const old = defaultState();
   delete old.rewards;
   old.known = ['single-a', 'single-a', 'single-o', 'unknown'];
   old.history = [{ total: 10, correct: 10 }];
   initializeRewards(old, firstDate());
-  assert.equal(rewardStats(old.rewards).stars, 2);
-  assert.ok(old.rewards.events.every(event => event.migrated));
+  assert.equal(rewardStats(old.rewards).stars, 0);
+  assert.deepEqual(old.rewards.events, []);
   initializeRewards(old, firstDate());
-  assert.equal(rewardStats(old.rewards).stars, 2);
+  assert.equal(rewardStats(old.rewards).stars, 0);
 });
 
 test('昵称去空白、支持中文、拒绝空昵称及过长昵称', () => {

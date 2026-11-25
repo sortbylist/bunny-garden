@@ -10,6 +10,7 @@ import { topicDefaults } from '../../src/chinese-engine.js';
 import { phonicsWords } from '../../src/phonics-data.js';
 import { initializeRewards, equipReward } from '../../src/rewards.js';
 import { createBackup } from '../../src/backup.js';
+import { encodeLearningData } from '../../src/learning-data.js';
 import { appStorageKey } from '../../src/storage.js';
 import { seedStoredState, selectTopic, stored, storedDocument as saved } from './helpers.js';
 
@@ -107,11 +108,68 @@ test('完整导出、清空、重新导入恢复配置、三科进度、草稿�
   await expect(page.getByRole('tab', { name: '主题词汇', exact: true })).toHaveAttribute('aria-selected', 'true');
 });
 
+test('提前生成空 v2 后仍可迁移 v1，清空后旧备份可重新导入', async ({ page }) => {
+  const text = await readFile(new URL('../fixtures/backup-v1.json', import.meta.url), 'utf8');
+  const legacy = JSON.parse(text);
+  const original = JSON.stringify(legacy.data);
+  await page.addInitScript(({ original, initialKey, initial }) => {
+    if (sessionStorage.getItem('legacy-seeded')) return;
+    localStorage.setItem('bunny-garden-v1', original);
+    localStorage.setItem(initialKey, initial);
+    sessionStorage.setItem('legacy-seeded', '1');
+  }, { original, initialKey: appStorageKey, initial: JSON.stringify(encodeLearningData(defaultState())) });
+  await page.goto('/');
+  await expect(page.locator('.my-menu-toggle')).toContainText(legacy.data.profile.nickname);
+  await expect(page.locator('.garden-display [data-id="hello-bunny"]')).toBeVisible();
+  const migrated = (await saved(page)).profile.rewards;
+  expect(migrated.totals.stars).toBe(2);
+  expect(migrated.events).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('bunny-garden-v1'))).toBe(original);
+  expect(await page.evaluate(() => localStorage.getItem('bunny-garden-v1-migrated'))).toBe('1');
+  await page.reload();
+  expect((await saved(page)).profile.rewards).toEqual(migrated);
+  await openSettings(page);
+  await page.locator('[data-action="reset-confirm"]').click();
+  await page.locator('[data-action="reset-all"]').click();
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([appStorageKey]);
+  await openSettings(page);
+  await upload(page, text);
+  await Promise.all([page.waitForEvent('load'), page.locator('[data-action="confirm-import"]').click()]);
+  await expect(page.locator('.garden-display [data-id="hello-bunny"]')).toBeVisible();
+  await openSettings(page);
+  const exported = JSON.parse(await exportFile(page));
+  expect(exported.version).toBe(2);
+  expect(exported.data.profile.rewards).toEqual(migrated);
+});
+
+test('导入后手动删除旧档迁移标记，刷新仍按导入内容恢复', async ({ page }) => {
+  const legacy = JSON.parse(await readFile(new URL('../fixtures/backup-v1.json', import.meta.url), 'utf8'));
+  await page.addInitScript(data => {
+    if (sessionStorage.getItem('legacy-seeded')) return;
+    localStorage.setItem('bunny-garden-v1', data);
+    sessionStorage.setItem('legacy-seeded', '1');
+  }, JSON.stringify(legacy.data));
+  await page.goto('/');
+  await expect(page.locator('.garden-display [data-id="hello-bunny"]')).toBeVisible();
+  const replacement = defaultState();
+  replacement.nickname = '替换后的学习记录';
+  await openSettings(page);
+  await upload(page, createBackup(replacement));
+  await Promise.all([page.waitForEvent('load'), page.locator('[data-action="confirm-import"]').click()]);
+  await expect(page.locator('.my-menu-toggle')).toContainText(replacement.nickname);
+  await page.evaluate(() => localStorage.removeItem('bunny-garden-v1-migrated'));
+  await page.reload();
+  await expect(page.locator('.my-menu-toggle')).toContainText(replacement.nickname);
+  expect((await saved(page)).profile.rewards.unlocks).toEqual({});
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bunny-garden-v1')))).toEqual(legacy.data);
+});
+
 test('拒绝未发布的双键结构并保留本机记录', async ({ page }) => {
   await page.goto('/');
   await openSettings(page);
   const before = await saved(page);
   const backup = JSON.parse(createBackup(defaultState()));
+  backup.version = 1;
   backup.data = { version: 1, settings: {}, sessions: {}, features: {} };
   await upload(page, JSON.stringify(backup));
   await expect(page.locator('#backup-error')).toContainText('学习数据不完整或格式有误');

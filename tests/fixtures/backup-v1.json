@@ -1,0 +1,41 @@
+{
+  "format": "bunny-learning-garden",
+  "version": 1,
+  "producerVersion": "1.0.0",
+  "exportedAt": "2025-11-22T10:30:12.850+08:00",
+  "data": {
+    "version": 1,
+    "profile": {
+      "nickname": "备份小兔",
+      "rewards": {
+        "version": 1,
+        "events": [
+          { "id": "learn:single-a", "kind": "learn", "label": "第一次认识：a", "stars": 1, "time": 1763778612850, "day": "2025-11-22" },
+          { "id": "solve:rules:1", "kind": "solve", "label": "第一次答对：标调", "stars": 1, "time": 1763778612850, "day": "2025-11-22" }
+        ],
+        "unlocks": { "hello-bunny": 1763778612850 },
+        "pending": [],
+        "unlockDetails": { "hello-bunny": { "retroactive": false } },
+        "equipped": { "sticker": "hello-bunny", "badge": null, "medal": null, "decoration": null }
+      }
+    },
+    "settings": {},
+    "navigation": { "subject": "chinese", "collapsed": false, "pinyinModes": {} },
+    "subjects": {
+      "chinese": {
+        "selectedStage": "chinese-1",
+        "stages": {
+          "chinese-1": {
+            "selectedTopic": "pinyin",
+            "topics": {
+              "pinyin": {
+                "options": { "mode": "sequence", "group": "all", "wordScope": "all", "confusion": "retroflex", "length": 10, "tonePractice": false, "modeGroups": {} },
+                "categories": { "single": { "known": ["single-a"] } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

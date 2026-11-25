@@ -78,7 +78,11 @@ export async function stored(page) {
 }
 
 export function storedDocument(page) {
-  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), appStorageKey);
+  return page.evaluate(key => {
+    const data = JSON.parse(localStorage.getItem(key));
+    if (data) delete data.legacyRecoveryComplete;
+    return data;
+  }, appStorageKey);
 }
 
 export function seedStoredState(page, state) {

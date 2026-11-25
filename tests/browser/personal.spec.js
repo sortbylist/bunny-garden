@@ -84,10 +84,10 @@ test('认读星星去重、规则流水可查、贴纸展示与收藏册定位�
   expect(await stars(page)).toBe('1');
   await page.reload();
   await page.locator('.star-counter').click();
-  await expect(page.locator('.reward-ledger')).toContainText('第一次认识：a');
+  await expect(page.locator('.reward-ledger')).toContainText('认识学习项目：a');
   await expect(page.locator('.reward-rule-list')).toContainText('每天奖励一次');
   await page.locator('dialog [data-action="reward-collection"]').click();
-  await expect(page.locator('.reward-card')).toHaveCount(88);
+  await expect(page.locator('.reward-card')).toHaveCount(206);
   await expect(page.locator('[data-reward="hello-bunny"]')).toHaveClass(/unlocked/);
   await page.locator('[data-action="equip-reward"][data-id="hello-bunny"]').click();
   await expect(page.locator('[data-reward="hello-bunny"]')).toContainText('展示中');
@@ -156,7 +156,7 @@ test('错题复习底部奖励可收起和定位到收藏册，同一题只奖�
   const notice = review.locator('.reward-notice');
   const wrong = question.options.find(option => option !== question.answer);
   const answer = (container, value) => container.locator('[data-action="answer"]').filter({ has: page.getByText(value, { exact: true }) });
-  const corrections = async () => (await stored(page)).rewards.events.filter(event => event.kind === 'review');
+  const corrections = async () => (await stored(page)).rewards.events.filter(event => event.kind === 'review' && event.stars > 0);
   const complete = review.getByRole('button', { name: '完成复习' });
   const back = review.getByRole('button', { name: '回到错题本' });
 
@@ -188,6 +188,13 @@ test('错题复习底部奖励可收起和定位到收藏册，同一题只奖�
   const item = collection.getByRole('button', { name: '放大查看窗边小树苗', exact: true });
   await expect(item).toBeFocused();
   await expect(item).toBeInViewport({ ratio: 1 });
+  await expect(item.locator('.viewer-motion')).toHaveCount(1);
+  const other = collection.getByRole('button', { name: '放大查看晴天花盆', exact: true });
+  await other.hover();
+  await expect(other.locator('.viewer-motion')).toHaveCount(1);
+  await expect(item.locator('.viewer-motion')).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await expect(item.locator('.viewer-motion')).toHaveCount(1);
   expect(await collection.locator('.collection-body').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await collection.getByRole('button', { name: '关闭弹窗' }).click();
   await expect(complete).toBeVisible();

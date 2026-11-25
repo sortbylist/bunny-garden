@@ -1,7 +1,5 @@
-import { basics, vocabulary } from './data.js';
 import { rewardTopics, rewardStages, phonicsRewardModules, curriculumProgress } from './reward-curriculum.js';
-import { phonicsQuestionById } from './phonics-engine.js';
-import { phonicsWordById } from './phonics-data.js';
+import { rewardSeries, seriesRewards } from './reward-series.js';
 
 const topicNames = { chinese: '语文主题', math: '数学主题', english: '英语主题或自然拼读模块' };
 const badgeTopics = [...rewardTopics.filter(topic => !topic.phonics), ...phonicsRewardModules];
@@ -23,6 +21,8 @@ export const rewardCatalog = [
   { id: 'garden-flower', type: 'decoration', name: '晴天花盆', art: 'sunny-pot', description: '让花园开出一朵属于你的花。', metric: 'stars', target: 30, rule: '累计获得 30 颗星星' },
   { id: 'garden-pinwheel', type: 'decoration', name: '彩色小风车', art: 'pinwheel', description: '让好奇心，像风车一样转起来。', metric: 'stars', target: 60, rule: '累计获得 60 颗星星' },
   { id: 'garden-house', type: 'decoration', name: '小兔阅读屋', art: 'house', description: '一座装满新知识和好故事的小屋。', metric: 'stars', target: 100, rule: '累计获得 100 颗星星' },
+  { id: 'garden-grass', type: 'decoration', name: '草方块', art: 'world-grass', motion: 'nod', description: '方块草地长出了嫩芽。', metric: 'stars', target: 20, rule: '累计获得 20 颗星星' },
+  { id: 'garden-chest', type: 'decoration', name: '铜箱', art: 'world-chest', motion: 'shell', description: '打开箱盖，收藏学习中的发现。', metric: 'stars', target: 40, rule: '累计获得 40 颗星星' },
   ...[
     [50, '思考小能手'], [75, '解题小探险家'], [100, '百题小达人'], [150, '知识小航海家'],
     [200, '双百小能手'], [250, '智慧小探索家'], [300, '思考小领航员'],
@@ -56,10 +56,18 @@ export const rewardCatalog = [
   })),
   { id: 'garden-golden-flower', type: 'decoration', name: '金色向日葵', art: 'sunflower', metric: 'gold', target: 1, rule: '获得首枚阶段金牌。', description: '向着阳光，记住这一刻的成长。' },
   { id: 'garden-three-colors', type: 'decoration', name: '三色花圃', art: 'flowerbed', metric: 'subjects', target: 3, help: 'three-subjects', rule: '语文、数学、英语各获得至少 1 枚主题或模块徽章。', description: '三种好奇心，开成三种颜色的花。' },
+  ...seriesRewards,
 ];
 
+export const rewardTypes = ['sticker', 'badge', 'medal', 'decoration'];
+export const rewardDisplaySlots = [...rewardTypes, ...Object.keys(rewardSeries)];
+export const rewardDisplaySlot = reward => reward.series || reward.type;
+
 export function emptyRewards() {
-  return { version: 1, events: [], unlocks: {}, mastery: {}, pending: [], unlockDetails: {}, equipped: { sticker: null, badge: null, medal: null, decoration: null } };
+  return { version: 2, events: [], unlocks: {}, mastery: {}, pending: [], unlockDetails: {},
+    totals: { stars: 0, learned: 0, solved: 0, reviewed: 0, days: 0, modes: 0 },
+    counters: {}, confirmed: [], claims: [], claimNotice: false, weaponSteps: 0, modes: [],
+    equipped: Object.fromEntries(rewardDisplaySlots.map(slot => [slot, null])) };
 }
 
 export function localDay(date = new Date()) {
@@ -67,11 +75,16 @@ export function localDay(date = new Date()) {
 }
 
 export function rewardStats(rewards) {
-  const count = kind => rewards.events.filter(event => event.kind === kind).length;
-  return { stars: rewards.events.reduce((sum, event) => sum + event.stars, 0), learned: count('learn'), solved: count('solve'), reviewed: count('review'), days: count('daily'), modes: count('mode') };
+  return rewards.totals;
 }
 
 export function rewardProgress(rewards, reward, progress = curriculumProgress(rewards), stats = rewardStats(rewards)) {
+  if (reward.series) return { value: reward.series === 'weapons' ? rewards.weaponSteps : 0, target: reward.series === 'weapons' ? 5 : 1 };
+  if (rewards.counters && reward.metric !== 'stars' && !isCourseReward(reward)) return { value: rewards.counters[reward.id] ?? 0, target: reward.target };
+  return measureReward(rewards, reward, progress, stats);
+}
+
+function measureReward(rewards, reward, progress, stats) {
   if (reward.metric === 'sections') return { value: progress.completed, target: reward.target };
   if (reward.metric === 'topic') {
     const topic = badgeTopics.find(item => item.id === reward.topicId);
@@ -88,90 +101,100 @@ export function rewardProgress(rewards, reward, progress = curriculumProgress(re
   return { value: stats[reward.metric] || 0, target: reward.target };
 }
 
-export function refreshRewards(rewards, time = Date.now(), retroactive = false) {
+export const detailDays = 90;
+const detailCutoff = time => time - detailDays * 24 * 60 * 60 * 1000;
+const isCourseReward = reward => ['topic', 'stage'].includes(reward.metric);
+const counterRewards = () => rewardCatalog.filter(reward => !reward.series && reward.metric !== 'stars' && !isCourseReward(reward));
+const isAchieved = condition => condition.target > 0 && condition.value >= condition.target;
+
+function unlockReward(rewards, reward, time, notify = true) {
+  rewards.unlocks[reward.id] = time;
+  rewards.unlockDetails[reward.id] = { retroactive: false };
+  if (notify) rewards.pending.push(reward.id);
+  return reward.id;
+}
+
+function measureCounters(rewards, progress) {
   const stats = rewardStats(rewards);
-  const progress = curriculumProgress(rewards);
+  return Object.fromEntries(counterRewards().map(reward => [reward.id, measureReward(rewards, reward, progress, stats).value]));
+}
+
+function advanceCounters(rewards, before, progress) {
+  const after = measureCounters(rewards, progress);
+  for (const reward of counterRewards()) {
+    const change = after[reward.id] - (before[reward.id] ?? after[reward.id]);
+    if (change > 0 && !rewards.unlocks[reward.id]) rewards.counters[reward.id] = Math.min(reward.target, (rewards.counters[reward.id] || 0) + change);
+  }
+}
+
+export function refreshRewards(rewards, time = Date.now(), progress = curriculumProgress(rewards), courses = true) {
   const unlocked = [];
-  for (let pass = 0; pass < 2; pass++) {
-    for (const reward of rewardCatalog) {
-      const condition = rewardProgress(rewards, reward, progress, stats);
-      if (!rewards.unlocks[reward.id] && condition.target > 0 && condition.value >= condition.target) {
-        rewards.unlocks[reward.id] = time;
-        rewards.unlockDetails[reward.id] = { retroactive };
-        if (!rewards.pending.includes(reward.id)) rewards.pending.push(reward.id);
-        unlocked.push(reward.id);
-      }
+  const before = measureCounters(rewards, progress);
+  for (const reward of rewardCatalog.filter(isCourseReward)) {
+    if (courses && !rewards.unlocks[reward.id] && !rewards.claims.includes(reward.id) && isAchieved(rewardProgress(rewards, reward, progress))) {
+      unlocked.push(unlockReward(rewards, reward, time));
     }
+  }
+  advanceCounters(rewards, before, progress);
+  for (const reward of counterRewards()) {
+    if (!rewards.unlocks[reward.id] && isAchieved(rewardProgress(rewards, reward, progress))) unlocked.push(unlockReward(rewards, reward, time));
   }
   return unlocked;
 }
 
-export function initializeRewards(state, date = new Date(), english = state.phonics) {
-  const existing = state.rewards;
-  if (existing?.version === 1 && Array.isArray(existing.events) && existing.unlocks && typeof existing.unlocks === 'object') {
-    const seen = new Set();
-    const events = existing.events.filter(event => {
-      if (!event || typeof event.id !== 'string' || seen.has(event.id) || !Number.isFinite(event.stars) || event.stars < 0) return false;
-      seen.add(event.id);
-      return true;
-    });
-    state.rewards = { ...emptyRewards(), ...existing, events, equipped: { ...emptyRewards().equipped, ...existing.equipped } };
-  } else {
-    state.rewards = emptyRewards();
-    const items = [...basics, ...vocabulary];
-    for (const id of new Set(state.known)) {
-      const item = items.find(entry => entry.id === id);
-      if (item) state.rewards.events.push({ id: `learn:${id}`, kind: 'learn', stars: 1, label: `以前认识的朋友：${item.text}`, time: date.getTime(), day: localDay(date), migrated: true });
+export function claimReward(rewards, id, time = Date.now()) {
+  const reward = rewardCatalog.find(item => item.id === id);
+  if (!reward || !rewards.claims.includes(id) || rewards.unlocks[id]) return false;
+  const progress = curriculumProgress(rewards);
+  const before = measureCounters(rewards, progress);
+  rewards.claims = rewards.claims.filter(claim => claim !== id);
+  if (!rewards.claims.length) rewards.claimNotice = false;
+  unlockReward(rewards, reward, time, false);
+  advanceCounters(rewards, before, progress);
+  refreshRewards(rewards, time, progress, false);
+  return true;
+}
+
+export function pruneRewardDetails(state, time = Date.now()) {
+  const recent = entry => Number.isFinite(entry.time) && entry.time > detailCutoff(time);
+  const activeOrRecent = round => !round.finished || recent({ time: round.finishedAt });
+  state.rewards.events = state.rewards.events.filter(recent);
+  state.history = state.history.filter(recent);
+  state.phonics.history = state.phonics.history.filter(recent);
+  for (const sessions of [state.sessions, state.phonics.sessions]) {
+    for (const [key, round] of Object.entries(sessions)) if (!activeOrRecent(round)) delete sessions[key];
+  }
+  for (const topic of [state.hanzi, ...Object.values(state.topics)].filter(Boolean)) {
+    for (const [key, round] of Object.entries(topic.rounds || {})) if (!activeOrRecent(round)) delete topic.rounds[key];
+    if (topic.round && !activeOrRecent(topic.round)) {
+      topic.round = null;
+      if (topic.view === 'quiz') topic.view = 'learn';
     }
   }
+}
+
+export function initializeRewards(state, date = new Date()) {
+  if (!state.rewards) state.rewards = emptyRewards();
   const rewards = state.rewards;
-  rewards.mastery = rewards.mastery && typeof rewards.mastery === 'object' ? rewards.mastery : {};
-  rewards.unlockDetails = rewards.unlockDetails && typeof rewards.unlockDetails === 'object' ? rewards.unlockDetails : {};
-  rewards.pending = [...new Set(Array.isArray(rewards.pending) ? rewards.pending : [])].filter(id => rewardCatalog.some(reward => reward.id === id) && rewards.unlocks[id]);
-  const confirmations = [
-    ...Object.entries(state.topics || {}).flatMap(([, topic]) => topic.known || []),
-    ...(state.hanzi?.known || []).map(id => `hanzi:${id}`),
-    ...(english?.known || []).map(id => `english:${id}`),
-  ];
-  const knownIds = new Set(rewards.events.map(event => event.id));
-  for (const id of confirmations) {
-    if (!knownIds.has(`learn:${id}`)) {
-      rewards.events.push({ id: `learn:${id}`, kind: 'learn', stars: id.startsWith('english:') ? 1 : 0, label: `以前确认的学习项目：${phonicsWordById.get(id.replace(/^english:/, ''))?.text || id}`, time: date.getTime(), day: localDay(date), migrated: true });
-      knownIds.add(`learn:${id}`);
-    }
+  pruneRewardDetails(state, date.getTime());
+  const progress = curriculumProgress(rewards);
+  const newlyClaimable = rewardCatalog.filter(reward => isCourseReward(reward) && !rewards.unlocks[reward.id] &&
+    !rewards.claims.includes(reward.id) && isAchieved(rewardProgress(rewards, reward, progress)));
+  if (newlyClaimable.length) {
+    rewards.claims.push(...newlyClaimable.map(reward => reward.id));
+    rewards.claimNotice = true;
   }
-  for (const [topicId, topic] of Object.entries(state.topics || {})) {
-    if (topic.round?.finished) recordMastery(rewards, topicId, topic.round.questions, topic.round.responses, date.getTime());
+  rewards.pending = [...new Set(rewards.pending)].filter(id => rewardCatalog.some(reward => reward.id === id) && rewards.unlocks[id]);
+  for (const [slot, id] of Object.entries(rewards.equipped)) {
+    if (!rewardCatalog.some(reward => reward.id === id && rewardDisplaySlot(reward) === slot && rewards.unlocks[id])) rewards.equipped[slot] = null;
   }
-  if (state.hanzi?.round?.finished) recordMastery(rewards, 'hanzi-structure', state.hanzi.round.questions, state.hanzi.round.responses, date.getTime());
-  for (const [sessionKey, round] of Object.entries(english?.sessions || {})) {
-    for (const id of round.ids || []) {
-      const question = phonicsQuestionById.get(id);
-      const response = round.responses?.[id];
-      const view = round.views?.[id];
-      if (question && (response?.answer === question.answer || view?.answer === question.answer) && !knownIds.has(`solve:english:${id}`)) {
-        rewards.events.push({ id: `solve:english:${id}`, kind: 'solve', stars: 1, label: `以前答对的英语题：${question.display || question.prompt}`, time: date.getTime(), day: localDay(date), migrated: true });
-        knownIds.add(`solve:english:${id}`);
-      }
-    }
-    if (round.finished) {
-      const lessonId = sessionKey.split(':')[2];
-      const sectionId = `english/${lessonId}`;
-      const topic = rewardTopics.find(entry => entry.subject === 'english' && entry.sections.some(section => section.id === sectionId));
-      if (topic) recordMastery(rewards, topic.id, round.ids.map(id => ({ id: `english:${id}` })), round.ids.map(id => round.responses?.[id]), date.getTime(), sectionId);
-    }
-  }
-  refreshRewards(rewards, date.getTime(), true);
-  for (const type of ['sticker', 'badge', 'medal', 'decoration']) {
-    const id = state.rewards.equipped[type];
-    if (!rewardCatalog.some(reward => reward.id === id && reward.type === type && state.rewards.unlocks[id])) state.rewards.equipped[type] = null;
-  }
-  return state.rewards;
+  return rewards;
 }
 
 export function recordMastery(rewards, topicId, questions, responses, time = Date.now(), sectionId = null) {
   const topic = rewardTopics.find(item => item.id === topicId);
-  if (!topic || !Array.isArray(questions) || !Array.isArray(responses) || !questions.length || questions.length !== responses.length || responses.some(response => !response)) return;
+  if (!topic || !Array.isArray(questions) || !Array.isArray(responses) || !questions.length || questions.length !== responses.length || responses.some(response => !response)) return [];
+  const passed = [];
   for (const section of topic.sections.filter(item => !sectionId || item.id === sectionId)) {
     const entries = questions.map((question, index) => ({ id: question.id, response: responses[index] })).filter(entry => section.questionIds.includes(entry.id));
     const required = Math.min(5, section.questionIds.length);
@@ -179,20 +202,54 @@ export function recordMastery(rewards, topicId, questions, responses, time = Dat
     const correctIds = entries.filter(entry => entry.response.correct && !entry.response.skipped).map(entry => entry.id);
     if (correctIds.length < Math.ceil(entries.length * 0.8)) continue;
     rewards.mastery[section.id] = { version: 1, time, questionIds: entries.map(entry => entry.id), correctIds };
+    passed.push(section.id);
   }
+  return passed;
+}
+
+const eventTotals = { learn: 'learned', solve: 'solved', review: 'reviewed', daily: 'days', mode: 'modes' };
+const nextSeriesReward = (rewards, series) => rewardCatalog.find(reward => reward.series === series && !rewards.unlocks[reward.id]);
+
+function nextStarReward(rewards, boundary) {
+  const available = rewardCatalog.filter(reward => reward.metric === 'stars' && reward.target <= boundary && !rewards.unlocks[reward.id]);
+  return available.find(reward => reward.target === boundary) || available.sort((left, right) => left.target - right.target)[0];
+}
+
+export function nextStarGoal(rewards) {
+  const stars = rewardStats(rewards).stars;
+  const boundary = (Math.floor(stars / 10) + 1) * 10;
+  const reward = nextStarReward(rewards, boundary) || rewardCatalog.filter(item => item.metric === 'stars' && !rewards.unlocks[item.id])
+    .sort((left, right) => left.target - right.target)[0];
+  return reward ? { reward, target: Math.max(boundary, reward.target) } : null;
 }
 
 export function grantRewards(state, action, date = new Date()) {
   const rewards = state.rewards;
-  const candidates = [];
+  const time = date.getTime();
+  pruneRewardDetails(state, time);
   const day = localDay(date);
-  if (action.type === 'recognize') candidates.push({ id: `learn:${action.item.id}`, kind: 'learn', stars: 1, label: `第一次认识：${action.item.text}` });
+  if (action.type === 'answer' && action.correct === false) {
+    const label = action.question.display || action.question.prompt || action.question.id;
+    const kind = action.skipped ? 'skip' : 'answer';
+    rewards.events.push({ id: `${kind}:${action.question.id}`, kind, label, time, day, stars: 0 });
+    return { stars: 0, unlocked: [], reasons: [] };
+  }
+  const beforeProgress = curriculumProgress(rewards);
+  const before = measureCounters(rewards, beforeProgress);
+  const previousStars = rewards.totals.stars;
+  const candidates = [];
+  let passed = [];
+  if (action.type === 'recognize') {
+    if (!rewards.confirmed.includes(action.item.id)) rewards.confirmed.push(action.item.id);
+    candidates.push({ id: `learn:${action.item.id}`, kind: 'learn', stars: 1, label: `认识学习项目：${action.item.text}` });
+  }
   if (action.type === 'answer') {
-    candidates.push({ id: `solve:${action.question.id}`, kind: 'solve', stars: 1, label: `第一次答对：${action.question.display || action.question.prompt}` });
-    if (action.reviewed) candidates.push({ id: `review:${action.question.id}`, kind: 'review', stars: 2, label: `独立改正错题：${action.question.display || action.question.prompt}` });
+    const label = action.question.display || action.question.prompt || action.question.id;
+    candidates.push({ id: `solve:${action.question.id}`, kind: 'solve', stars: 1, label: `答对：${label}` });
+    if (action.reviewed) candidates.push({ id: `review:${action.question.id}`, kind: 'review', stars: 2, label: `独立改正错题：${label}` });
   }
   if (action.type === 'round') {
-    if (action.questions && action.responses) recordMastery(rewards, action.topicId, action.questions, action.responses, date.getTime(), action.sectionId);
+    if (action.questions && action.responses) passed = recordMastery(rewards, action.topicId, action.questions, action.responses, time, action.sectionId);
     const qualifies = action.mode === 'match' ? action.total >= 4 && action.answered === action.total : action.total >= 5 && action.answered >= 5;
     if (qualifies) {
       candidates.push({ id: `daily:${day}`, kind: 'daily', stars: 3, label: `今日完成有效练习：${action.name}` });
@@ -201,18 +258,50 @@ export function grantRewards(state, action, date = new Date()) {
   }
   const earned = [];
   for (const event of candidates) {
-    if (rewards.events.some(existing => existing.id === event.id)) continue;
-    const entry = { ...event, time: date.getTime(), day };
+    const mode = event.kind === 'mode';
+    const duplicate = mode ? rewards.modes.includes(action.mode) : rewards.events.some(existing => existing.id === event.id && existing.time <= time);
+    const entry = { ...event, time, day, stars: duplicate ? 0 : event.stars };
     rewards.events.push(entry);
+    if (duplicate) continue;
+    if (mode) rewards.modes.push(action.mode);
+    rewards.totals[eventTotals[event.kind]]++;
+    rewards.totals.stars += event.stars;
     earned.push(entry);
   }
-  return { stars: earned.reduce((sum, event) => sum + event.stars, 0), unlocked: refreshRewards(rewards, date.getTime()), reasons: earned.filter(event => event.stars > 0).map(event => event.label) };
+  const progress = curriculumProgress(rewards);
+  advanceCounters(rewards, before, progress);
+  const unlocked = refreshRewards(rewards, time, progress);
+  for (const [id, section] of progress.sections) {
+    if (!section.complete || !passed.includes(id) && beforeProgress.sections.get(id).complete) continue;
+    const eventId = `section:${id}:${day}`;
+    if (rewards.events.some(event => event.id === eventId)) continue;
+    rewards.events.push({ id: eventId, kind: 'section', time, day, stars: 0, label: '小节达标' });
+    const reward = nextSeriesReward(rewards, 'animals');
+    if (reward) unlocked.push(unlockReward(rewards, reward, time));
+  }
+  if (earned.some(event => event.kind === 'daily')) {
+    const reward = nextSeriesReward(rewards, 'monsters');
+    if (reward) unlocked.push(unlockReward(rewards, reward, time));
+  }
+  if (earned.some(event => event.kind === 'solve')) {
+    const reward = nextSeriesReward(rewards, 'weapons');
+    if (reward && ++rewards.weaponSteps === 5) {
+      unlocked.push(unlockReward(rewards, reward, time));
+      rewards.weaponSteps = 0;
+    }
+  }
+  for (let boundary = (Math.floor(previousStars / 10) + 1) * 10; boundary <= rewards.totals.stars; boundary += 10) {
+    const reward = nextStarReward(rewards, boundary);
+    if (reward) unlocked.push(unlockReward(rewards, reward, time));
+  }
+  return { stars: rewards.totals.stars - previousStars, unlocked, reasons: earned.filter(event => event.stars > 0).map(event => event.label) };
 }
 
 export function equipReward(rewards, id) {
   const reward = rewardCatalog.find(item => item.id === id);
   if (!reward || !rewards.unlocks[id]) return false;
-  rewards.equipped[reward.type] = rewards.equipped[reward.type] === id ? null : id;
+  const slot = rewardDisplaySlot(reward);
+  rewards.equipped[slot] = rewards.equipped[slot] === id ? null : id;
   return true;
 }
 

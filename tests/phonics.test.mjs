@@ -121,7 +121,10 @@ test('英语从四层数据恢复收藏和拼写草稿，不影响语文', () =>
   root.known = ['initial-b'];
   root.phonics = state;
   const calls = [];
-  const loaded = loadState({ getItem: storageKey => { calls.push(storageKey); return JSON.stringify(encodeLearningData(root)); } });
+  const loaded = loadState({ getItem: storageKey => {
+    calls.push(storageKey);
+    return storageKey === appStorageKey ? JSON.stringify({ ...encodeLearningData(root), legacyRecoveryComplete: true }) : null;
+  } });
   assert.deepEqual(calls, [appStorageKey]);
   assert.equal(loaded.available, true);
   assert.equal(loaded.state.nickname, root.nickname);

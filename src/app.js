@@ -7,12 +7,13 @@ import { shuffle, studyPool, learningGroups, nextStudyGroup, visitQuestion, crea
 import { icon, bunny } from './icons.js';
 import { playAudio, stopAudio, onAudioStatus, chime, hasAudio } from './audio.js';
 import { createPoetryAudio } from './poetry-audio.js';
-import { initializeRewards, grantRewards, rewardStats, rewardCatalog, rewardProgress, equipReward, normalizeNickname } from './rewards.js';
+import { initializeRewards, grantRewards, rewardStats, rewardCatalog, rewardProgress, equipReward, rewardDisplaySlot, normalizeNickname, claimReward, nextStarGoal, pruneRewardDetails } from './rewards.js';
+import { rewardSeries } from './reward-series.js';
 import { rewardArt, rewardStamp } from './reward-art.js';
 import { rewardStages, curriculumProgress } from './reward-curriculum.js';
 import { rewardHelp } from './reward-help.js';
 import { createRewardCelebration } from './reward-celebration.js';
-import { rewardViewer, mountRewardViewer } from './reward-viewer.js';
+import { rewardViewer, mountRewardViewer, mountRewardHover, rewardMotionArt } from './reward-viewer.js';
 import { normalizeHanziState, startHanziRound, answerHanzi } from './hanzi-engine.js';
 import { hanziLessons } from './hanzi-data.js';
 import { libraryTitles, libraryItem, libraryItems, duePhonicsItems, reviewBatchSize, renderLibrary } from './review-library.js';
@@ -34,7 +35,7 @@ import { practiceLengths, practiceResults, rememberPracticeAnswer, selectPractic
 import './ui-theme.css';
 import './book-tabs.css';
 import { backupFilename, createBackup, parseBackup, restoreBackup, maxBackupBytes } from './backup.js';
-import { loadState, saveState } from './storage.js';
+import { loadState, saveState, clearMigrationSource } from './storage.js';
 import { pinyinPracticeCategory } from './learning-data.js';
 import { publicAsset } from './public-asset.js';
 import { pinyinBlendAudio, pinyinCardAudio, pinyinOptionAudio, pinyinQuestionAudio } from './pinyin-audio-data.js';
@@ -44,7 +45,7 @@ const bunnyImage = publicAsset('/bunny.svg');
 const app = document.querySelector('#app');
 const bookTabs = createBookTabs(app);
 const dialog = document.querySelector('#dialog');
-const loaded = loadState({ getItem: key => localStorage.getItem(key) });
+const loaded = loadState({ getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) });
 let state = loaded.state;
 const learningTopics = [...chineseTopics, ...mathTopics, ...englishTopics];
 const topicById = id => learningTopics.find(topic => topic.id === id);
@@ -71,11 +72,14 @@ let libraryDetail = null;
 let pinyinLearningMode = 'sequence';
 const studyModes = ['sequence', 'random', 'favorites'];
 let rewardFilter = 'all';
+let worldFilter = 'animals';
+let defaultRewardMotion = '';
 let rewardHelpReturn = null;
 let rewardHelpHistory = [];
 let activeRewardHelp = null;
 let rewardDetailReturn = null;
 let disposeRewardViewer = () => {};
+let disposeCollectionMotion = () => {};
 let disposeRewardHelp = () => {};
 let disposeReadingRows = () => {};
 initializeRewards(state);
@@ -117,11 +121,12 @@ const navigation = createNavigation((action, id) => {
 });
 
 function persist() {
-  if (backupCommitted || storageReadFailed) return;
-  try { saveState(localStorage, state); }
+  if (backupCommitted || storageReadFailed) return false;
+  try { saveState(localStorage, state); return true; }
   catch {
     if (storageAvailable) toast('暂时无法保存进度，你仍然可以继续练习。');
     storageAvailable = false;
+    return false;
   }
 }
 
@@ -130,6 +135,7 @@ const celebrations = createRewardCelebration({
   myTarget: () => app.querySelector('.my-menu-toggle'),
   playSound: () => chime(state.settings.effects),
   viewNotice: viewRewardNotice,
+  viewClaims: viewClaimNotice,
 });
 
 function toast(message) {
@@ -222,7 +228,7 @@ function render() {
       <header class="topbar">
         ${button('mobile-menu', '', 'menu', 'icon-button mobile-toggle', 'aria-label="切换学科导航"')}
         <div class="breadcrumb">学习乐园 ${icon('chevron')} <span>${libraryPage ? '我的' : subject.name}</span></div>
-        <div class="topbar-right"><button class="star-counter" data-action="reward-rules" aria-label="查看星星收获与获取规则">${icon('star')}<b>${rewardStats(state.rewards).stars}</b><span>颗成长星</span>${icon('info')}</button><details class="my-menu"><summary class="my-menu-toggle" aria-label="打开我的菜单"><img src="${bunnyImage}" alt="" width="38" height="38"><span>${escape(state.nickname)}<small>我的 ${icon('down')}</small></span></summary><div class="my-menu-content"><strong>你好，${escape(state.nickname)}</strong>${button('profile', '我的成长空间', 'sprout')}${personalButtons()}${button('reward-collection', '奖励收藏册', 'star')}${button('menu-settings', '学习设置', 'settings')}</div></details></div>
+        <div class="topbar-right"><button class="star-counter" data-action="reward-rules" aria-label="查看星星收获与获取规则">${icon('star')}<b>${rewardStats(state.rewards).stars}</b><span>颗成长星</span>${icon('info')}</button><details class="my-menu"><summary class="my-menu-toggle" aria-label="打开我的菜单"><img src="${bunnyImage}" alt="" width="38" height="38"><span>${escape(state.nickname)}<small>我的 ${icon('down')}</small></span></summary><div class="my-menu-content"><strong>你好，${escape(state.nickname)}</strong>${button('profile', '我的成长空间', 'sprout')}${personalButtons()}${button('reward-collection', `奖励收藏册${rewardClaimDot(state.rewards.claims.length)}`, 'star')}${button('menu-settings', '学习设置', 'settings')}</div></details></div>
       </header>
       ${libraryPage ? '' : navigation.render({ id: `features-${subject.id}`, label: `${subject.name}主题`, groupLabel: `${subject.name}阶段`, groups: featureGroups(subject), selected: state.features[subject.id], memories: state.navigationSelections, action: 'feature', className: 'feature-navigation' })}
       <main id="main-content" tabindex="-1">${libraryPage ? renderLibrary(libraryPage, libraryFilters, state, learningTopics, topicById, expandedReviewGroups) : topic ? renderTopic(topic, { ...topicState, cardFavorite, heard: englishAudio.heard(topicState.round), showPinyin: topicState.showPinyin && state.settings.showPinyin }, progressCard(), navigation) : isHanzi ? renderHanzi({ ...state.hanzi, cardFavorite, showPinyin: state.settings.showPinyin }, progressCard(), navigation) : state.subject === 'chinese' ? learningPage() : state.subject === 'english' ? phonics.render() : comingSoon(subject)}</main>
@@ -308,18 +314,12 @@ function personalButtons() {
   return `${button('library-open', `错题本（${mistakes}）`, 'notebook', '', 'data-id="mistakes"')}${button('library-open', `我的收藏（${favorites}）`, 'heart', '', 'data-id="favorites"')}${button('library-open', '学习记录', 'book', '', 'data-id="records"')}`;
 }
 
-function stickerMotionHint(reward) {
-  return reward.type === 'sticker' && state.settings.animations
-    ? '<span class="reward-motion-hint" aria-hidden="true">点一下，看它动起来！</span>'
-    : '';
-}
-
 function equippedRewards({ inGarden = false } = {}) {
   return Object.entries(state.rewards.equipped).map(([type, id]) => {
     const reward = rewardCatalog.find(item => item.id === id);
     if (!reward) return '';
-    const hint = inGarden ? stickerMotionHint(reward) : '';
-    return button('equipped-reward-preview', `${rewardArt(reward.art, '', reward.icon)}<span>${reward.name}</span>${hint}`, '', `equipped-item ${type}`, `data-id="${reward.id}" aria-label="查看${reward.name}动效"`);
+    const art = inGarden ? rewardMotionArt(reward, {}) : rewardArt(reward.art, '', reward.icon);
+    return button('equipped-reward-preview', `${art}<span>${reward.name}</span>`, '', `equipped-item ${type}`, `data-id="${reward.id}" aria-label="查看${reward.name}动效"`);
   }).join('');
 }
 
@@ -514,9 +514,9 @@ function submitLibraryAnswer(answer, revealOnly = false) {
   if (!result) return;
   if (tracking) {
     if (result.first) detail.results[detail.index] = { correct: result.correct, skipped: result.skipped };
+    const question = item.feature === 'phonics' ? { ...result.question, id: `english:${result.question.id}` } : result.question;
+    const reward = grantRewards(state, { type: 'answer', question, correct: result.correct, skipped: result.skipped, reviewed: wasMistake && result.first });
     if (result.correct) {
-      const question = item.feature === 'phonics' ? { ...result.question, id: `english:${result.question.id}` } : result.question;
-      const reward = grantRewards(state, { type: 'answer', question, reviewed: wasMistake && result.first });
       render();
       celebrateReward(reward);
     } else persist();
@@ -543,9 +543,9 @@ function advanceLibraryReview() {
   const name = `${item.source.split(' / ').at(-1)} · ${detail.review}`;
   if (item.feature === 'phonics') {
     const first = detail.round;
-    state.phonics.history = [...state.phonics.history, { id: first.id, time: Date.now(), name, total, correct, skipped, answered: total - skipped }].slice(-100);
+    state.phonics.history.push({ id: first.id, time: Date.now(), name, total, correct, skipped, answered: total - skipped });
   } else {
-    state.history = [...state.history, { time: Date.now(), name, total, correct, skipped, ...(item.feature === 'pinyin' ? {} : { topicId: item.feature }) }].slice(-100);
+    state.history.push({ time: Date.now(), name, total, correct, skipped, ...(item.feature === 'pinyin' ? {} : { topicId: item.feature }) });
   }
   const questions = detail.items.map(entry => item.feature === 'phonics' ? { id: `english:${entry.question.id}` } : entry.question);
   const reward = grantRewards(state, {
@@ -771,6 +771,8 @@ function openDialog(title, content, className = '', subtitle = '') {
   disposeRewardHelp = () => {};
   disposeRewardViewer();
   disposeRewardViewer = () => {};
+  disposeCollectionMotion();
+  disposeCollectionMotion = () => {};
   clearRewardNotice();
   halt();
   if (state.settings.continuous) { state.settings.continuous = false; render(); }
@@ -795,7 +797,10 @@ function closeDialog(returnFromPreview = true) {
   disposeRewardHelp = () => {};
   disposeRewardViewer();
   disposeRewardViewer = () => {};
+  disposeCollectionMotion();
+  disposeCollectionMotion = () => {};
   rewardDetailReturn = null;
+  defaultRewardMotion = '';
   clearRewardNotice();
   dialog.close();
   if (libraryDetail) returnToLibrary(libraryDetail);
@@ -858,7 +863,7 @@ function showSettings() {
 
 function showResetConfirmation() {
   settingsScrollBeforeReset = dialog.scrollTop;
-  openDialog('确定清空本机记录吗？', `<p>这会清空学习进度、错题、收藏、昵称、星星、贴纸、徽章、奖牌、花园摆件和设置，清空后无法恢复。</p><div class="dialog-actions">${button('close-dialog', '取消', '', 'outline-button')}${button('reset-all', '确认清空', '', 'danger-button')}</div>`, 'reset-confirm-dialog');
+  openDialog('确定清空本机记录吗？', `<p>这会清空学习进度、错题、收藏、昵称、星星、贴纸、徽章、奖牌、花园摆件、「我的世界」奖励和设置，清空后无法恢复。</p><div class="dialog-actions">${button('close-dialog', '取消', '', 'outline-button')}${button('reset-all', '确认清空', '', 'danger-button')}</div>`, 'reset-confirm-dialog');
   dialog.querySelector('.dialog-actions [data-action="close-dialog"]').focus();
 }
 
@@ -920,7 +925,7 @@ function importBackup() {
 function showProfile() {
   const stats = rewardStats(state.rewards);
   const badge = rewardCatalog.find(reward => reward.id === state.rewards.equipped.badge);
-  openDialog('我的成长空间', `<div class="profile-heading"><img src="${bunnyImage}" alt="" width="76" height="76"><div><h3>${escape(state.nickname)}</h3><p>${badge ? badge.name : '每一天，都可以有新的发现'}</p>${button('edit-nickname', '修改昵称', 'pen', 'text-button')}</div></div><div class="profile-totals"><div><b>${stats.stars}</b><span>成长星星</span></div><div><b>${Object.keys(state.rewards.unlocks).length}</b><span>已解锁奖励</span></div><div><b>${stats.days}</b><span>累计练习天数</span></div></div><div class="profile-display">${equippedRewards() || '<p>解锁奖励后，可以在这里展示喜欢的贴纸、徽章和摆件。</p>'}</div>${button('reward-rules', '星星从哪里来？查看规则与明细', 'info', 'reward-rules-link')}<p class="personal-footnote">按自己的节奏长大，不比较、不扣星；休息几天也不会失去收获。</p>`, 'profile-dialog');
+  openDialog('我的成长空间', `<div class="profile-heading"><img src="${bunnyImage}" alt="" width="76" height="76"><div><h3>${escape(state.nickname)}</h3><p>${badge ? badge.name : '每一天，都可以有新的发现'}</p>${button('edit-nickname', '修改昵称', 'pen', 'text-button')}</div></div><div class="profile-totals"><div><b>${stats.stars}</b><span>成长星星</span></div><div><b>${Object.keys(state.rewards.unlocks).length}</b><span>已解锁奖励</span></div><div><b>${stats.days}</b><span>累计练习天数</span></div></div><div class="profile-display">${equippedRewards() || '<p>在奖励收藏册选择「摆进花园」，就能在这里看到喜欢的奖励。</p>'}</div>${button('reward-rules', '星星从哪里来？查看规则与明细', 'info', 'reward-rules-link')}<p class="personal-footnote">按自己的节奏长大，不比较、不扣星；休息几天也不会失去收获。</p>`, 'profile-dialog');
 }
 
 function showNickname() {
@@ -938,49 +943,95 @@ function returnFromNickname() {
 }
 
 function showRewardRules() {
+  pruneRewardDetails(state);
   const stats = rewardStats(state.rewards);
   const events = state.rewards.events.filter(event => event.stars > 0).slice().reverse();
-  openDialog('每颗星星，都有来处', `<div class="stars-total">${icon('star')}<strong>${stats.stars}</strong><span>颗成长星</span></div><p class="dialog-intro">星星记录认真学习的足迹，不是考试分数。不会扣除，也不需要花掉。</p><div class="reward-rule-list"><div><b>+1</b><span><strong>认识新朋友</strong>第一次标记认识一个项目；同一项目只发一次。</span></div><div><b>+1</b><span><strong>答对新题目</strong>第一次答对一道题，重试答对也算；每道题只发一次。</span></div><div><b>+2</b><span><strong>独立改正错题</strong>在错题本中，本轮第一次作答就答对；每道错题只奖励一次。</span></div><div><b>+3</b><span><strong>今天认真练习啦</strong>完成一轮且至少实际作答 5 题，或完成 4 对配对；每天奖励一次，跳过不算实际作答。</span></div></div><p class="personal-footnote">同一次答题可同时获得“新题目”和“独立改错”星星。取消“认识”后再标记、刷新和重做已答对题目都不会重复发星。学习天数按本机日期累计，不要求连续。</p>${button('reward-collection', '打开奖励收藏册', 'star', 'outline-button')}<h3 class="personal-section-title">我的星星明细</h3>${events.length ? `<details class="reward-ledger" open><summary>共 ${events.length} 笔收获</summary><ul>${events.map(event => `<li><div><strong>${escape(event.label)}</strong><small>${new Date(event.time).toLocaleString('zh-CN')}${event.migrated ? ' · 旧版学习记录补发' : ''}</small></div><b>+${event.stars}</b></li>`).join('')}</ul></details>` : '<p class="personal-footnote">还没有星星。去认识一个新朋友，第一颗星星就会来到这里。</p>'}`, 'reward-rules-dialog');
+  openDialog('每颗星星，都有来处', `<div class="stars-total">${icon('star')}<strong>${stats.stars}</strong><span>颗成长星</span></div><p class="dialog-intro">成长星只累计，展示和更换奖励不花星。</p><div class="reward-rule-list"><div><b>+1</b><span><strong>认识新朋友</strong>标记认识一个学习项目。</span></div><div><b>+1</b><span><strong>答对新题目</strong>答对一道符合条件的题，重试答对也算。</span></div><div><b>+2</b><span><strong>独立改正错题</strong>在错题本中，本轮第一次作答就答对。</span></div><div><b>+3</b><span><strong>今天认真练习啦</strong>完成一轮且至少实际作答 5 题，或完成 4 对配对。每天奖励一次。</span></div></div><p class="personal-footnote">同一次答题可以同时获得答对和独立改错的星星。重复计入的判断见「收藏规则」。</p>${button('reward-collection', '打开奖励收藏册', 'star', 'outline-button')}<h3 class="personal-section-title">近期星星明细</h3>${events.length ? `<details class="reward-ledger" open><summary>近期获得 ${events.reduce((sum, event) => sum + event.stars, 0)} 星</summary><ul>${events.map(event => `<li><div><strong>${escape(event.label)}</strong><small>${new Date(event.time).toLocaleDateString('zh-CN')}</small></div><b>+${event.stars}</b></li>`).join('')}</ul></details>` : '<p class="personal-footnote">近期还没有新的成长星记录。</p>'}`, 'reward-rules-dialog');
 }
 
 function rewardScrollContainer() {
   return dialog.querySelector('.collection-body') || dialog;
 }
 
-function showRewardCollection(rewardId = '') {
+const collectionNames = { all: '全部', sticker: '贴纸', badge: '徽章', medal: '奖牌', decoration: '花园摆件', world: '我的世界' };
+const collectionCategory = reward => reward.series ? 'world' : reward.type;
+const rewardMotionEnabled = () => state.settings.animations && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function rewardClaimDot(count) {
+  return count ? '<span class="reward-claim-dot" aria-hidden="true"></span><span class="sr-only">有奖品待领取</span>' : '';
+}
+
+function claimText(claims) {
+  return claims.length === 1 ? `${escape(claims[0].name)}待领取` : `有 ${claims.length} 件奖品待领取`;
+}
+
+function showRewardCollection(rewardId = '', { category, fromNotice = false, focusClaim = false } = {}) {
   if (rewardId) {
-    rewardFilter = 'all';
+    rewardFilter = category || 'all';
     rewardDetailReturn = null;
+    defaultRewardMotion = fromNotice ? rewardId : '';
   }
   const stats = rewardStats(state.rewards);
-  const names = { all: '全部', sticker: '贴纸', badge: '徽章', medal: '奖牌', decoration: '花园摆件' };
-  const filters = Object.entries(names).map(([id, name]) => button('reward-filter', name, '', `collection-filter ${rewardFilter === id ? 'active' : ''}`, `data-id="${id}" aria-pressed="${rewardFilter === id}"`)).join('');
-  const typeOrder = { sticker: 0, badge: 1, medal: 2, decoration: 3 };
-  const items = rewardCatalog.filter(reward => rewardFilter === 'all' || reward.type === rewardFilter).sort((left, right) => {
-    if (left.type !== right.type) return typeOrder[left.type] - typeOrder[right.type];
+  const claims = rewardCatalog.filter(reward => state.rewards.claims.includes(reward.id));
+  const inCategory = (reward, id) => id === 'all' || collectionCategory(reward) === id && (id !== 'world' || reward.series === worldFilter);
+  const filters = Object.entries(collectionNames).map(([id, name]) => button('reward-filter', `${name}${rewardClaimDot(claims.filter(reward => inCategory(reward, id)).length)}`, '', `collection-filter ${rewardFilter === id ? 'active' : ''}`, `data-id="${id}" aria-pressed="${rewardFilter === id}"`)).join('');
+  const visibleClaims = claims.filter(reward => inCategory(reward, rewardFilter));
+  const world = rewardFilter === 'world';
+  const seriesFilters = Object.entries(rewardSeries).map(([id, entry]) => button('reward-series', entry.name, '', `collection-filter ${worldFilter === id ? 'active' : ''}`, `data-id="${id}" aria-pressed="${worldFilter === id}"`)).join('');
+  const nextInSeries = Object.fromEntries(Object.keys(rewardSeries).map(id => [id, rewardCatalog.find(reward => reward.series === id && !state.rewards.unlocks[reward.id])?.id]));
+  const typeOrder = Object.keys(collectionNames);
+  const items = rewardCatalog.filter(reward => inCategory(reward, rewardFilter)).sort((left, right) => {
+    const order = typeOrder.indexOf(collectionCategory(left)) - typeOrder.indexOf(collectionCategory(right));
+    if (order) return order;
+    if (left.metric === 'stars' && right.metric === 'stars') return left.target - right.target;
     if (left.metric === 'solved' && right.metric === 'solved') return left.target - right.target;
     if (left.metric === 'solved') return -1;
     if (right.metric === 'solved') return 1;
     return 0;
   });
   const progress = curriculumProgress(state.rewards);
-  openDialog('我的奖励收藏册', `<div class="collection-body"><div class="collection-intro"><div><p>一共收获了 <b>${Object.keys(state.rewards.unlocks).length} / ${rewardCatalog.length}</b> 件奖励</p><span>每一件都有明确的目标，慢慢收集就很好。</span><div class="collection-rule-label">收藏规则 ${rewardHelpButton('all')}</div></div>${button('reward-rules', `${stats.stars} 颗成长星`, 'star', 'stars-small')}</div><div class="collection-filters" role="group" aria-label="奖励分类">${filters}</div>${rewardFilter !== 'all' ? `<div class="collection-category-help">${names[rewardFilter]}规则 ${rewardHelpButton(rewardFilter)}</div>` : ''}<div class="collection-grid">${items.map(reward => {
+  const starGoal = rewardFilter === 'decoration' ? nextStarGoal(state.rewards) : null;
+  const heading = world ? `<div class="collection-filters collection-series" role="group" aria-label="我的世界系列">${seriesFilters}</div><p class="collection-category-help">${rewardSeries[worldFilter].rule}</p>`
+    : rewardFilter !== 'all' ? `<div class="collection-category-help">${collectionNames[rewardFilter]}规则 ${rewardHelpButton(rewardFilter)}</div>` : '';
+  const waiting = visibleClaims.length ? `<p class="collection-claim-summary" role="status">${claimText(visibleClaims)}</p>` : '';
+  openDialog('我的奖励收藏册', `<div class="collection-body"><div class="collection-intro"><div><p>一共收获了 <b>${rewardCatalog.filter(reward => state.rewards.unlocks[reward.id]).length} / ${rewardCatalog.length}</b> 件奖励</p><div class="collection-rule-label">收藏规则 ${rewardHelpButton('all')}</div></div>${button('reward-rules', `${stats.stars} 颗成长星`, 'star', 'stars-small')}</div><div class="collection-filters" role="group" aria-label="奖励分类">${filters}</div>${heading}${waiting}${starGoal ? `<p class="collection-star-goal">再得 ${starGoal.target - stats.stars} 星，可获得${escape(starGoal.reward.name)}</p>` : ''}<div class="collection-grid">${items.map(reward => {
     const unlocked = Boolean(state.rewards.unlocks[reward.id]);
-    const equipped = state.rewards.equipped[reward.type] === reward.id;
+    const claimable = visibleClaims.includes(reward);
+    const equipped = state.rewards.equipped[rewardDisplaySlot(reward)] === reward.id;
     const condition = rewardProgress(state.rewards, reward, progress, stats);
-    const art = `${rewardArt(reward.art, '', reward.icon)}${stickerMotionHint(reward)}`;
-    return `<article class="reward-card ${unlocked ? 'unlocked' : 'locked'} ${equipped ? 'equipped' : ''}" data-reward="${reward.id}">${unlocked ? rewardStamp() : ''}<span class="reward-kind">${names[reward.type]}${equipped ? ' · 展示中' : ''}</span>${button('reward-detail', art, '', 'reward-preview-trigger', `data-id="${reward.id}" aria-label="放大查看${reward.name}"`)}<h3><span>${reward.name}</span>${reward.help ? rewardHelpButton(reward.help, reward.id) : ''}</h3><p>${reward.rule}</p>${unlocked ? `<span class="unlock-date">${new Date(state.rewards.unlocks[reward.id]).toLocaleDateString('zh-CN')} 获得${state.rewards.unlockDetails[reward.id]?.retroactive ? ' · 历史补发' : ''}</span><div class="reward-card-actions">${button('equip-reward', equipped ? '取消展示' : reward.type === 'badge' ? '佩戴徽章' : reward.type === 'medal' ? '展示奖牌' : reward.type === 'decoration' ? '摆进花园' : '展示贴纸', equipped ? 'check' : '', 'reward-equip', `data-id="${reward.id}" aria-pressed="${equipped}"`)}</div>` : `<span class="reward-progress-text">${Math.min(condition.value, condition.target)} / ${condition.target}</span><progress value="${Math.min(condition.value, condition.target)}" max="${condition.target}" aria-label="${reward.name}解锁进度"></progress>`}</article>`;
+    const art = rewardMotionArt(reward, {});
+    const name = escape(reward.name);
+    const series = reward.series && rewardSeries[reward.series];
+    const next = series && nextInSeries[reward.series] === reward.id;
+    const value = Math.min(condition.value, condition.target);
+    const progressText = `<span class="reward-progress-text">${value} / ${condition.target}${claimable ? ' · 待领取' : ''}</span>`;
+    const equip = `<div class="reward-card-actions">${button('equip-reward', equipped ? '取消展示' : '摆进花园', equipped ? 'check' : '', 'reward-equip', `data-id="${reward.id}" aria-pressed="${equipped}"`)}</div>`;
+    const date = `<span class="unlock-date">${new Date(state.rewards.unlocks[reward.id]).toLocaleDateString('zh-CN')} 获得${state.rewards.unlockDetails[reward.id]?.retroactive ? ' · 历史补发' : ''}</span>`;
+    const claim = `<div class="reward-card-actions">${button('claim-reward', '领取', '', 'solid-button reward-claim-button', `data-id="${reward.id}" aria-label="领取${name}"`)}</div>`;
+    const progressBar = `<progress value="${value}" max="${condition.target}" aria-label="${name}解锁进度"></progress>`;
+    const status = unlocked ? `${date}${equip}` : series ? (next ? `<span class="reward-progress-text">下一个${reward.series === 'weapons' ? ` · ${value} / ${condition.target}` : ''}</span>` : '') : `${progressText}${claimable ? claim : progressBar}`;
+    return `<article class="reward-card ${unlocked ? 'unlocked' : 'locked'} ${equipped ? 'equipped' : ''}" data-reward="${reward.id}">${unlocked ? rewardStamp() : ''}<span class="reward-kind">${series ? series.name : collectionNames[reward.type]}${equipped ? ' · 展示中' : ''}</span>${button('reward-detail', art, '', 'reward-preview-trigger', `data-id="${reward.id}" aria-label="放大查看${name}"`)}<h3><span>${name}</span>${reward.help ? rewardHelpButton(reward.help, reward.id) : ''}</h3>${series ? '' : `<p>${reward.rule}</p>`}${status}</article>`;
   }).join('')}</div><p class="personal-footnote">已获得的奖励一直属于你。星星只累计，不消费；更换展示不花星星。</p></div>`, 'collection-dialog');
+  disposeCollectionMotion = mountRewardHover(dialog, '.reward-preview-trigger', { enabled: rewardMotionEnabled, defaultId: defaultRewardMotion });
   if (rewardId) {
-    const preview = dialog.querySelector(`[data-reward="${CSS.escape(rewardId)}"] .reward-preview-trigger`);
+    const preview = dialog.querySelector(`[data-reward="${CSS.escape(rewardId)}"] ${focusClaim ? '.reward-claim-button' : '.reward-preview-trigger'}`);
     preview?.scrollIntoView({ behavior: 'instant', block: 'center' });
     preview?.focus({ preventScroll: true });
   }
 }
 
+function viewClaimNotice() {
+  celebrations.dismiss();
+  defaultRewardMotion = '';
+  const claims = rewardCatalog.filter(reward => state.rewards.claims.includes(reward.id));
+  const categories = new Set(claims.map(collectionCategory));
+  rewardFilter = categories.size === 1 ? collectionCategory(claims[0]) : 'all';
+  showRewardCollection(claims[0]?.id, { category: rewardFilter, focusClaim: true });
+}
+
 function viewRewardNotice(id) {
   if (libraryDetail && dialog.classList.contains('review-card-dialog')) libraryDetail.rewardReturnScroll = dialog.scrollTop;
-  celebrations.dismiss();
+  celebrations.dismiss({ animate: false });
   if (id) showRewardDetail(id, { fromNotice: true });
   else showRewardRules();
 }
@@ -998,7 +1049,8 @@ function showRewardDetail(id, { fromNotice = false } = {}) {
   const condition = rewardProgress(state.rewards, reward, curriculumProgress(state.rewards), rewardStats(state.rewards));
   const once = rewardDetailReturn?.origin === 'notice';
   const detailAction = button('reward-collection', '在收藏册查看', 'book', 'outline-button', `data-id="${id}"`);
-  openDialog(`<span id="reward-detail-name">${reward.name}</span>${reward.help ? rewardHelpButton(reward.help, reward.id) : ''}`, `<div class="reward-detail">${rewardViewer(reward)}<span class="reward-preview-status ${unlocked ? 'obtained' : ''}">${unlocked ? `已获得 · ${new Date(state.rewards.unlocks[id]).toLocaleDateString('zh-CN')}` : '尚未获得 · 可以先看看它的样子'}</span><h3>${reward.description}</h3><p>${reward.rule}</p>${unlocked ? `<div class="dialog-actions">${detailAction}</div>` : `<span class="reward-detail-progress">当前进度 ${Math.min(condition.value, condition.target)} / ${condition.target}</span>`}</div>`, 'reward-detail-dialog');
+  const status = unlocked ? `已获得 · ${new Date(state.rewards.unlocks[id]).toLocaleDateString('zh-CN')}` : state.rewards.claims.includes(id) ? '已达标 · 可在收藏册领取' : '尚未获得 · 可以先看看它的样子';
+  openDialog(`<span id="reward-detail-name">${reward.name}</span>${reward.help ? rewardHelpButton(reward.help, reward.id) : ''}`, `<div class="reward-detail">${rewardViewer(reward)}<span class="reward-preview-status ${unlocked ? 'obtained' : ''}">${status}</span><h3>${reward.description}</h3><p>${reward.rule || rewardSeries[reward.series].rule}</p>${unlocked ? `<div class="dialog-actions">${detailAction}</div>` : reward.series ? '' : `<span class="reward-detail-progress">当前进度 ${Math.min(condition.value, condition.target)} / ${condition.target}</span>`}</div>`, 'reward-detail-dialog');
   dialog.setAttribute('aria-labelledby', 'reward-detail-name');
   disposeRewardViewer = mountRewardViewer(dialog, { animations: state.settings.animations, once, autoplay: !once || !returningFromHelp });
   dialog.scrollTop = 0;
@@ -1213,7 +1265,7 @@ function submitAnswer(answer) {
   halt();
   const reviewed = result.first && result.correct && state.mode === 'mistakes' && state.mistakes.some(entry => entry.question.id === result.question.id);
   trackPinyinAnswer(result, state.mode === 'mistakes');
-  const reward = result.correct ? grantRewards(state, { type: 'answer', question: result.question, reviewed }) : null;
+  const reward = grantRewards(state, { type: 'answer', ...result, reviewed });
   if (result.correct) chime(state.settings.effects);
   render();
   celebrateReward(reward);
@@ -1230,9 +1282,9 @@ function restart() {
 
 function finishMatch(value) {
   value.finished = true;
+  value.finishedAt = Date.now();
   const { total, correct, skipped } = practiceResults(value.pairs, matchResponses(value));
-  state.history.push({ time: Date.now(), name: '拼音配对', category: 'words', total, correct, skipped });
-  state.history = state.history.slice(-100);
+  state.history.push({ time: value.finishedAt, name: '拼音配对', category: 'words', total, correct, skipped });
   return grantRewards(state, { type: 'round', mode: 'match', name: '拼音配对', total, answered: total - skipped });
 }
 
@@ -1383,8 +1435,37 @@ function handleAction(event) {
   if (action === 'edit-nickname') { showNickname(); return; }
   if (action === 'nickname-back') { returnFromNickname(); return; }
   if (action === 'reward-rules') { showRewardRules(); return; }
-  if (action === 'reward-collection') { showRewardCollection(target.dataset.id); return; }
-  if (action === 'reward-filter') { if (['all', 'sticker', 'badge', 'medal', 'decoration'].includes(target.dataset.id)) rewardFilter = target.dataset.id; showRewardCollection(); return; }
+  if (action === 'reward-collection') {
+    const fromNotice = rewardDetailReturn?.origin === 'notice' && rewardDetailReturn.id === target.dataset.id;
+    if (!fromNotice) defaultRewardMotion = '';
+    showRewardCollection(target.dataset.id, { fromNotice });
+    return;
+  }
+  if (action === 'reward-filter' || action === 'reward-series') {
+    const id = target.dataset.id;
+    if (action === 'reward-filter' && Object.hasOwn(collectionNames, id)) rewardFilter = id;
+    if (action === 'reward-series' && Object.hasOwn(rewardSeries, id)) worldFilter = id;
+    showRewardCollection();
+    dialog.querySelector(`[data-action="${action}"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
+  if (action === 'claim-reward') {
+    const id = target.dataset.id;
+    const before = structuredClone(state.rewards);
+    if (claimReward(state.rewards, id)) {
+      if (!persist()) {
+        state.rewards = before;
+        toast('暂时无法保存领取结果，请稍后再试。');
+        return;
+      }
+      const scroll = rewardScrollContainer().scrollTop;
+      render();
+      showRewardCollection();
+      rewardScrollContainer().scrollTop = scroll;
+      dialog.querySelector(`.reward-preview-trigger[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (action === 'reward-help') { showRewardHelp(target.dataset.id, target.dataset.rewardId); return; }
   if (action === 'reward-help-back') { returnFromRewardHelp(); return; }
   if (action === 'reward-help-previous') { returnToPreviousRewardHelp(); return; }
@@ -1449,7 +1530,26 @@ function handleAction(event) {
   }
   if (action === 'restart-now') { restart(); return; }
   if (action === 'reset-confirm') { showResetConfirmation(); return; }
-  if (action === 'reset-all') { halt(); celebrations.reset(); state = defaultState(); phonics.reset(state.phonics); state.features.english = 'phonics'; initializeRewards(state); storageReadFailed = false; closeDialog(); render(); toast('记录已清空，可以重新出发啦。'); return; }
+  if (action === 'reset-all') {
+    try {
+      const cleared = defaultState();
+      initializeRewards(cleared);
+      saveState(localStorage, cleared);
+      clearMigrationSource(localStorage);
+      halt();
+      celebrations.reset();
+      state = cleared;
+      phonics.reset(state.phonics);
+      state.features.english = 'phonics';
+      storageReadFailed = false;
+      closeDialog();
+      render();
+      toast('记录已清空，可以重新出发啦。');
+    } catch {
+      toast('暂时无法清空本机记录，请检查浏览器存储权限。');
+    }
+    return;
+  }
   if (action === 'sound') { continuousToken++; playAudio({ sound: target.dataset.sound, recording: target.dataset.recording }, state.settings.slow); return; }
   if (action === 'word-sound') { continuousToken++; const item = vocabulary.find(entry => entry.text === target.dataset.word); playAudio({ word: target.dataset.word, sounds: item?.sounds }, state.settings.slow); return; }
   if (studyModes.includes(state.mode)) {
@@ -1495,6 +1595,7 @@ function handleAction(event) {
       else {
         const options = value.right.map(id => allItems.find(entry => entry.id === id).pinyin);
         trackPinyinAnswer({ first: result.first, correct: false, question: { id: questionId, kind: 'hanzi', prompt: '给这个字词找到正确的拼音', display: item.text, answer: item.pinyin, options, explanation: `${item.text}，读作 ${item.pinyin}。`, itemId: item.id, audio: pinyinCardAudio(item) } });
+        grantRewards(state, { type: 'answer', correct: false, question: { id: questionId, display: item.text } });
         toast('这两个还不是一对，再找找看。');
       }
       if (value.matched.length === value.pairs.length && !value.finished) {
@@ -1522,9 +1623,9 @@ function handleAction(event) {
       let reward = null;
       if (round.index === round.questions.length - 1) {
         round.finished = true;
+        round.finishedAt = Date.now();
         const stats = roundStats(round);
-        state.history.push({ time: Date.now(), name: currentMode().name, category: pinyinPracticeCategory(key()), ...stats });
-        state.history = state.history.slice(-100);
+        state.history.push({ time: round.finishedAt, name: currentMode().name, category: pinyinPracticeCategory(key()), ...stats });
         reward = grantRewards(state, { type: 'round', mode: state.mode === 'tones' ? 'tones' : state.mode, name: currentMode().name, total: stats.total, answered: round.responses.filter(response => response && !response.skipped).length });
       } else visitQuestion(round, round.index + 1);
       render();
@@ -1669,6 +1770,7 @@ dialog.addEventListener('cancel', event => {
   event.preventDefault();
   dismissDialog();
 });
+mountRewardHover(app, '.garden-display .equipped-item', { enabled: rewardMotionEnabled });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { halt(); clearRewardNotice(); state.settings.continuous = false; persist(); } else { if (!dialog.open) render(); celebrations.resume(); } });
 onAudioStatus((status, message) => {
   document.querySelectorAll('.primary-audio').forEach(element => { element.classList.toggle('playing', status === 'playing'); element.setAttribute('aria-busy', String(status === 'loading')); });

@@ -61,7 +61,11 @@ export const rewardStages = curriculumStages.map(({ id, name, stage, subject }) 
 
 export const rewardSections = new Map(rewardTopics.flatMap(topic => topic.sections.map(section => [section.id, { ...section, topicId: topic.id, subject: topic.subject }])));
 
-export function sectionProgress(rewards, section, confirmed = new Set(rewards.events.filter(event => event.kind === 'learn').map(event => event.id.slice(6)))) {
+function confirmations(rewards) {
+  return new Set([...(rewards.confirmed || []), ...rewards.events.filter(event => event.kind === 'learn').map(event => event.id.slice(6))]);
+}
+
+export function sectionProgress(rewards, section, confirmed = confirmations(rewards)) {
   const learned = section.learnIds.filter(id => confirmed.has(id)).length;
   const required = Math.min(5, section.questionIds.length);
   const evidence = rewards.mastery?.[section.id];
@@ -75,7 +79,7 @@ export function sectionProgress(rewards, section, confirmed = new Set(rewards.ev
 }
 
 export function curriculumProgress(rewards) {
-  const confirmed = new Set(rewards.events.filter(event => event.kind === 'learn').map(event => event.id.slice(6)));
+  const confirmed = confirmations(rewards);
   const sections = new Map(rewardTopics.flatMap(topic => topic.sections.map(section => [section.id, sectionProgress(rewards, section, confirmed)])));
   const topics = new Map(rewardTopics.map(topic => [topic.id, topic.sections.length > 0 && topic.sections.every(section => sections.get(section.id).complete)]));
   return { sections, topics, completed: [...sections.values()].filter(section => section.complete).length };

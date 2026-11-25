@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { defaultState } from '../../src/engine.js';
 import { initializeRewards, grantRewards } from '../../src/rewards.js';
+import { rewardTopics } from '../../src/reward-curriculum.js';
 import { phonicsQuestionById } from '../../src/phonics-engine.js';
 import { openMyMenu, selectTopic, seedStoredState as seed, setRoundLength, stored } from './helpers.js';
 
@@ -15,7 +16,7 @@ async function pauseRewardClock(page) {
 test('收藏总则、分类和特例帮助支持摘要、全文、返回焦点与未解锁范围', async ({ page }) => {
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
-  await expect(page.locator('.reward-card')).toHaveCount(88);
+  await expect(page.locator('.reward-card')).toHaveCount(206);
   const general = page.getByRole('button', { name: '查看收藏规则', exact: true });
   await general.hover();
   await expect(page.locator('#reward-help-all')).toBeVisible();
@@ -23,14 +24,14 @@ test('收藏总则、分类和特例帮助支持摘要、全文、返回焦点�
   expect([...(await page.locator('#reward-help-all').textContent())].length).toBeLessThanOrEqual(100);
   await expect(general).not.toContainText('点击查看完整说明');
   await general.click();
-  await expect(page.locator('.reward-help-content')).toContainText('90题徽章');
+  await expect(page.locator('.reward-help-content')).toContainText('最近90天');
   expect(await page.locator('.reward-help-tooltip:popover-open').count()).toBe(0);
   for (const category of ['sticker', 'badge', 'medal', 'decoration']) {
     const categoryButton = page.locator(`.reward-help-links [data-id="${category}"]`);
     await categoryButton.click();
     await expect(page.getByRole('button', { name: '返回上一级规则', exact: true })).toBeVisible();
     await page.getByRole('button', { name: '返回上一级规则', exact: true }).click();
-    await expect(page.locator('.reward-help-content')).toContainText('90题徽章');
+    await expect(page.locator('.reward-help-content')).toContainText('最近90天');
     await expect(categoryButton).toBeFocused();
   }
   await page.getByRole('button', { name: '返回收藏册', exact: true }).click();
@@ -62,11 +63,14 @@ test('从领奖提示打开预览，关闭后直接返回学习页并继续奖�
   await expect(page.locator('.reward-notice')).toContainText('好奇放大镜');
   await page.getByRole('button', { name: '知道了', exact: true }).click();
   await page.clock.runFor(250);
+  await expect(page.locator('.reward-notice')).toContainText('木剑');
+  await page.getByRole('button', { name: '知道了', exact: true }).click();
+  await page.clock.runFor(250);
   await expect(page.locator('.reward-notice')).toContainText('知识纸飞机');
   await expect(page.locator('.reward-notice .reward-plane')).toHaveCSS('animation-name', 'viewer-plane-orbit');
   await page.locator('.reward-notice-view').click();
   await expect(page.locator('.reward-notice')).toHaveCount(0);
-  expect((await stored(page)).rewards.pending).toEqual(['garden-sprout']);
+  expect((await stored(page)).rewards.pending).toEqual(['world-bow', 'garden-sprout']);
   await expect(page.locator('#reward-detail-name')).toHaveText('知识纸飞机');
   const plane = page.locator('.reward-detail .reward-plane');
   await expect(plane).toHaveCSS('animation-name', 'viewer-plane-orbit');
@@ -83,6 +87,9 @@ test('从领奖提示打开预览，关闭后直接返回学习页并继续奖�
   await expect(page.locator('.reward-notice')).toHaveCount(0);
   await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
   await expect(page.locator('#dialog')).toBeHidden();
+  await expect(page.locator('.reward-notice')).toContainText('弓');
+  await page.getByRole('button', { name: '知道了', exact: true }).click();
+  await page.clock.runFor(250);
   await expect(page.locator('.reward-notice')).toContainText('窗边小树苗');
   await page.reload();
   await expect(page.locator('.reward-notice')).toContainText('窗边小树苗');
@@ -98,6 +105,53 @@ test('从领奖提示打开预览，关闭后直接返回学习页并继续奖�
   await expect(page.locator('.reward-notice')).toHaveCount(0);
 });
 
+test('单件和多件课程奖都手动领取，菜单、分类及红字持续提示', async ({ page }) => {
+  const state = fresh();
+  const topic = rewardTopics.find(item => item.id === 'math-multiplication');
+  for (const section of topic.sections) {
+    state.rewards.confirmed.push(...section.learnIds);
+    const questionIds = section.questionIds.slice(0, 5);
+    state.rewards.mastery[section.id] = { version: 1, time: Date.now(), questionIds, correctIds: questionIds };
+  }
+  await seed(page, state);
+  await pauseRewardClock(page);
+  await page.goto('/');
+  await expect(page.locator('[data-reward-notice="claims"]')).toContainText('乘法小能手待领取');
+  await page.getByRole('button', { name: '去领取' }).click();
+  const claim = page.getByRole('button', { name: '领取乘法小能手' });
+  await expect(claim).toBeFocused();
+  await expect(page.locator('.collection-claim-summary')).toHaveText('乘法小能手待领取');
+  await expect(page.locator('[data-action="reward-filter"][data-id="badge"] .reward-claim-dot')).toBeVisible();
+  await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(0);
+  await page.reload();
+  await openMyMenu(page, '[data-action="reward-collection"]');
+  await expect(claim).toBeVisible();
+  await claim.click();
+  await expect(claim).toHaveCount(0);
+  await expect(page.locator('.collection-claim-summary')).toHaveCount(0);
+  expect((await stored(page)).rewards.unlocks['topic-math-multiplication']).toBeTruthy();
+  await page.getByRole('button', { name: '关闭弹窗' }).click();
+  await page.locator('.my-menu-toggle').click();
+  await expect(page.locator('.my-menu [data-action="reward-collection"] .reward-claim-dot')).toHaveCount(0);
+});
+
+test('待领奖跨分类时合并提示数量，领取后各分类提示独立更新', async ({ page }) => {
+  const state = fresh();
+  state.rewards.claims = ['topic-math-multiplication', 'stage-math-1-bronze'];
+  state.rewards.claimNotice = true;
+  await seed(page, state);
+  await pauseRewardClock(page);
+  await page.goto('/');
+  await expect(page.locator('[data-reward-notice="claims"]')).toContainText('有 2 件奖品待领取');
+  await page.getByRole('button', { name: '去领取' }).click();
+  await expect(page.locator('[data-action="reward-filter"][data-id="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.collection-claim-summary')).toHaveText('有 2 件奖品待领取');
+  await page.getByRole('button', { name: '领取乘法小能手' }).click();
+  await expect(page.locator('.collection-claim-summary')).toHaveText('数与运算铜牌待领取');
+  await expect(page.locator('[data-action="reward-filter"][data-id="badge"] .reward-claim-dot')).toHaveCount(0);
+  await expect(page.locator('[data-action="reward-filter"][data-id="medal"] .reward-claim-dot')).toHaveCount(1);
+});
+
 test('星星提示的查看打开星星明细', async ({ page }) => {
   const state = fresh();
   state.rewards.unlocks['hello-bunny'] = Date.now();
@@ -111,7 +165,7 @@ test('星星提示的查看打开星星明细', async ({ page }) => {
   const ledger = page.getByRole('dialog', { name: '每颗星星，都有来处' });
   await expect(notice).toHaveCount(0);
   await page.clock.runFor(4_000);
-  await expect(ledger.locator('.reward-ledger')).toContainText('第一次认识：a');
+  await expect(ledger.locator('.reward-ledger')).toContainText('认识学习项目：a');
   await ledger.getByRole('button', { name: '关闭弹窗' }).click();
   await expect(notice).toHaveCount(0);
   await page.locator('[data-action="known"]').click();
@@ -135,13 +189,14 @@ test('普通收藏奖励悬停和聚焦时仍在 5 秒自动收起并继续下�
   await page.clock.runFor(4_000);
   await expect(notice).toContainText('好奇放大镜');
   await page.clock.runFor(1_300);
-  await expect(notice).toContainText('知识纸飞机');
+  await expect(notice).toContainText('木剑');
 });
 
 test('金牌颁奖显示 5 秒后自动收起并继续队列', async ({ page }) => {
   const state = fresh();
   state.rewards.unlocks['stage-math-1-gold'] = Date.now();
-  state.rewards.pending = ['stage-math-1-gold'];
+  state.rewards.unlocks['garden-golden-flower'] = Date.now();
+  state.rewards.pending = ['stage-math-1-gold', 'garden-golden-flower'];
   await seed(page, state);
   await pauseRewardClock(page);
   await page.goto('/');
@@ -157,7 +212,8 @@ test('金牌颁奖显示 5 秒后自动收起并继续队列', async ({ page }) 
 test('金牌居中颁奖、主动收下后继续队列，支持手机与减少动态效果', async ({ page }) => {
   const state = fresh();
   state.rewards.unlocks['stage-math-1-gold'] = Date.now();
-  state.rewards.pending = ['stage-math-1-gold'];
+  state.rewards.unlocks['garden-golden-flower'] = Date.now();
+  state.rewards.pending = ['stage-math-1-gold', 'garden-golden-flower'];
   await seed(page, state);
   await page.goto('/');
   const gold = page.locator('.gold-celebration');

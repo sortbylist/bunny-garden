@@ -2,6 +2,7 @@ import './reward-viewer.css';
 import { rewardArt } from './reward-art.js';
 
 function effectFor(reward) {
+  if (reward.motion) return reward.motion;
   if (reward.tier) return reward.tier;
   if (reward.art === 'bunny') return 'bunny';
   if (reward.art === 'pinwheel') return 'pinwheel';
@@ -18,11 +19,34 @@ function effectFor(reward) {
 }
 
 function rewardCharacter(reward) {
-  return `<div class="reward-viewer-character">${rewardArt(reward.art, '', reward.icon)}</div>`;
+  return `<span class="reward-viewer-character">${rewardArt(reward.art, '', reward.icon)}</span>`;
 }
 
 export function rewardMotionArt(reward, { animated, className = '' }) {
-  return `<div class="reward-motion-art ${className}${animated ? ' viewer-motion' : ''}" data-effect="${effectFor(reward)}" aria-hidden="true">${rewardCharacter(reward)}</div>`;
+  return `<span class="reward-motion-art ${className}${animated ? ' viewer-motion' : ''}" data-effect="${effectFor(reward)}" aria-hidden="true">${rewardCharacter(reward)}</span>`;
+}
+
+export function mountRewardHover(root, selector, { enabled, defaultId = '' }) {
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  const target = element => element instanceof Element ? element.closest(selector) : null;
+  const fallback = defaultId && root.querySelector(`${selector}[data-id="${CSS.escape(defaultId)}"]`);
+  let active;
+  const activate = button => {
+    const art = enabled() ? (button || fallback)?.querySelector?.('.reward-motion-art') : null;
+    if (art === active) return;
+    active?.classList.remove('viewer-motion');
+    active = art;
+    active?.classList.add('viewer-motion');
+  };
+  root.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'touch' && target(event.target)) activate(target(event.target));
+  }, options);
+  root.addEventListener('pointerout', event => {
+    if (event.pointerType !== 'touch' && target(event.target) !== target(event.relatedTarget)) activate(target(event.relatedTarget));
+  }, options);
+  activate(null);
+  return () => controller.abort();
 }
 
 export function rewardViewer(reward) {

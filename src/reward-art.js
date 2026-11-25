@@ -1,10 +1,13 @@
 import { iconPaths } from './icons.js';
+import { worldRewardArt } from './reward-series-art.js';
+import { rewardSticker } from './reward-sticker.js';
 
 export function rewardStamp() {
   return '<span class="reward-obtained-stamp" role="img" aria-label="已获得"><svg viewBox="0 0 150 110" aria-hidden="true"><g transform="rotate(30 104 44)" fill="none" stroke="currentColor"><circle cx="104" cy="44" r="43" stroke-width="2.5"/><circle cx="104" cy="44" r="37" stroke-width="1.2"/><path d="m104 24 2.5 5 5.5.8-4 4 .9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-4 5.5-.8Z" fill="currentColor" stroke="none"/><text x="100" y="62" text-anchor="middle" fill="currentColor" stroke="none" font-size="13" font-weight="700" letter-spacing="1">已获得</text></g></svg></span>';
 }
 
 export function rewardArt(art, className = '', topicIcon = '') {
+  if (art.startsWith('world-')) return worldRewardArt(art, className);
   const tier = art.startsWith('medal-') ? art.slice(6) : null;
   const metals = { bronze: ['#b8794f', '#f3d0a9'], silver: ['#9aa8bc', '#edf5fc'], gold: ['#d6a43b', '#fff0a0'] };
   const metal = metals[tier];
@@ -77,5 +80,6 @@ export function rewardArt(art, className = '', topicIcon = '') {
   const topicDrawing = topicIcon && topicColors[subject] ? `<path d="m36 72-6 32 21-9 9 12 10-34m3-3 18 31 1-20 15-2-20-23" fill="${topicColors[subject][0]}"/><circle cx="60" cy="48" r="33" fill="${topicColors[subject][1]}"/><g class="reward-topic-icon" data-icon="${topicIcon}" transform="translate(39 27) scale(1.75)" fill="none" stroke-width="1.8">${iconPaths(topicIcon)}</g>` : '';
   const milestoneDrawing = milestone ? `${drawings.thinking}<rect x="33" y="86" width="54" height="22" rx="10" fill="#d8c4df"/><text x="60" y="101" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#745c7c" stroke="none">${milestone}</text>` : '';
   const medalDrawing = metal ? `<path d="m35 20 13 41h24l13-41H68l-8 24-8-24Z" fill="${tier === 'gold' ? '#c394b2' : '#adc5d0'}"/><circle cx="60" cy="74" r="32" fill="${metal[0]}"/><circle cx="60" cy="74" r="24" fill="${metal[1]}"/><path d="m60 57 5 11 12 2-9 9 2 12-10-6-10 6 2-12-9-9 12-2Z" fill="${metal[0]}"/><path d="M23 67q-9 16 9 29m65-29q9 16-9 29" stroke="${metal[0]}" stroke-width="4"/>` : '';
-  return `<svg class="reward-art ${className} ${metal ? `medal-art ${tier}` : ''}" viewBox="0 0 120 120" aria-hidden="true"><rect x="7" y="7" width="106" height="106" rx="30" fill="${metal ? metal[1] : '#fffaf0'}" stroke="#fff" stroke-width="7"/><g fill="none" stroke="#786272" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${medalDrawing || milestoneDrawing || topicDrawing || subjectSymbols[subject] || drawings[art] || drawings.medal}</g></svg>`;
+  return rewardSticker(medalDrawing || milestoneDrawing || topicDrawing || subjectSymbols[subject] || drawings[art] || drawings.medal,
+    `${className} ${metal ? `medal-art ${tier}` : ''}`, metal?.[1]);
 }

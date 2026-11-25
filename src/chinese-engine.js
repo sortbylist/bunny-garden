@@ -84,7 +84,7 @@ function normalizeTopicRound(topic, round) {
   if (responses.slice(0, round.index).some(response => !response)) return null;
   const selected = questions[round.index].options.includes(round.selected) ? round.selected : null;
   const revealed = Boolean(round.revealed && responses[round.index] && (selected === questions[round.index].answer || round.selected === null));
-  return { scope: round.scope, questions, responses, index: round.index, selected, revealed, finished: Boolean(round.finished && round.index === questions.length - 1 && responses.every(Boolean)), resultSeed: Number.isFinite(round.resultSeed) ? round.resultSeed : 0 };
+  return { scope: round.scope, questions, responses, index: round.index, selected, revealed, finished: Boolean(round.finished && round.index === questions.length - 1 && responses.every(Boolean)), ...(Number.isFinite(round.finishedAt) ? { finishedAt: round.finishedAt } : {}), resultSeed: Number.isFinite(round.resultSeed) ? round.resultSeed : 0 };
 }
 
 export function startTopicRound(topic, state, scope, length = state.practiceLength || 10, restart = true) {
@@ -116,7 +116,8 @@ export function advanceTopic(topic, state) {
   skipUnanswered(round);
   if (round.index < round.questions.length - 1) { round.index++; round.selected = null; round.revealed = false; return null; }
   round.finished = true;
+  round.finishedAt = Date.now();
   const stats = roundStats(round);
   const category = topic.categories.find(item => item.id === round.scope)?.id;
-  return { time: Date.now(), name: `${topic.name}${round.scope === 'review' ? ' · 错题本' : ''}`, topicId: topic.id, category, ...stats };
+  return { time: round.finishedAt, name: `${topic.name}${round.scope === 'review' ? ' · 错题本' : ''}`, topicId: topic.id, category, ...stats };
 }

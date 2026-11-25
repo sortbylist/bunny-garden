@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createBackup, parseBackup, restoreBackup, appVersion } from '../src/backup.js';
-import { appStorageKey, loadState, saveState } from '../src/storage.js';
+import { appStorageKey, clearMigrationSource, loadState, saveState } from '../src/storage.js';
+import { encodeLearningData } from '../src/learning-data.js';
+import { migrateLearningDocument, readMigrationSource } from '../src/storage-migrations.js';
 import { defaultState, createRound, recordAnswer } from '../src/engine.js';
 import { createPhonicsRound, phonicsQuestions } from '../src/phonics-engine.js';
 import { advanceTopic, answerTopic, startTopicRound, topicDefaults } from '../src/chinese-engine.js';
@@ -18,6 +21,7 @@ function memoryStorage(entries = []) {
   return {
     values, getItem: key => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
   };
 }
 
@@ -45,7 +49,7 @@ function completeBackup() {
   progress.known.push(math.lessons[0].id);
   startTopicRound(math, progress, category);
   recordAnswer(progress.round, progress.round.questions[0].answer);
-  state.history.push({ topicId: math.id, category, name: math.name, time: 12, correct: 1, total: 1 });
+  state.history.push({ topicId: math.id, category, name: math.name, time: Date.now(), correct: 1, total: 1 });
   const round = createRound('rules', state, 5);
   recordAnswer(round, round.questions[0].answer);
   state.sessions['rules:all:all:retroflex:10'] = round;
@@ -66,9 +70,9 @@ test('本机和备份共用四层结构，恢复学习进度、断点、草稿�
   const { state, writing, lesson, math, category, text } = completeBackup();
   const backup = parseBackup('\uFEFF' + text);
   const { data } = backup;
-  assert.equal(appStorageKey, 'bunny-garden-v1');
-  assert.equal(backup.version, 1);
-  assert.equal(data.version, 1);
+  assert.equal(appStorageKey, 'bunny-garden-v2');
+  assert.equal(backup.version, 2);
+  assert.equal(data.version, 2);
   const mathCategory = topicNode(data, 'math', 'math-1', math.id).categories[category];
   const writingCategory = topicNode(data, 'chinese', 'chinese-2', writing.id).categories[lesson.category];
   assert.deepEqual(Object.keys(data), ['version', 'profile', 'settings', 'navigation', 'subjects']);
@@ -94,10 +98,10 @@ test('本机和备份共用四层结构，恢复学习进度、断点、草稿�
   assert.ok(phonicsNode(data).sessions['rules:all:lesson-1:10']);
   const local = memoryStorage();
   saveState(local, state);
-  assert.deepEqual(JSON.parse(local.getItem(appStorageKey)), data);
+  assert.deepEqual(JSON.parse(local.getItem(appStorageKey)), { ...data, legacyRecoveryComplete: true });
   const storage = memoryStorage([['unrelated-site-data', '保留']]);
   restoreBackup(storage, backup);
-  assert.deepEqual(JSON.parse(storage.getItem(appStorageKey)), data);
+  assert.deepEqual(JSON.parse(storage.getItem(appStorageKey)), { ...data, legacyRecoveryComplete: true });
   const loaded = loadState(storage);
   assert.equal(loaded.available, true);
   assert.deepEqual(loaded.state.phonics.sessions, state.phonics.sessions);
@@ -168,7 +172,8 @@ test('同版本扩课后可读取本机档和导入备份，仅为新增内容�
   const loaded = loadState(local);
   const full = loadState(memoryStorage([[appStorageKey, JSON.stringify(JSON.parse(text).data)]]));
   assert.equal(loaded.available, true);
-  assert.deepEqual(loadState(imported), loaded);
+  assert.deepEqual(loadState(imported).state.rewards, loaded.state.rewards);
+  assert.deepEqual(loadState(imported).state.topics, loaded.state.topics);
   assert.deepEqual(loaded.state.topics[math.id].round, full.state.topics[math.id].round);
   assert.deepEqual(loaded.state.topics[writing.id].activities[lesson.id], state.topics[writing.id].activities[lesson.id]);
   assert.deepEqual(loaded.state.rewards, state.rewards);
@@ -177,6 +182,185 @@ test('同版本扩课后可读取本机档和导入备份，仅为新增内容�
   const exported = parseBackup(createBackup(loaded.state)).data;
   assert.deepEqual(phonicsCategory(exported), {});
   assert.deepEqual(topicNode(exported, 'math', 'math-1', math.id).categories[newCategory], {});
+});
+
+test('首发备份迁移后保留星数、未完成进度和已获收藏，旧明细过期', () => {
+  const text = readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8');
+  const legacy = parseBackup(text);
+  const original = JSON.stringify(legacy.data);
+  const storage = memoryStorage([['bunny-garden-v1', original]]);
+  const migrated = loadState(storage);
+  assert.equal(migrated.available, true);
+  assert.equal(migrated.state.rewards.totals.stars, 2);
+  assert.equal(migrated.state.rewards.counters['paper-plane'], 1);
+  assert.ok(migrated.state.rewards.unlocks['hello-bunny']);
+  assert.deepEqual(migrated.state.rewards.events, []);
+  assert.deepEqual(migrated.state.rewards.pending, []);
+  assert.equal(storage.getItem('bunny-garden-v1'), original);
+  assert.equal(storage.getItem('bunny-garden-v1-migrated'), '1');
+  const imported = memoryStorage();
+  restoreBackup(imported, legacy);
+  assert.deepEqual(loadState(imported).state.rewards, loadState(storage).state.rewards);
+  assert.equal(parseBackup(createBackup(migrated.state)).version, 2);
+});
+
+test('提前生成的 v2 浏览记录不会挡住迁移，旧存档、奖励和展示一起恢复', () => {
+  const legacy = JSON.parse(readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8'));
+  const original = JSON.stringify(legacy.data);
+  const source = 'bunny-garden-v1';
+  const storage = memoryStorage([[source, original]]);
+  const initial = defaultState();
+  initial.seen = ['single-o'];
+  initial.sessions['sequence:all:all:retroflex:10'] = { ids: ['single-o'], index: 0 };
+  storage.setItem(appStorageKey, JSON.stringify(encodeLearningData(initial)));
+  const recovered = loadState(storage);
+  assert.equal(recovered.available, true);
+  assert.equal(recovered.state.nickname, legacy.data.profile.nickname);
+  assert.deepEqual(recovered.state.known, ['single-a']);
+  assert.deepEqual(recovered.state.seen, ['single-o']);
+  assert.equal(recovered.state.rewards.totals.stars, 2);
+  assert.ok(recovered.state.rewards.unlocks['hello-bunny']);
+  assert.equal(recovered.state.rewards.equipped.sticker, 'hello-bunny');
+  assert.equal(storage.getItem(source), original);
+  assert.equal(storage.getItem(`${source}-migrated`), '1');
+  assert.deepEqual(loadState(storage).state, recovered.state);
+});
+
+test('未处理的 v1 补回已获奖品，保留 v2 新昵称、学习记录、奖励和展示选择', () => {
+  const legacy = JSON.parse(readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8'));
+  const storage = memoryStorage([['bunny-garden-v1', JSON.stringify(legacy.data)]]);
+  const current = defaultState();
+  current.nickname = '新版昵称';
+  current.known = ['single-o'];
+  initializeRewards(current);
+  grantRewards(current, { type: 'answer', question: { id: 'new-question' } });
+  equipReward(current.rewards, 'curious-glass');
+  storage.setItem(appStorageKey, JSON.stringify(encodeLearningData(current)));
+  const { state, available } = loadState(storage);
+  assert.equal(available, true);
+  assert.equal(state.nickname, current.nickname);
+  assert.deepEqual(state.known, current.known);
+  assert.equal(state.rewards.equipped.sticker, 'curious-glass');
+  assert.deepEqual(Object.keys(state.rewards.unlocks).sort(), ['curious-glass', 'hello-bunny']);
+  assert.deepEqual(state.rewards.pending, current.rewards.pending);
+  assert.equal(state.rewards.totals.stars, 2);
+  assert.deepEqual(loadState(storage).state, state);
+});
+
+test('模拟版本 3 时从最新旧档开始，按相邻版本转换', () => {
+  const storage = memoryStorage([['bunny-garden-v1', JSON.stringify({ version: 1, stars: 21 })]]);
+  const applied = [];
+  const step = data => {
+    applied.push(data.version);
+    return { ...data, version: data.version + 1 };
+  };
+  const steps = new Map([[1, step], [2, step]]);
+  const upgrade = () => migrateLearningDocument(readMigrationSource(storage, 3), 3, steps);
+
+  assert.deepEqual(upgrade(), { version: 3, stars: 21 });
+  assert.deepEqual(applied.splice(0), [1, 2]);
+  storage.setItem('bunny-garden-v1-migrated', '1');
+  storage.setItem('bunny-garden-v2', JSON.stringify({ version: 2, stars: 28, legacyRecoveryComplete: true }));
+  storage.removeItem('bunny-garden-v1-migrated');
+  assert.deepEqual(upgrade(), { version: 3, stars: 28 });
+  assert.deepEqual(applied.splice(0), [2]);
+  storage.setItem('bunny-garden-v2-migrated', '1');
+  assert.equal(readMigrationSource(storage, 3), null);
+  assert.throws(() => migrateLearningDocument({ version: 1 }, 3, new Map([[1, () => ({ version: 3 })]])));
+});
+
+test('提前写入的 v2 外层和 v1 奖励结构仍走旧档迁移校验', () => {
+  const legacy = JSON.parse(readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8'));
+  const incomplete = { ...legacy.data, version: 2 };
+  const storage = memoryStorage([[appStorageKey, JSON.stringify(incomplete)]]);
+  const { available, state } = loadState(storage);
+  assert.equal(available, true);
+  assert.equal(state.rewards.totals.stars, 2);
+  assert.equal(state.rewards.equipped.sticker, 'hello-bunny');
+  assert.equal(JSON.parse(storage.getItem(appStorageKey)).profile.rewards.version, 2);
+});
+
+test('确认导入后保留旧档备查，重载不会把旧奖品并回备份', () => {
+  const legacy = JSON.parse(readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8'));
+  const original = JSON.stringify(legacy.data);
+  const storage = memoryStorage([['bunny-garden-v1', original]]);
+  restoreBackup(storage, parseBackup(createBackup(defaultState())));
+  assert.deepEqual(loadState(storage).state.rewards.unlocks, {});
+  assert.equal(storage.getItem('bunny-garden-v1'), original);
+  assert.equal(storage.getItem('bunny-garden-v1-migrated'), '1');
+  storage.removeItem('bunny-garden-v1-migrated');
+  const before = storage.getItem(appStorageKey);
+  assert.deepEqual(loadState(storage).state.rewards.unlocks, {});
+  assert.equal(storage.getItem(appStorageKey), before);
+  assert.equal(storage.getItem('bunny-garden-v1-migrated'), null);
+});
+
+test('已标记的早期 v2 在首次读取时记录迁移状态', () => {
+  const { data } = JSON.parse(readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8'));
+  const current = encodeLearningData(defaultState());
+  const storage = memoryStorage([
+    ['bunny-garden-v1', JSON.stringify(data)],
+    ['bunny-garden-v1-migrated', '1'],
+    [appStorageKey, JSON.stringify(current)],
+  ]);
+  assert.deepEqual(loadState(storage).state.rewards.unlocks, {});
+  assert.deepEqual(JSON.parse(storage.getItem(appStorageKey)), { ...current, legacyRecoveryComplete: true });
+  storage.removeItem('bunny-garden-v1-migrated');
+  assert.deepEqual(loadState(storage).state.rewards.unlocks, {});
+});
+
+test('目标档写入成功后，独立标记写入失败也能刷新恢复', () => {
+  const { data } = JSON.parse(readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8'));
+  const marker = 'bunny-garden-v1-migrated';
+  const storage = memoryStorage([['bunny-garden-v1', JSON.stringify(data)]]);
+  const write = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === marker) throw new Error('QuotaExceededError');
+    write(key, value);
+  };
+  const loaded = loadState(storage);
+  assert.equal(loaded.available, true);
+  assert.ok(loaded.state.rewards.unlocks['hello-bunny']);
+  assert.equal(storage.getItem(marker), null);
+  assert.deepEqual(loadState(storage), loaded);
+});
+
+test('迁移写入失败时保留旧档，成功后可清除恢复副本和迁移标记', () => {
+  const legacy = JSON.parse(readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8'));
+  const original = JSON.stringify(legacy.data);
+  const oldKey = 'bunny-garden-v1';
+  const marker = `${oldKey}-migrated`;
+  const storage = memoryStorage([[oldKey, original]]);
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error('QuotaExceededError'); };
+  assert.equal(loadState(storage).available, false);
+  assert.deepEqual([...storage.values], [[oldKey, original]]);
+  storage.setItem = write;
+  assert.equal(loadState(storage).available, true);
+  assert.equal(storage.getItem(marker), '1');
+  storage.removeItem(appStorageKey);
+  assert.equal(loadState(storage).state.rewards, null);
+  clearMigrationSource(storage);
+  assert.deepEqual([...storage.values], []);
+});
+
+test('导入旧展示位时保留动物，新分组的展示位可分别备份和恢复', () => {
+  const { text } = completeBackup();
+  const backup = parseBackup(text);
+  const rewards = backup.data.profile.rewards;
+  for (const slot of ['animals', 'monsters', 'weapons']) delete rewards.equipped[slot];
+  const items = { animals: 'world-chicken', monsters: 'world-creeper', weapons: 'world-wood-sword', decoration: 'garden-sprout' };
+  for (const id of Object.values(items)) rewards.unlocks[id] = Date.now();
+  rewards.equipped.decoration = items.animals;
+  const original = memoryStorage([[appStorageKey, JSON.stringify(backup.data)]]);
+  const { state } = loadState(original);
+  initializeRewards(state);
+  assert.equal(state.rewards.equipped.animals, items.animals);
+  assert.equal(state.rewards.equipped.decoration, null);
+  for (const slot of ['monsters', 'weapons', 'decoration']) assert.equal(equipReward(state.rewards, items[slot]), true);
+  const copy = memoryStorage();
+  restoreBackup(copy, parseBackup(createBackup(state)));
+  assert.deepEqual(loadState(copy).state.rewards.equipped, { ...state.rewards.equipped, ...items });
 });
 
 test('损坏、未发布格式、未来版本、分类错位和危险字段均在写入前拒绝', () => {
@@ -221,5 +405,5 @@ test('导入使用单次写入，失败时保留原记录', () => {
   storage.getItem = () => { throw new Error('SecurityError'); };
   restoreBackup(storage, backup);
   assert.equal(writes, 2);
-  assert.deepEqual(JSON.parse(storage.values.get(appStorageKey)), backup.data);
+  assert.deepEqual(JSON.parse(storage.values.get(appStorageKey)), { ...backup.data, legacyRecoveryComplete: true });
 });

@@ -281,7 +281,7 @@ export function createPhonicsView({ state, persist, redraw, redrawPreview = () =
     if (question?.kind === 'listen' && playedQuestion !== question.id) return;
     const wasMistake = state.mistakes.includes(question.id);
     const result = answerPhonics(state, value, answer);
-    if (result?.correct) rewardAction({ type: 'answer', question: { ...question, id: `english:${question.id}` }, reviewed: state.mode === 'review' && wasMistake && result.first });
+    if (result) rewardAction({ type: 'answer', correct: result.correct, skipped: result.skipped, question: { ...question, id: `english:${question.id}` }, reviewed: state.mode === 'review' && wasMistake && result.first });
     stop();
   }
 

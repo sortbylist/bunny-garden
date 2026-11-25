@@ -20,24 +20,24 @@ async function openCollection(page) {
 
 const savedRewards = async page => (await stored(page)).rewards;
 
-test('悬停成长花园和收藏册的贴纸时提示可以查看动效', async ({ page }) => {
+test('悬停成长花园和收藏册的贴纸时直接播放动效', async ({ page }) => {
   await seed(page, { obtained: ['hello-bunny'], equipped: { sticker: 'hello-bunny' } });
   await page.goto('/');
   const gardenSticker = page.locator('.garden-display .equipped-item.sticker');
-  const gardenHint = gardenSticker.locator('.reward-motion-hint');
-  await expect(gardenHint).toBeHidden();
+  const gardenArt = gardenSticker.locator('.reward-art > g');
+  await expect(gardenArt).toHaveCSS('animation-name', 'none');
   await gardenSticker.hover();
-  await expect(gardenHint).toBeVisible();
-  await expect(gardenHint).toHaveText('点一下，看它动起来！');
+  await expect(gardenArt).toHaveCSS('animation-name', 'viewer-hop');
+  await expect(gardenSticker.getByText('点一下，看它动起来！', { exact: true })).toHaveCount(0);
   await openMyMenu(page, '[data-action="reward-collection"]');
   const collectionSticker = page.locator('[data-reward="hello-bunny"] .reward-preview-trigger');
-  const collectionHint = collectionSticker.locator('.reward-motion-hint');
-  await expect(collectionHint).toBeHidden();
+  const collectionArt = collectionSticker.locator('.reward-art > g');
+  await expect(collectionArt).toHaveCSS('animation-name', 'none');
   await collectionSticker.hover();
-  await expect(collectionHint).toBeVisible();
-  await expect(collectionHint).toHaveText('点一下，看它动起来！');
+  await expect(collectionArt).toHaveCSS('animation-name', 'viewer-hop');
+  await expect(collectionSticker.getByText('点一下，看它动起来！', { exact: true })).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(collectionHint).toBeHidden();
+  await expect(collectionArt).toHaveCSS('animation-name', 'none');
   await collectionSticker.click();
   await expect(page.locator('.reward-detail-dialog')).toBeVisible();
 });
@@ -72,8 +72,9 @@ test('成长花园与个人空间的佩戴物品可播放动效，关闭后返�
 test('所有物品正常彩色展示，只有已获得物品盖印，未获得物品也能放大和旋转', async ({ page }) => {
   await seed(page, { obtained: ['hello-bunny'] });
   await openCollection(page);
-  await expect(page.locator('.reward-card')).toHaveCount(88);
-  await expect(page.locator('.reward-preview-trigger')).toHaveCount(88);
+  await expect(page.locator('.reward-card')).toHaveCount(206);
+  await expect(page.locator('.reward-preview-trigger')).toHaveCount(206);
+  await expect(page.locator('.reward-card svg.world-art .world-figure')).toHaveCount(118);
   await expect(page.locator('.reward-obtained-stamp')).toHaveCount(1);
   await expect(page.locator('[data-reward="hello-bunny"] .reward-obtained-stamp')).toContainText('已获得');
   await expect(page.locator('.reward-obtained-stamp path')).toHaveCount(1);
@@ -114,6 +115,75 @@ test('所有物品正常彩色展示，只有已获得物品盖印，未获得�
   await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
   await expect(page.locator('[data-action="reward-detail"][data-id="little-sprout"]')).toBeFocused();
   expect(await savedRewards(page)).toEqual(before);
+});
+
+test('我的世界分组默认静止，悬停苦力怕播放膨胀泄气，离开恢复静止', async ({ page }) => {
+  await page.goto('/');
+  await openMyMenu(page, '[data-action="reward-collection"]');
+  await page.locator('[data-action="reward-filter"][data-id="world"]').click();
+  await expect(page.locator('.reward-card')).toHaveCount(44);
+  await page.locator('[data-action="reward-series"][data-id="monsters"]').click();
+  await expect(page.locator('.reward-card')).toHaveCount(46);
+  await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(0);
+  const creeper = page.locator('.reward-preview-trigger[data-id="world-creeper"]');
+  await creeper.hover();
+  await expect(creeper.locator('.world-figure')).toHaveCSS('animation-name', 'world-puff');
+  await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(0);
+  await page.locator('[data-action="reward-series"][data-id="weapons"]').click();
+  await expect(page.locator('.reward-card')).toHaveCount(26);
+  const pickaxe = page.locator('.reward-preview-trigger[data-id="world-diamond-pickaxe"]');
+  await pickaxe.hover();
+  await expect(pickaxe.locator('.world-figure')).toHaveCSS('animation-name', 'world-mine');
+});
+
+test('动物、怪物、武器和普通摆件可同时展示，刷新后保留，花园只播放悬停物品', async ({ page }) => {
+  const ids = ['world-chicken', 'world-creeper', 'world-wood-sword', 'garden-sprout'];
+  await seed(page, { obtained: ids });
+  await openCollection(page);
+  const card = id => page.locator(`[data-reward="${id}"]`);
+  for (const id of ids) {
+    await card(id).getByRole('button', { name: '摆进花园', exact: true }).click();
+    await expect(card(id).getByRole('button', { name: '取消展示', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await expect(card('world-pig').getByRole('button', { name: '摆进花园', exact: true })).toHaveCount(0);
+  await page.reload();
+  const garden = page.locator('.garden-display');
+  for (const id of ids) await expect(garden.locator(`[data-id="${id}"]`)).toBeVisible();
+  await expect(garden.locator('.viewer-motion')).toHaveCount(0);
+  const creeper = garden.locator('[data-id="world-creeper"]');
+  await creeper.hover();
+  await expect(creeper.locator('.world-figure')).toHaveCSS('animation-name', 'world-puff');
+  const sword = garden.locator('[data-id="world-wood-sword"]');
+  await sword.hover();
+  await expect(creeper.locator('.world-figure')).toHaveCSS('animation-name', 'none');
+  await expect(sword.locator('.world-figure')).toHaveCSS('animation-name', 'world-swing');
+  await expect(garden.locator('.viewer-motion')).toHaveCount(1);
+  await openMyMenu(page, '[data-action="reward-collection"]');
+  await card('world-wood-sword').getByRole('button', { name: '取消展示', exact: true }).click();
+  await expect(garden.locator('[data-id="world-wood-sword"]')).toHaveCount(0);
+  await expect(garden.locator('.equipped-item')).toHaveCount(3);
+});
+
+test('从获奖详情打开收藏册后播放该物品，悬停切换，普通入口默认静止', async ({ page }) => {
+  await seed(page, { obtained: ['hello-bunny'], pending: ['hello-bunny'] });
+  await page.goto('/');
+  await page.locator('.reward-notice-view').click();
+  await page.getByRole('button', { name: '在收藏册查看', exact: true }).click();
+  await page.mouse.move(0, 0);
+  const collection = page.locator('.collection-dialog');
+  const bunny = collection.locator('[data-reward="hello-bunny"] .reward-motion-art');
+  const sprout = collection.locator('[data-reward="little-sprout"] .reward-preview-trigger');
+  await expect(bunny).toHaveClass(/viewer-motion/);
+  await sprout.hover();
+  await expect(collection.locator('.viewer-motion')).toHaveCount(1);
+  await expect(sprout.locator('.reward-motion-art')).toHaveClass(/viewer-motion/);
+  await page.mouse.move(0, 0);
+  await expect(bunny).toHaveClass(/viewer-motion/);
+  await collection.getByRole('button', { name: '关闭弹窗', exact: true }).click();
+  await openMyMenu(page, '[data-action="reward-collection"]');
+  await expect(collection.locator('.viewer-motion')).toHaveCount(0);
 });
 
 test('小兔、风车、飞行物品与金牌使用各自动效，预览不发奖且返回保留分类和位置', async ({ page }) => {

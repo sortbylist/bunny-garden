@@ -1,20 +1,25 @@
 import { defaultState } from './engine.js';
-import { dataVersion, decodeLearningData, encodeLearningData } from './learning-data.js';
+import { dataVersion, encodeLearningData } from './learning-data-codec.js';
+import { initializeRewards, pruneRewardDetails } from './rewards.js';
+import { loadLocalLearningData, serializeLocalLearningData, storageKeyForVersion } from './storage-migrations.js';
 
-export const appStorageKey = `bunny-garden-v${dataVersion}`;
+export const appStorageKey = storageKeyForVersion(dataVersion);
+export { clearMigrationSource } from './storage-migrations.js';
 
 export function saveState(storage, state) {
+  if (!state.rewards) initializeRewards(state);
+  pruneRewardDetails(state);
   writeLearningData(storage, encodeLearningData(state));
 }
 
 export function writeLearningData(storage, data) {
-  storage.setItem(appStorageKey, JSON.stringify(data));
+  storage.setItem(appStorageKey, serializeLocalLearningData(data));
 }
 
 export function loadState(storage) {
   try {
     const raw = storage.getItem(appStorageKey);
-    return { state: raw === null ? defaultState() : decodeLearningData(JSON.parse(raw)), available: true };
+    return { state: loadLocalLearningData(storage, raw) || defaultState(), available: true };
   } catch {
     return { state: defaultState(), available: false };
   }

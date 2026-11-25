@@ -166,12 +166,15 @@ export function handleTopicAction(root, topic, action, data) {
   if (action === 'ct-learn') state.view = 'learn';
   if (['ct-answer', 'ct-skip'].includes(action)) {
     const result = answerTopic(state, action === 'ct-skip' ? null : data.value);
-    if (result?.correct) { outcome.correct = true; outcome.reward = grantRewards(root, { type: 'answer', question: result.question, reviewed: result.reviewed }); }
+    if (result) {
+      outcome.correct = result.correct;
+      outcome.reward = grantRewards(root, { type: 'answer', ...result });
+    }
   }
   if (action === 'ct-advance') {
     const history = advanceTopic(topic, state);
     if (history) {
-      root.history.push(history); root.history = root.history.slice(-100);
+      root.history.push(history);
       outcome.reward = grantRewards(root, { type: 'round', topicId: topic.id, questions: state.round.questions, responses: state.round.responses, mode: topic.id, name: topic.name, total: history.total, answered: state.round.responses.filter(response => response && !response.skipped).length });
     }
   }
