@@ -28,26 +28,25 @@ export function rewardArt(art, className = '', topicIcon = '') {
     flowerbed: '<path d="M19 80h82l-8 25H27Z" fill="#d4b098"/><path d="M36 81V53m25 28V40m24 41V55" stroke="#8ca378"/><path d="M25 41q11-18 22 0 16 14-1 22-12 14-21-1-15-11 0-21Z" fill="#e5b5ca"/><path d="M50 27q11-18 22 0 16 14-1 22-12 14-21-1-15-11 0-21Z" fill="#ead28c"/><path d="M74 42q11-18 22 0 16 14-1 22-12 14-21-1-15-11 0-21Z" fill="#b7c8e3"/><circle cx="36" cy="50" r="6"/><circle cx="61" cy="36" r="6"/><circle cx="85" cy="51" r="6"/>',
     bunny: '<ellipse cx="43" cy="35" rx="9" ry="22" fill="#fffdf7" transform="rotate(-13 43 35)"/><ellipse cx="76" cy="35" rx="9" ry="22" fill="#fffdf7" transform="rotate(13 76 35)"/><ellipse cx="60" cy="69" rx="32" ry="26" fill="#fffdf7"/><path d="M43 23v17m33-17v17" stroke="#e9abbc" stroke-width="5"/><circle cx="49" cy="65" r="2" fill="#695565"/><circle cx="71" cy="65" r="2" fill="#695565"/><path d="m55 74 5 3 5-3m-5 3v5"/><path d="M35 77h8m34 0h8" stroke="#e9abbc" stroke-width="5"/>',
     seed: `
-      <path d="M58 66c8-12 12-24 9-36" stroke="#709578" stroke-width="5"/>
-      <path d="M68 45C54 45 43 36 42 23c15-2 27 9 26 22Z" fill="#b5ce95"/>
-      <path d="M69 36c0-13 9-22 23-23 1 13-9 23-23 23Z" fill="#cce0ae"/>
-      <path d="M61 60 55 69l11 5-7 8 13 4-4 10c15-7 25-24 18-36-5-9-16-7-25 0Z" fill="#f1d6a0"/>
-      <path d="m61 60-6 9 11 5-7 8 13 4-4 10C49 110 29 103 26 90c-4-17 18-36 35-30Z" fill="#dba678"/>
-      <path d="M37 86c3-6 9-11 15-13" stroke="#fae2b7" stroke-width="4"/>`,
+      <path d="M59 66c7-10 10-21 8-30" stroke="#91aa85"/>
+      <path d="M66 46c-12-1-20-9-20-20 13 0 22 8 20 20Z" fill="#b7d0a3"/>
+      <path d="M66 38c2-12 11-19 23-19-2 11-11 19-23 19Z" fill="#cbdcb2"/>
+      <path d="M63 58c14 2 19 15 11 27-7 11-23 18-35 13-12-4-16-15-10-26 6-11 20-17 34-14Z" fill="#dfb899"/>
+      <path d="M63 59c-6 2-10 7-12 13m12-13c-1 6-4 10-8 13" stroke="#9e7c79" stroke-width="2"/>
+      <path d="M34 84c2-5 5-8 9-10" stroke="#f4dbc1" stroke-width="2.5"/>`,
     glass: '<path d="m74 75 23 24" stroke="#b891b6" stroke-width="16"/><circle cx="52" cy="51" r="31" fill="#d4e6e7"/><circle cx="52" cy="51" r="22" fill="#f3fcf7"/><g class="reward-glass-content"><path d="m51 37 4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="#eed189" stroke="#d0b66f"/></g>',
     plane: '<g class="reward-plane"><g class="reward-plane-body"><path d="m18 54 88-32-28 80-20-30-22 9 5-27Z" fill="#e8e3f5"/><path d="m18 54 40 18 48-50-65 32m17 18-22 9"/><path d="m21 86-8 8m22 1-6 10" stroke="#d3b26c"/></g></g>',
     mushroom: '<path d="m47 65-5 34c1 11 36 11 37 0l-7-34" fill="#fff2d4"/><path d="M19 63c3-25 19-45 41-45s38 20 41 45c-7 15-76 15-82 0Z" fill="#d99aaf"/><circle cx="43" cy="45" r="7" fill="#fff9ee" stroke="none"/><circle cx="69" cy="33" r="6" fill="#fff9ee" stroke="none"/><circle cx="81" cy="54" r="5" fill="#fff9ee" stroke="none"/><path d="M53 85v2m14-2v2m-13 7q6 6 12 0"/>',
     'rainbow-flower': `
-      <g stroke="#fffdf7" stroke-width="7" paint-order="stroke fill">
-        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#eea7b8"/>
-        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#f4c49d" transform="rotate(60 60 60)"/>
-        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#f3db8d" transform="rotate(120 60 60)"/>
-        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#b8d49e" transform="rotate(180 60 60)"/>
-        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#a9d0df" transform="rotate(240 60 60)"/>
-        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#c4b6de" transform="rotate(300 60 60)"/>
-      </g>
-      <circle cx="60" cy="60" r="17" fill="#fff0bf" stroke="#c79e6b"/>
-      <path d="M54 57v1m12-1v1m-11 7q5 5 10 0"/>`,
+      <path d="M59 68v34m0-8c-9 2-15-2-17-8 8-3 15 1 17 8Z" fill="#a9c39a" stroke="#799675"/>
+      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#e8b4bf"/>
+      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#edc6ac" transform="rotate(60 60 52)"/>
+      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#efda9d" transform="rotate(120 60 52)"/>
+      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#c2d3aa" transform="rotate(180 60 52)"/>
+      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#b8d1da" transform="rotate(240 60 52)"/>
+      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#d1c0df" transform="rotate(300 60 52)"/>
+      <circle cx="60" cy="52" r="13" fill="#f1db9f"/>
+      <path d="M55 50v1m10-1v1m-9 5q4 4 8 0" stroke-width="2"/>`,
     'potted-sapling': `
       <path d="M34 77h52l-6 24H40Z" fill="#a9c5cb"/>
       <path d="M60 76V39m0 20L43 47m17 4 16-13" stroke="#967a62" stroke-width="7"/>
