@@ -4,7 +4,7 @@ import { createBackup, parseBackup, restoreBackup, appVersion } from '../src/bac
 import { appStorageKey, loadState, saveState } from '../src/storage.js';
 import { defaultState, createRound, recordAnswer } from '../src/engine.js';
 import { createPhonicsRound, phonicsQuestions } from '../src/phonics-engine.js';
-import { startTopicRound, topicDefaults } from '../src/chinese-engine.js';
+import { advanceTopic, answerTopic, startTopicRound, topicDefaults } from '../src/chinese-engine.js';
 import { createHanziState } from '../src/hanzi-engine.js';
 import { hanziLessons } from '../src/hanzi-data.js';
 import { chineseTopics } from '../src/chinese-topics.js';
@@ -107,6 +107,37 @@ test('本机和备份共用四层结构，恢复学习进度、断点、草稿�
   assert.deepEqual(parseBackup(createBackup(loaded.state)).data, data);
   assert.equal(storage.values.size, 2);
   assert.equal(storage.getItem('unrelated-site-data'), '保留');
+});
+
+test('抽题状态可备份、恢复旧档并保留跳题后的断点', () => {
+  const { state, math } = completeBackup();
+  const progress = state.topics[math.id];
+  startTopicRound(math, progress, progress.round.scope);
+  const first = progress.round.questions[0];
+  answerTopic(progress, first.answer);
+  advanceTopic(math, progress);
+  advanceTopic(math, progress);
+  const third = progress.round.questions[2];
+  answerTopic(progress, third.options.find(option => option !== third.answer));
+  advanceTopic(math, progress);
+
+  const storage = memoryStorage();
+  restoreBackup(storage, parseBackup(createBackup(state)));
+  const restored = loadState(storage).state.topics[math.id];
+  assert.deepEqual(restored.practiceCorrect, [first.id]);
+  assert.deepEqual(restored.mistakes, [third.id]);
+  assert.equal(restored.round.responses[1].skipped, true);
+  assert.equal(restored.round.index, 3);
+
+  const legacy = JSON.parse(createBackup(state));
+  delete pinyinNode(legacy.data).practiceCorrect;
+  delete phonicsNode(legacy.data).practiceCorrect;
+  delete topicNode(legacy.data, 'math', 'math-1', math.id).practiceCorrect;
+  restoreBackup(storage, parseBackup(JSON.stringify(legacy)));
+  const loaded = loadState(storage).state;
+  assert.deepEqual(loaded.topics[math.id].practiceCorrect, [first.id]);
+  assert.deepEqual(loaded.phonics.practiceCorrect, ['rule-1']);
+  assert.deepEqual(loaded.practiceCorrect, [Object.values(state.sessions)[0].questions[0].id]);
 });
 
 test('记录导出应用版本，导入只要求当前数据格式', () => {

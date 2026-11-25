@@ -1,15 +1,14 @@
 import './chinese.css';
 import { dictionaryLookup, dictionaryEntries } from './dictionary-data.js';
 import { startTopicRound, answerTopic, advanceTopic, updateTopicActivity } from './chinese-engine.js';
-import { roundStats } from './engine.js';
 import { grantRewards } from './rewards.js';
 import { readingText } from './chinese-reading.js';
 import { lessonVisual, dictionaryDiagram } from './chinese-visuals.js';
 import { mathVisual } from './math-visuals.js';
-import { icon, bunny } from './icons.js';
+import { icon } from './icons.js';
 import { literacySupplement } from './chinese-literacy.js';
 import { readingPassage } from './reading-view.js';
-import { learningAnswerLabel, learningBook, learningCardFooter, learningPosition, learningTokenClass, learningTools, reviewShortcut } from './learning-ui.js';
+import { learningAnswerLabel, learningBook, learningCardFooter, learningPosition, learningTokenClass, learningTools, practiceLearningLink, practiceNext, practiceResult, practiceReveal } from './learning-ui.js';
 import { renderCurriculum } from './navigation.js';
 import { englishLessonBody, englishActivity, englishQuizAudio, englishChoice, englishText } from './english-learning.js';
 
@@ -71,8 +70,11 @@ export function topicLearningCard(topic, state) {
 export function topicQuizCard(topic, state) {
   const round = state.round;
   if (round.finished) {
-    const stats = roundStats(round);
-    return `<section class="hz-card ct-result result-card ct-sentence-card">${bunny()}<h2 data-activity-heading tabindex="-1">这一轮完成啦！</h2><p>共 ${stats.total} 题，首次答对 ${stats.correct} 题，首次跳过 ${stats.skipped} 题。</p><p>重试不覆盖首次成绩；错题需要在新一轮复习中独立答对才移出。</p><div class="hz-actions">${control('learn', '回到学习')}${control('start', '再练一轮', `data-id="${round.scope}" ${round.scope === 'review' && !state.mistakes.length ? 'disabled' : ''}`, 'solid-button')}${reviewShortcut(topic.id, topic.categories.find(category => category.id === round.scope)?.id)}</div></section>`;
+    return practiceResult({
+      feature: topic.id, ids: round.questions.map(question => question.id), responses: round.responses, seed: round.resultSeed,
+      back: practiceLearningLink('ct-learn'),
+      restart: { action: 'ct-start', id: round.scope, disabled: round.scope === 'review' && !state.mistakes.length },
+    });
   }
   const question = round.questions[round.index];
   const read = topic.id === 'character-readings' && question.category === 'polyphones' && !round.revealed
@@ -92,7 +94,7 @@ export function topicQuizCard(topic, state) {
         `hz-option answer-option${choice ? '' : learningTokenClass(option)} ${round.revealed && option === question.answer ? 'is-correct correct-answer' : round.selected === option ? 'is-wrong wrong-answer' : ''}`);
     }).join('')}</div>
     <div class="hz-feedback answer-feedback ${round.revealed && round.selected === question.answer ? 'success' : round.revealed || round.responses[round.index] ? 'warning' : ''}" role="status">${round.revealed ? `<strong>${round.selected === question.answer ? '答对啦！' : '先认识答案，再来练一练。'}</strong><p>${read(question.explanation)}</p>` : round.responses[round.index] ? `<strong>${question.clip ? '再听一次或先看答案。' : '再试一次。读一读题目，也可以先看答案。'}</strong>` : waitingForAudio ? '先听完题目，再选一个答案。' : '仔细观察，选一个答案。'}</div>
-    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${control('learn', '回到学习')}${round.revealed ? control('advance', round.index === round.questions.length - 1 ? '查看本轮结果' : '下一题', '', 'solid-button') : control('skip', '先看答案', waitingForAudio ? 'disabled' : '')}</div>`}</section>`;
+    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${practiceLearningLink('ct-learn')}${round.revealed ? '' : practiceReveal('ct-skip', waitingForAudio)}${practiceNext('ct-advance', { last: round.index === round.questions.length - 1, ready: round.revealed || round.responses[round.index] })}</div>`}</section>`;
 }
 
 export function dictionaryEntryCard(entry, read) {

@@ -122,6 +122,7 @@ test('答错重试可收获新题星，完成有效练习每日加星，错题�
   expect((await stored(page)).rewards.unlocks['brave-mushroom']).toBeTruthy();
   expect((await stored(page)).rewards.unlocks['garden-sprout']).toBeTruthy();
   await page.locator('[data-action="library-next"]').click();
+  await page.getByRole('button', { name: '回到错题本' }).click();
   await expect(page.locator('.my-menu [data-id="mistakes"]')).toHaveText('错题本（0）');
   expect(await stars(page)).toBe('10');
   await openMyMenu(page, '[data-action="reward-collection"]');
@@ -157,6 +158,7 @@ test('错题复习底部奖励可收起和定位到收藏册，同一题只奖�
   const answer = (container, value) => container.locator('[data-action="answer"]').filter({ has: page.getByText(value, { exact: true }) });
   const corrections = async () => (await stored(page)).rewards.events.filter(event => event.kind === 'review');
   const complete = review.getByRole('button', { name: '完成复习' });
+  const back = review.getByRole('button', { name: '回到错题本' });
 
   await chooseMode(page, 'mistakes');
   await answer(review, question.answer).click();
@@ -191,6 +193,7 @@ test('错题复习底部奖励可收起和定位到收藏册，同一题只奖�
   await expect(complete).toBeVisible();
   await expect(notice).toHaveCount(0);
   await complete.click();
+  await back.click();
   expect(await corrections()).toHaveLength(1);
 
   await page.getByRole('button', { name: '返回课程' }).click();
@@ -199,9 +202,10 @@ test('错题复习底部奖励可收起和定位到收藏册，同一题只奖�
     await chooseMode(page, 'mistakes');
     await answer(review, wrong).click();
     if (attempt === 1) await answer(review, question.answer).click();
-    else await review.getByRole('button', { name: '跳过并看答案' }).click();
+    else await review.getByRole('button', { name: '看答案' }).click();
     await expect(notice).toHaveCount(0);
     await complete.click();
+    await back.click();
     expect(await corrections()).toHaveLength(1);
     expect((await stored(page)).mistakes.map(entry => entry.question.id)).toEqual([question.id]);
     expect((await stored(page)).history.filter(entry => entry.name === '拼音学习 · 错题复习' && entry.correct === 0)).toHaveLength(attempt);

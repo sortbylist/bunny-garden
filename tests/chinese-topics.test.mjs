@@ -123,13 +123,15 @@ for (const topic of chineseTopics) {
     assert.equal(new Set(state.round.questions.map(item => item.id)).size, state.round.questions.length);
     assert.equal(state.round.questions.length, 10);
     assert.equal(advanceTopic(topic, state), null);
+    assert.equal(state.round.responses[0].skipped, true);
+    assert.deepEqual(state.mistakes, []);
     assert.equal(answerTopic(state, 'invalid'), null);
-    const question = state.round.questions[0];
+    const question = state.round.questions[1];
     answerTopic(state, question.options.find(option => option !== question.answer));
     const restored = normalizeTopic(topic, JSON.parse(JSON.stringify(state)));
     assert.deepEqual(restored.round.questions, state.round.questions);
     assert.equal(answerTopic(restored, question.answer).correct, true);
-    assert.equal(restored.round.responses[0].correct, false);
+    assert.equal(restored.round.responses[1].correct, false);
     assert.equal(answerTopic(restored, question.answer), null);
     assert.deepEqual(restored.mistakes, [question.id]);
     startTopicRound(topic, restored, 'review');

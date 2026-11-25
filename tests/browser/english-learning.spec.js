@@ -37,6 +37,18 @@ test('本地听题音频可播放，揭晓后显示原文并保留首次成绩',
   expect(restored.round.responses[0].correct).toBe(false);
   expect(restored.mistakes).toEqual([question.id]);
   await expect(page.locator('.my-menu [data-id="mistakes"]')).toHaveText('错题本（1）');
+  await page.locator('[data-action="ct-advance"]').click();
+  await expect(page.getByRole('button', { name: '先跳过' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '看答案' })).toBeDisabled();
+  for (let index = 1; index < restored.round.questions.length; index++) {
+    await page.locator('[data-action="ct-advance"]').click();
+  }
+  await expect(page.locator('.result-stats b')).toHaveText([String(restored.round.questions.length), '0', '1']);
+  await page.getByRole('button', { name: '复习本轮错题' }).click();
+  await page.getByRole('button', { name: '跳过并完成复习' }).click();
+  await expect(page.locator('dialog .result-stats b')).toHaveText(['1', '0', '0']);
+  await expect(page.locator('dialog')).toContainText('1 题未作答');
+  expect((await topicState(page, 'english-listening')).mistakes).toEqual([question.id]);
 });
 
 test('音频失败可转文字学习，口语自评独立记录，320px 无整页溢出', async ({ page }) => {

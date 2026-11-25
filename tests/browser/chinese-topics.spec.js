@@ -54,11 +54,11 @@ for (const topic of chineseTopics) {
     await expect(page.locator('.hz-feedback')).toContainText('先认识答案');
     await page.locator('[data-action="ct-advance"]').click();
     for (let index = 2; index < 10; index++) { await answer(page, topic); await page.locator('[data-action="ct-advance"]').click(); }
-    await expect(page.locator('.ct-result')).toContainText('首次答对 8 题');
-    await expect(page.locator('.ct-result')).toContainText('首次跳过 1 题');
+    await expect(page.locator('.result-card .result-stats b')).toHaveText(['10', '8', '1']);
+    await expect(page.locator('.result-card')).toContainText('1 题未作答');
     let root = await stored(page);
     expect(root.history.at(-1)).toMatchObject({ name: topic.name, correct: 8, total: 10 });
-    expect(root.topics[topic.id].mistakes).toHaveLength(2);
+    expect(root.topics[topic.id].mistakes).toHaveLength(1);
     expect(root.mistakes).toEqual([]);
     expect(root.hanzi.mistakes).toEqual([]);
     await page.reload();

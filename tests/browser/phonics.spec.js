@@ -67,6 +67,8 @@ test('规律答错重试保留首次结果、查看答案与新轮复习', async
   await page.locator('.ph-option').filter({ hasText: 'zed' }).click();
   await page.locator('[data-action="library-next"]').click();
   expect((await englishState(page)).mistakes).toEqual([]);
+  await expect(page.locator('dialog .result-stats b')).toHaveText(['1', '1', '0']);
+  await page.getByRole('button', { name: '回到错题本' }).click();
   await openMyMenu(page, '[data-id="records"]');
   await expect(page.locator('.history-list li')).toHaveCount(1);
 });

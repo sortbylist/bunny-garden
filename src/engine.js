@@ -1,5 +1,6 @@
 import { basics, groups, vocabulary, characters, words, marked, spellingRules, blends, confusionSets, tonePracticeSounds } from './data.js';
 import { phonicsDefaults } from './phonics-engine.js';
+import { selectPractice } from './chinese-practice.js';
 
 
 export function shuffle(items, random = Math.random) {
@@ -58,14 +59,6 @@ export function visitQuestion(round, index) {
   round.views[round.index] = { selected: round.selected, revealed: round.revealed };
   round.index = index;
   Object.assign(round, destination);
-}
-
-export function nextUnfinishedQuestion(round) {
-  for (let offset = 1; offset < round.questions.length; offset++) {
-    const index = (round.index + offset) % round.questions.length;
-    if (!questionView(round, index).revealed) return index;
-  }
-  return -1;
 }
 
 function choices(correct, pool) {
@@ -134,7 +127,12 @@ export function questionPool(mode, { group = 'all', wordScope = 'all', confusion
 
 export function createRound(mode, options, length) {
   const pool = questionPool(mode, options);
-  return { mode, questions: shuffle(pool).slice(0, length), index: 0, responses: [], selected: null, revealed: false, finished: false, available: pool.length };
+  const correct = mode === 'mistakes' ? [] : options.practiceCorrect;
+  return { mode, questions: selectPractice(pool, [], length, correct, shuffle), index: 0, responses: [], selected: null, revealed: false, finished: false, available: pool.length, resultSeed: Math.random() };
+}
+
+export function skipUnanswered(round) {
+  round.responses[round.index] ??= { answer: null, correct: false, skipped: true };
 }
 
 export function recordAnswer(round, answer) {
@@ -160,17 +158,18 @@ export function selectMatch(value, action, id) {
   if (!value.left) return null;
   const left = value.left;
   const correct = left === id;
+  const first = !value.wrong.includes(left);
   value.left = null;
   value.attempts++;
   if (correct) value.matched.push(left);
-  else if (!value.wrong.includes(left)) value.wrong.push(left);
-  return { left, correct };
+  else if (first) value.wrong.push(left);
+  return { left, correct, first };
 }
 
 export const defaultState = () => ({
   subject: 'chinese', collapsed: false, features: { chinese: 'pinyin' }, mode: 'sequence',
   group: 'all', wordScope: 'all', confusion: 'retroflex', length: 10,
-  seen: [], known: [], favorites: [], savedContent: [], mistakes: [], history: [], sessions: {},
+  seen: [], known: [], favorites: [], savedContent: [], mistakes: [], practiceCorrect: [], history: [], sessions: {},
   settings: { slow: false, showPinyin: true, effects: true, continuous: false, animations: true },
   nickname: '小小探索家', navigationSelections: {}, rewards: null,
   tonePractice: false, modeGroups: {}, hanzi: null, topics: {}, phonics: phonicsDefaults(),

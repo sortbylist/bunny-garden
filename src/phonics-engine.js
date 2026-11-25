@@ -1,8 +1,9 @@
 import { alphabet, phonicsLessons, phonicsWords, phonicsStories, phonicsModes, phonicsWordById, phonicsLessonById } from './phonics-data.js';
+import { rememberPracticeAnswer, selectPractice } from './chinese-practice.js';
 
 export const phonicsDefaults = () => ({
   version: 1, locale: 'en-GB', lessonId: 'lesson-1', mode: 'learn', scope: 'lesson', length: 10,
-  positions: {}, sessions: {}, favorites: [], known: [], seen: [], mistakes: [], history: [], reviews: {},
+  positions: {}, sessions: {}, favorites: [], known: [], seen: [], mistakes: [], practiceCorrect: [], history: [], reviews: {},
 });
 
 export function shufflePhonics(items, random = Math.random) {
@@ -62,18 +63,18 @@ export function availablePhonicsAudio(entry) {
     && typeof entry.path === 'string' && /^\/audio\/phonics\/(?:word-[a-z]+|story-\d+)\.mp3$/.test(entry.path));
 }
 
-export function createPhonicsRound(pool, length = 10, random = Math.random) {
-  const questions = shufflePhonics(pool, random).slice(0, length);
+export function createPhonicsRound(pool, length = 10, random = Math.random, correctIds = [], kinds = []) {
+  const questions = selectPractice(pool, kinds, length, correctIds, items => shufflePhonics(items, random), question => question.kind);
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, ids: questions.map(question => question.id), index: 0,
     options: Object.fromEntries(questions.map(question => [question.id, shufflePhonics(question.options, random)])),
-    responses: {}, views: {}, drafts: {}, finished: false,
+    responses: {}, views: {}, drafts: {}, finished: false, resultSeed: random(),
   };
 }
 
 export function phonicsStats(round) {
   const results = Object.values(round.responses);
-  return { total: round.ids.length, answered: results.length, correct: results.filter(result => result.correct).length, skipped: results.filter(result => result.skipped).length };
+  return { total: round.ids.length, answered: results.filter(result => !result.skipped).length, correct: results.filter(result => result.correct).length, skipped: results.filter(result => result.skipped).length };
 }
 
 export function editPhonicsDraft(question, value, action, letter) {
@@ -84,7 +85,7 @@ export function editPhonicsDraft(question, value, action, letter) {
   return used < total ? typed + letter : typed;
 }
 
-export function answerPhonics(state, round, answer, now = Date.now()) {
+export function answerPhonics(state, round, answer, now = Date.now(), review = state.mode === 'review') {
   if (round.finished) return null;
   const question = phonicsQuestionById.get(round.ids[round.index]);
   if (!question || round.views[question.id]?.resolved) return null;
@@ -93,9 +94,12 @@ export function answerPhonics(state, round, answer, now = Date.now()) {
   const first = !round.responses[question.id];
   if (first) {
     round.responses[question.id] = { answer, correct, skipped, time: now };
+  }
+  rememberPracticeAnswer(state, { first, correct, skipped, question });
+  if (first && !skipped) {
     if (!correct && !state.mistakes.includes(question.id)) state.mistakes.push(question.id);
     if (correct) {
-      state.mistakes = state.mistakes.filter(id => id !== question.id);
+      if (review) state.mistakes = state.mistakes.filter(id => id !== question.id);
       const previous = state.reviews[question.id];
       const success = Math.min(3, (previous?.success || 0) + 1);
       state.reviews[question.id] = { success, due: now + [1, 3, 7][success - 1] * 86400000 };
@@ -105,11 +109,22 @@ export function answerPhonics(state, round, answer, now = Date.now()) {
   return { correct, skipped, first, question };
 }
 
+export function phonicsQuestionComplete(round, id) {
+  return round.views[id]?.resolved || round.views[id]?.passed;
+}
+
+export function nextPhonicsQuestion(round) {
+  const later = round.ids.findIndex((id, index) => index > round.index && !phonicsQuestionComplete(round, id));
+  return later >= 0 ? later : round.ids.findIndex((id, index) => index !== round.index && !phonicsQuestionComplete(round, id));
+}
+
 export function advancePhonicsRound(state, round, name, now = Date.now(), lessonId = null) {
-  if (round.finished || !round.views[round.ids[round.index]]?.resolved) return false;
-  const remaining = round.ids.findIndex((id, index) => index > round.index && !round.views[id]?.resolved);
-  const first = round.ids.findIndex(id => !round.views[id]?.resolved);
-  if (first >= 0) { round.index = remaining >= 0 ? remaining : first; return true; }
+  if (round.finished || !round.ids.length) return false;
+  const id = round.ids[round.index];
+  if (!round.views[id]?.resolved) round.views[id] = { ...round.views[id], passed: true };
+  const first = nextPhonicsQuestion(round);
+  if (first >= 0) { round.index = first; return true; }
+  for (const id of round.ids) round.responses[id] ??= { answer: null, correct: false, skipped: true, time: now };
   round.finished = true;
   state.history.push({ id: round.id, name, time: now, ...(lessonId ? { lessonId } : {}), ...phonicsStats(round) });
   state.history = state.history.slice(-100);
@@ -141,6 +156,7 @@ export function normalizePhonicsState(saved) {
         if (!Array.isArray(round?.ids) || round.ids.length > 20 || new Set(round.ids).size !== round.ids.length || !round.ids.every(id => phonicsQuestionById.has(id))) continue;
         const clean = createPhonicsRound(round.ids.map(id => phonicsQuestionById.get(id)), 20);
         if (typeof round.id === 'string') clean.id = round.id;
+        clean.resultSeed = Number.isFinite(round.resultSeed) ? round.resultSeed : 0;
         clean.ids = round.ids;
         clean.index = Number.isInteger(round.index) ? Math.max(0, Math.min(clean.ids.length - 1, round.index)) : 0;
         for (const id of clean.ids) {
@@ -154,9 +170,10 @@ export function normalizePhonicsState(saved) {
           }
           const view = round.views?.[id];
           if (clean.responses[id] && view && (view.answer === null || typeof view.answer === 'string')) clean.views[id] = { answer: view.answer, correct: view.answer === question.answer, skipped: view.answer === null, resolved: view.answer === null || view.answer === question.answer };
+          if (view?.passed === true) clean.views[id] = { ...clean.views[id], passed: true };
           if (question.kind === 'spelling' && typeof round.drafts?.[id] === 'string') clean.drafts[id] = round.drafts[id].slice(0, 40);
         }
-        clean.finished = clean.ids.length > 0 && clean.ids.every(id => clean.views[id]?.resolved) && round.finished === true;
+        clean.finished = clean.ids.length > 0 && clean.ids.every(id => phonicsQuestionComplete(clean, id) && clean.responses[id]) && round.finished === true;
         state.sessions[key] = clean;
       }
     }
@@ -164,6 +181,9 @@ export function normalizePhonicsState(saved) {
     if (saved.reviews && typeof saved.reviews === 'object') {
       state.reviews = Object.fromEntries(Object.entries(saved.reviews).filter(([id, review]) => phonicsQuestionById.has(id) && Number.isInteger(review?.success) && review.success >= 0 && review.success <= 3 && Number.isFinite(review.due)));
     }
+    state.practiceCorrect = Array.isArray(saved.practiceCorrect)
+      ? [...new Set(saved.practiceCorrect.filter(id => phonicsQuestionById.has(id)))]
+      : Object.keys(state.reviews).filter(id => state.reviews[id].success > 0 && !state.mistakes.includes(id));
     return state;
   } catch { return state; }
 }

@@ -127,11 +127,14 @@ for (const topic of mathTopics) {
       assert.equal(state.round.questions.length, 12);
       assert.ok(state.round.questions.every(question => question.category === category.id));
     }
-    state.practiceSeen = [];
     state.practiceLength = 10;
     startTopicRound(topic, state, 'all');
     assert.equal(new Set(state.round.questions.map(question => question.category)).size, topic.categories.length);
     const firstIds = state.round.questions.map(question => question.id);
+    for (const question of state.round.questions) {
+      answerTopic(state, question.answer);
+      advanceTopic(topic, state);
+    }
     startTopicRound(topic, state, 'all');
     assert.ok(state.round.questions.every(question => !firstIds.includes(question.id)));
     state.practiceLength = 30;
@@ -142,7 +145,7 @@ for (const topic of mathTopics) {
     assert.equal(restored.round.index, state.round.index);
     assert.equal(restored.round.scope, 'all');
     assert.ok(restored.round.responses.every(response => response === null));
-    assert.deepEqual(restored.practiceSeen, state.practiceSeen);
+    assert.deepEqual(restored.practiceCorrect, firstIds);
     state.round.questions[0].answer = '外来答案';
     state.round.questions[0].prompt = '<script>外来题目</script>';
     const canonical = normalizeTopic(topic, state);
@@ -152,7 +155,7 @@ for (const topic of mathTopics) {
     assert.equal(normalizeTopic(topic, state).round, null);
   });
 
-  test(`${topic.name}：首次统计不被重试覆盖，跳过保留错题，独立复习才移出`, () => {
+  test(`${topic.name}：重试保留首次成绩，跳过无需揭晓，独立复习可移出错题`, () => {
     const state = topicDefaults(topic);
     assert.equal(startTopicRound(topic, state, 'review'), false);
     startTopicRound(topic, state, topic.categories[0].id);
@@ -163,15 +166,16 @@ for (const topic of mathTopics) {
     assert.deepEqual(state.mistakes, [first.id]);
     advanceTopic(topic, state);
     const second = state.round.questions[1];
-    answerTopic(state, null);
-    assert.ok(state.mistakes.includes(second.id));
+    advanceTopic(topic, state);
+    assert.equal(state.round.responses[1].skipped, true);
+    assert.ok(!state.mistakes.includes(second.id));
     startTopicRound(topic, state, 'review');
-    assert.equal(state.round.questions.length, 2);
+    assert.equal(state.round.questions.length, 1);
     while (!state.round.finished) {
       const current = state.round.questions[state.round.index];
       assert.equal(answerTopic(state, current.answer).reviewed, true);
       const history = advanceTopic(topic, state);
-      if (history) assert.equal(history.correct, 2);
+      if (history) assert.equal(history.correct, 1);
     }
     assert.deepEqual(state.mistakes, []);
     assert.equal(advanceTopic(topic, state), null);

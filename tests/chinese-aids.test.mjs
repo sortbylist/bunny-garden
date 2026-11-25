@@ -20,17 +20,19 @@ test('正文只给难认字和有明确语境的多音字注音', () => {
   assert.equal(readingText(plain), plain);
 });
 
-test('抽题先覆盖小节再优先未见题，不改原题库，题量不足不重复凑数', () => {
+test('抽题先选未答对的题，同一优先级覆盖分类，题量不足时不重复凑数', () => {
   const pool = Array.from({ length: 12 }, (_, index) => ({ id: `item-${index}`, category: index < 6 ? 'first' : 'second' }));
   const original = JSON.stringify(pool);
   const first = selectPractice(pool, ['first', 'second'], 4, [], items => [...items]);
-  const second = selectPractice(pool, ['first', 'second'], 4, first.seenIds, items => [...items]);
-  assert.deepEqual(new Set(first.questions.map(item => item.category)), new Set(['first', 'second']));
-  assert.ok(second.questions.every(item => !first.seenIds.includes(item.id)));
-  const full = selectPractice(pool, [], 30, second.seenIds, items => [...items]);
-  assert.equal(full.questions.length, 12);
-  assert.equal(new Set(full.questions.map(item => item.id)).size, 12);
-  assert.deepEqual(selectPractice(pool, [], 4, [...pool.map(item => item.id), 'outside'], items => [...items]).seenIds, ['outside', ...pool.slice(0, 4).map(item => item.id)]);
+  const correctIds = first.slice(0, 2).map(item => item.id);
+  const second = selectPractice(pool, ['first', 'second'], 4, correctIds, items => [...items]);
+  assert.deepEqual(new Set(first.map(item => item.category)), new Set(['first', 'second']));
+  assert.ok(second.every(item => !correctIds.includes(item.id)));
+  assert.ok(second.some(item => first.includes(item)));
+  const full = selectPractice(pool, [], 30, correctIds, items => [...items]);
+  assert.equal(full.length, 12);
+  assert.equal(new Set(full.map(item => item.id)).size, 12);
+  assert.deepEqual(selectPractice(pool, ['first', 'second'], 4, pool.slice(0, 6).map(item => item.id), items => [...items]), pool.slice(6, 10));
   assert.equal(JSON.stringify(pool), original);
 });
 
@@ -38,13 +40,13 @@ test('分类多于题数时，末尾分类仍可进入练习，后续轮次优�
   const categories = Array.from({ length: 12 }, (_, index) => `category-${index}`);
   const pool = categories.flatMap(category => [0, 1].map(index => ({ id: `${category}-${index}`, category })));
   const first = selectPractice(pool, categories, 10, [], items => [...items].reverse());
-  assert.ok(first.questions.some(question => question.category === categories.at(-1)));
-  assert.equal(new Set(first.questions.map(question => question.category)).size, 10);
+  assert.ok(first.some(question => question.category === categories.at(-1)));
+  assert.equal(new Set(first.map(question => question.category)).size, 10);
   const practicedCategories = categories.slice(0, 10);
   const seenIds = pool.filter(question => practicedCategories.includes(question.category)).map(question => question.id);
   const next = selectPractice(pool, categories, 10, seenIds, items => [...items]);
-  for (const category of categories.slice(10)) assert.ok(next.questions.some(question => question.category === category));
-  assert.equal(new Set(next.questions.map(question => question.id)).size, 10);
+  for (const category of categories.slice(10)) assert.ok(next.some(question => question.category === category));
+  assert.equal(new Set(next.map(question => question.id)).size, 10);
 });
 
 const practiceSubjects = [

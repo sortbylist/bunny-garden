@@ -69,16 +69,17 @@ test('无需完成前置课程，专项和综合练习不重复且综合覆盖�
 test('答错重试保留首次结果，查看答案不清错题，独立复习才移出', () => {
   const state = createHanziState();
   startHanziRound(state, 'all');
-  const question = state.round.questions[0];
   assert.equal(answerHanzi(state, 'invalid'), null);
   assert.equal(advanceHanziRound(state), null);
+  assert.equal(state.round.responses[0].skipped, true);
+  const question = state.round.questions[1];
   const wrong = question.options.find(option => option !== question.answer);
   answerHanzi(state, wrong);
   const restored = normalizeHanziState(JSON.parse(JSON.stringify(state)));
   assert.equal(restored.round.selected, wrong);
-  assert.deepEqual(restored.round.questions[0].options, question.options);
+  assert.deepEqual(restored.round.questions[1].options, question.options);
   assert.equal(answerHanzi(restored, question.answer).correct, true);
-  assert.equal(restored.round.responses[0].correct, false);
+  assert.equal(restored.round.responses[1].correct, false);
   assert.deepEqual(restored.mistakes, [question.id]);
   assert.equal(answerHanzi(restored, question.answer), null);
   startHanziRound(restored, 'review');

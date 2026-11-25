@@ -30,16 +30,36 @@ export function restorePracticeRounds(state, saved, normalizeRound, poolSize) {
   if (questions.length <= state.practiceLength) state.rounds[`${scope}:${state.practiceLength}`] = state.round;
 }
 
-export function selectPractice(pool, categories, length, seenIds, randomize) {
-  const count = Math.min(length, pool.length);
-  const validIds = new Set(pool.map(item => item.id));
-  const seen = new Set(seenIds.filter(id => validIds.has(id)));
-  if (seen.size === pool.length) seen.clear();
+export function selectPractice(pool, categories, length, correctIds, randomize, categoryOf = item => item.category) {
+  const correct = new Set(correctIds);
   const shuffled = randomize(pool);
-  const freshFirst = [...shuffled.filter(item => !seen.has(item.id)), ...shuffled.filter(item => seen.has(item.id))];
-  const representatives = randomize(categories.map(category => freshFirst.find(item => item.category === category)).filter(Boolean))
-    .sort((left, right) => Number(seen.has(left.id)) - Number(seen.has(right.id)))
-    .slice(0, count);
-  const selected = randomize([...representatives, ...freshFirst.filter(item => !representatives.includes(item)).slice(0, Math.max(0, count - representatives.length))].slice(0, count));
-  return { questions: selected, seenIds: [...new Set([...seenIds.filter(id => !validIds.has(id)), ...seen, ...selected.map(item => item.id)])] };
+  const priority = shuffled.filter(item => !correct.has(item.id));
+  const mastered = shuffled.filter(item => correct.has(item.id));
+  const spread = items => {
+    const representatives = randomize(categories.map(category => items.find(item => categoryOf(item) === category)).filter(Boolean));
+    const covered = new Set(representatives);
+    return [...representatives, ...items.filter(item => !covered.has(item))];
+  };
+  return randomize([...spread(priority), ...spread(mastered)].slice(0, length));
+}
+
+export function rememberPracticeAnswer(state, result) {
+  if (!result?.first || result.skipped) return;
+  const id = result.question.id;
+  state.practiceCorrect ||= [];
+  if (result.correct) {
+    if (!state.practiceCorrect.includes(id)) state.practiceCorrect.push(id);
+  } else state.practiceCorrect = state.practiceCorrect.filter(value => value !== id);
+}
+
+export function recoverPracticeCorrect(rounds, mistakes) {
+  const wrong = new Set(mistakes);
+  return [...new Set(rounds.flatMap(round => round?.questions?.flatMap((question, index) =>
+    round.responses?.[index]?.answer === question.answer && !wrong.has(question.id) ? [question.id] : []) || []))];
+}
+
+export function practiceResults(ids, responses) {
+  const correct = ids.filter((id, index) => responses[index]?.correct).length;
+  const wrongIds = ids.filter((id, index) => responses[index] && !responses[index].correct && !responses[index].skipped);
+  return { total: ids.length, correct, wrongIds, skipped: ids.length - correct - wrongIds.length };
 }

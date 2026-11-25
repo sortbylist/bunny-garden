@@ -72,7 +72,7 @@ test('学习辅助、选择题和反馈状态跨模块统一，首次成绩及�
     await selectTopic(page, topic);
     await page.getByRole('tab', { name: '练习', exact: true }).click();
     await expect(page.locator('.quiz-card .category-badge')).toHaveText(/^练习 · /);
-    await expect(page.locator('.answer-feedback + .quiz-actions').getByRole('button', { name: '回到学习' })).toBeVisible();
+    await expect(page.locator('.answer-feedback + .quiz-actions').getByRole('button', { name: '回到学习' })).toHaveClass('text-button');
     const option = page.locator(`[data-action="${prefix}-answer"]`).first();
     const feedback = page.locator('.answer-feedback');
     await page.locator('.round-settings summary').click();
@@ -90,7 +90,8 @@ test('学习辅助、选择题和反馈状态跨模块统一，首次成绩及�
     const root = await stored(page);
     const state = prefix === 'hz' ? root.hanzi : root.topics[await page.locator('[data-topic]').getAttribute('data-topic')];
     const question = state.round.questions[state.round.index];
-    await page.locator(`[data-action="${prefix}-answer"]`).filter({ hasText: question.options.find(option => option !== question.answer) }).first().click();
+    const wrong = question.options.find(option => option !== question.answer);
+    await page.getByRole('button', { name: wrong, exact: true }).click();
     await expect(feedback).toHaveClass(/warning/);
     await page.getByRole('button', { name: question.answer, exact: true }).click();
     await expect(feedback).toHaveClass(/success/);
@@ -104,7 +105,7 @@ test('学习辅助、选择题和反馈状态跨模块统一，首次成绩及�
   const round = english.sessions[`mixed:lesson:${english.lessonId}:${english.length}`];
   await page.locator(`.ph-question-map [data-index="${round.ids.indexOf('rule-1')}"]`).click();
   await expect(page.locator('.ph-main [role="tabpanel"] .ph-quiz .ph-badge')).toHaveText(/^练习 · /);
-  await expect(page.locator('.ph-quiz .answer-feedback + .ph-actions').getByRole('button', { name: '回到课程学习' })).toBeVisible();
+  await expect(page.locator('.ph-quiz .answer-feedback + .quiz-actions').getByRole('button', { name: '回到学习' })).toHaveClass('text-button');
   const option = page.locator('.ph-quiz .ph-option').first();
   await expect(option.locator('.option-letter')).toHaveText('A');
   await expect(option.locator('.option-content')).toHaveCSS('font-size', '18px');
@@ -121,9 +122,9 @@ test('拼音配对复用卡内标题，返回按钮在配对题下方', async ({
   await page.goto('/');
   await chooseMode(page, 'match');
   await expect(page.locator('.learning-main [role="tabpanel"] .match-card .category-badge')).toHaveText('练习 · 牵起拼音的小手');
-  const returnToStudy = page.getByRole('button', { name: '返回拼音学习' });
+  const returnToStudy = page.getByRole('button', { name: '回到学习' });
   await expect(returnToStudy).toHaveCount(1);
-  await expect(page.locator('.match-card .gentle-note + .quiz-actions').getByRole('button', { name: '返回拼音学习' })).toBeVisible();
+  await expect(page.locator('.match-card .gentle-note + .quiz-actions').getByRole('button', { name: '回到学习' })).toHaveClass('text-button');
   await returnToStudy.click();
   const studyTitle = page.locator('.study-card .category-badge');
   await expect(studyTitle).toHaveText(/^学习 · /);

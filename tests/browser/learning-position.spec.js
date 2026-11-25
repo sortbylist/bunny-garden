@@ -55,8 +55,7 @@ test('错题列表默认收起，组名旁可开练，复习卡按当前批次�
     await expect(review.locator('.review-detail-source')).toHaveCount(1);
     await expect(review.locator('.dialog-heading .review-detail-source')).toHaveText(`${title} · 练习题`);
     await expect(review.getByRole('button', { name: '返回错题本' })).toHaveCount(0);
-    await review.locator('.quiz-actions').getByRole('button', { name: '跳过并看答案' }).click();
-    await review.locator('.quiz-actions').getByRole('button', { name: '下一题' }).click();
+    await review.locator('.quiz-actions').getByRole('button', { name: '先跳过' }).click();
     await expect(position).toHaveText(`第 2 / ${count} 题`);
     await close.click();
     await expect(practice).toBeFocused();

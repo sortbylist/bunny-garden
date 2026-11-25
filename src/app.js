@@ -3,7 +3,7 @@ import './personal.css';
 import './learning-ui.css';
 import { observeReadingRows } from './reading-layout.js';
 import { basics, groups, modes, playModes, subjects, featureGroups, vocabulary, marked, confusionSets, toneExamples, neutralToneExamples } from './data.js';
-import { shuffle, studyPool, learningGroups, nextStudyGroup, visitQuestion, nextUnfinishedQuestion, createRound, recordAnswer, roundStats, selectMatch, defaultState } from './engine.js';
+import { shuffle, studyPool, learningGroups, nextStudyGroup, visitQuestion, createRound, recordAnswer, roundStats, skipUnanswered, selectMatch, defaultState } from './engine.js';
 import { icon, bunny } from './icons.js';
 import { playAudio, stopAudio, onAudioStatus, chime, hasAudio } from './audio.js';
 import { createPoetryAudio } from './poetry-audio.js';
@@ -28,9 +28,9 @@ import { readingText } from './chinese-reading.js';
 import { createPhonicsView } from './phonics.js';
 import { createPhonicsRound, answerPhonics, editPhonicsDraft } from './phonics-engine.js';
 import { createNavigation, renderCoursePicker, renderCurriculum } from './navigation.js';
-import { favoriteButton, learningBook, learningPosition, learningTokenClass, roundSettings, reviewShortcut, focusLearningActivity, sectionPracticeButton } from './learning-ui.js';
+import { favoriteButton, learningBook, learningPosition, learningTokenClass, roundSettings, practiceLearningLink, practiceNext, practiceResult, practiceReveal, focusLearningActivity, sectionPracticeButton } from './learning-ui.js';
 import { createBookTabs } from './book-tabs.js';
-import { practiceLengths } from './chinese-practice.js';
+import { practiceLengths, practiceResults, rememberPracticeAnswer, selectPractice } from './chinese-practice.js';
 import './ui-theme.css';
 import './book-tabs.css';
 import { backupFilename, createBackup, parseBackup, restoreBackup, maxBackupBytes } from './backup.js';
@@ -165,8 +165,10 @@ function session() {
   } else if (state.mode === 'match') {
     if (!value || !Array.isArray(value.pairs)) {
       const unique = vocabulary.filter((item, index) => vocabulary.findIndex(other => other.pinyin === item.pinyin) === index);
-      const pairs = shuffle(unique.filter(item => state.wordScope === 'characters' ? item.sounds.length === 1 : state.wordScope === 'words' ? item.sounds.length > 1 : true)).slice(0, 4);
-      value = { pairs: pairs.map(item => item.id), right: shuffle(pairs).map(item => item.id), matched: [], left: null, attempts: 0, wrong: [], finished: false };
+      const pool = unique.filter(item => state.wordScope === 'characters' ? item.sounds.length === 1 : state.wordScope === 'words' ? item.sounds.length > 1 : true)
+        .map(item => ({ id: `match:${item.id}`, itemId: item.id }));
+      const pairs = selectPractice(pool, [], 4, state.practiceCorrect, shuffle).map(item => item.itemId);
+      value = { pairs, right: shuffle(pairs), matched: [], left: null, attempts: 0, wrong: [], finished: false, resultSeed: Math.random() };
     }
   } else if (state.mode !== 'tones' || state.tonePractice) {
     if (!value || !Array.isArray(value.questions) || !Array.isArray(value.responses) || (state.mode === 'mistakes' && !value.questions.length && state.mistakes.length)) value = createRound(state.mode === 'tones' ? 'tonequiz' : state.mode, state, state.length);
@@ -416,16 +418,22 @@ function libraryDetailSource(item) {
 function libraryDetailContent() {
   const item = currentLibraryItem();
   const detail = libraryDetail;
+  if (detail.finished) return practiceResult({
+    feature: item.feature, ids: detail.items.map(entry => entry.question.id), responses: detail.results, seed: detail.resultSeed,
+    back: button('library-close-card', libraryPage ? `回到${libraryTitles[libraryPage]}` : '返回练习', '', 'text-button'),
+    restart: { action: 'library-repeat-round' },
+  });
   const question = item.question;
   const resolved = question && (item.feature === 'phonics' ? detail.round.views[question.id]?.resolved : detail.round.revealed);
   const hasAudioGate = question?.clip && !englishAudio.heard(detail.round)
     || item.feature === 'phonics' && question?.kind === 'listen' && !detail.heard;
   const start = !detail.review && item.type === 'practice' ? button('library-practice', detail.practicing ? '重新做这题' : '再做一次', 'pen', 'outline-button') : '';
   const course = item.type === 'learn' ? button('library-course', '去这一节', 'book', 'outline-button') : '';
-  const reveal = question && !resolved ? button(detail.practicing ? 'library-skip' : 'library-reveal', detail.practicing ? '跳过并看答案' : '查看答案', '', 'text-button', detail.practicing && hasAudioGate ? 'disabled' : '') : '';
-  const next = detail.review && resolved ? button('library-next', detail.index + 1 === detail.items.length ? '完成复习' : '下一题', 'chevron', 'solid-button next') : '';
-  const defer = detail.review && hasAudioGate && !resolved ? button('library-next', '暂不做这道听音题', 'chevron', 'text-button') : '';
-  if (detail.review) return libraryCardBody(item, (extra = '') => `<div class="quiz-actions">${extra}${reveal}${defer}${next}</div>`);
+  const reveal = question && !resolved ? practiceReveal(detail.practicing ? 'library-skip' : 'library-reveal', detail.practicing && hasAudioGate) : '';
+  if (detail.review) {
+    const next = practiceNext('library-next', { last: detail.index + 1 === detail.items.length, ready: resolved || detail.results[detail.index], finish: '完成复习' });
+    return libraryCardBody(item, (extra = '') => `<div class="quiz-actions">${extra}${reveal}${next}</div>`);
+  }
   const back = button('library-close-card', `返回${libraryTitles[libraryPage]}`, 'chevron', 'outline-button');
   return `${libraryCardBody(item)}<div class="review-detail-meta">${libraryDetailSource(item)}<div class="review-detail-actions">${back}${start}${course}${item.entry ? favoriteButton('library-toggle-favorite', isSaved(item)) : ''}${reveal}</div></div>`;
 }
@@ -446,7 +454,8 @@ function refreshLibraryDetail() {
 
 function openLibraryCard(items, trigger, review = libraryPage === 'mistakes' ? '错题复习' : '') {
   if (!items.length) return;
-  libraryDetail = { items, index: 0, review, practicing: Boolean(review), results: [], trigger, scroll: window.scrollY };
+  libraryDetail?.stopObserving?.();
+  libraryDetail = { items, index: 0, review, practicing: Boolean(review), results: [], trigger, scroll: window.scrollY, resultSeed: Math.random() };
   prepareLibraryCard();
   showLibraryDetail();
 }
@@ -477,24 +486,29 @@ function submitLibraryAnswer(answer, revealOnly = false) {
   const round = detail.round;
   if (!item.question || (!revealOnly && !detail.practicing)) return;
   const tracking = Boolean(detail.review);
-  const wasMistake = detail.review === '错题复习' || state.phonics.mistakes.includes(item.question.id);
+  let wasMistake;
   let result;
   if (item.feature === 'phonics') {
     if (item.question.kind === 'listen' && !detail.heard && !revealOnly) return;
     const progress = tracking ? state.phonics : { mistakes: [], reviews: {} };
-    result = answerPhonics(progress, round, answer);
+    wasMistake = progress.mistakes.includes(item.question.id);
+    result = answerPhonics(progress, round, answer, Date.now(), tracking);
   } else if (item.topic || item.feature === 'hanzi-structure') {
     if (item.question.clip && !englishAudio.heard(round) && !revealOnly) return;
     const progress = item.topic ? state.topics[item.feature] : state.hanzi;
-    const practice = { view: 'quiz', round, mistakes: tracking ? progress.mistakes : [] };
+    const practice = tracking ? { ...progress, view: 'quiz', round } : { view: 'quiz', round, mistakes: [] };
     round.scope = tracking ? 'review' : 'saved';
     result = item.topic ? answerTopic(practice, answer) : answerHanzi(practice, answer);
-    if (tracking) progress.mistakes = practice.mistakes;
+    if (tracking) {
+      progress.mistakes = practice.mistakes;
+      progress.practiceCorrect = practice.practiceCorrect;
+      wasMistake = result?.reviewed;
+    }
   } else {
     result = recordAnswer(round, answer);
-    if (tracking && result?.first) {
-      if (result.correct) state.mistakes = state.mistakes.filter(entry => entry.question.id !== item.question.id);
-      else addMistake(item.question);
+    if (tracking) {
+      wasMistake = state.mistakes.some(entry => entry.question.id === item.question.id);
+      trackPinyinAnswer(result, true);
     }
   }
   if (!result) return;
@@ -513,35 +527,35 @@ function submitLibraryAnswer(answer, revealOnly = false) {
 
 function advanceLibraryReview() {
   const detail = libraryDetail;
+  if (!detail.review || detail.finished) return;
   halt();
+  detail.results[detail.index] ??= { correct: false, skipped: true };
   if (detail.index + 1 < detail.items.length) {
     detail.index++;
     prepareLibraryCard();
     refreshLibraryDetail();
+    dialog.querySelector('[data-activity-heading]')?.focus({ preventScroll: true });
     dialog.scrollTop = 0;
     return;
   }
   const item = currentLibraryItem();
-  const practiced = detail.items.filter((entry, index) => detail.results[index]);
-  const total = practiced.length;
-  if (!total) { closeDialog(false); return; }
-  const correct = detail.results.filter(result => result.correct).length;
-  const skipped = detail.results.filter(result => result.skipped).length;
+  const { total, correct, skipped } = practiceResults(detail.items.map(entry => entry.question.id), detail.results);
   const name = `${item.source.split(' / ').at(-1)} · ${detail.review}`;
   if (item.feature === 'phonics') {
     const first = detail.round;
-    state.phonics.history = [...state.phonics.history, { id: first.id, time: Date.now(), name, total, correct, skipped, answered: total }].slice(-100);
+    state.phonics.history = [...state.phonics.history, { id: first.id, time: Date.now(), name, total, correct, skipped, answered: total - skipped }].slice(-100);
   } else {
     state.history = [...state.history, { time: Date.now(), name, total, correct, skipped, ...(item.feature === 'pinyin' ? {} : { topicId: item.feature }) }].slice(-100);
   }
-  const questions = practiced.map(entry => item.feature === 'phonics' ? { id: `english:${entry.question.id}` } : entry.question);
+  const questions = detail.items.map(entry => item.feature === 'phonics' ? { id: `english:${entry.question.id}` } : entry.question);
   const reward = grantRewards(state, {
     type: 'round', mode: item.feature === 'phonics' ? 'english:review' : 'mistakes', name,
-    topicId: item.feature, total, answered: total - skipped, questions, responses: detail.results.filter(Boolean),
+    topicId: item.feature, total, answered: total - skipped, questions, responses: detail.results,
   });
   persist();
-  closeDialog(false);
-  toast(`复习完成，首次答对 ${correct} / ${total} 题`);
+  detail.finished = true;
+  refreshLibraryDetail();
+  dialog.querySelector('[data-activity-heading]')?.focus({ preventScroll: true });
   celebrateReward(reward);
 }
 
@@ -580,6 +594,11 @@ function handleLibraryCardAction(target) {
   const item = currentLibraryItem();
   const { action, id, value, index } = target.dataset;
   if (action === 'close-dialog' || action === 'library-close-card') { closeDialog(false); return; }
+  if (action === 'library-repeat-round' && detail.finished) { openLibraryCard(detail.items, detail.trigger, detail.review); return; }
+  if (action === 'review-round-errors' && detail.finished) {
+    openLibraryCard(detail.items.filter((entry, questionIndex) => !detail.results[questionIndex].correct && !detail.results[questionIndex].skipped), detail.trigger, '错题复习');
+    return;
+  }
   if (action === 'library-toggle-favorite') { toggleSaved(item); persist(); refreshLibraryDetail(); return; }
   if (action === 'library-practice') { detail.practicing = true; prepareLibraryCard(); refreshLibraryDetail(); return; }
   if (action === 'library-course') { openLibraryCourse(item); return; }
@@ -627,9 +646,7 @@ function handleLibraryCardAction(target) {
 }
 
 function pinyinReturnToLearning() {
-  return state.mode === 'tones'
-    ? button('toggle-tones', '回到声调学习', 'book', 'outline-button')
-    : button('pinyin-learn', '返回拼音学习', 'book', 'outline-button');
+  return practiceLearningLink(state.mode === 'tones' ? 'toggle-tones' : 'pinyin-learn');
 }
 
 function studyCard(value, item = currentItem(), preview = null) {
@@ -699,8 +716,11 @@ function quizCard(round, preview = null) {
   const progress = preview?.reviewProgress || { index: round.index, total: round.questions.length, responses: round.responses };
   const position = preview?.position ?? learningPosition(round.index, round.questions.length, { practice: true });
   const audio = answered && question.audio ? button('play-question', '听正确读音', 'sound', 'text-button') : '';
-  const actions = preview?.reviewFooter ? preview.reviewFooter(audio) : `<div class="quiz-actions">${preview ? '' : pinyinReturnToLearning()}${audio}${!answered && !preview ? button('skip', wrong ? '看看答案' : '先跳过', '', 'text-button') : ''}${preview ? '' : button('next-question', nextUnfinishedQuestion(round) < 0 ? '看看本轮收获' : '下一题', 'chevron', 'solid-button next', answered ? '' : 'disabled')}</div>`;
-  return `<section class="quiz-card"><div class="quiz-top"><h2 class="category-badge" data-activity-heading tabindex="-1">${icon('flag')}练习 · ${escape(title)}</h2>${position}${favorite}</div><div class="quiz-progress">${Array.from({ length: progress.total }, (_, index) => `<i class="${progress.responses[index]?.correct ? 'correct' : progress.responses[index] ? 'miss' : ''} ${index === progress.index ? 'current' : ''}"></i>`).join('')}</div><h3 class="question-prompt">${escape(question.prompt)}</h3>
+  const actions = preview?.reviewFooter ? preview.reviewFooter(audio) : `<div class="quiz-actions">${preview ? '' : pinyinReturnToLearning()}${audio}${!answered && !preview ? practiceReveal('skip') : ''}${preview ? '' : practiceNext('next-question', { last: round.index === round.questions.length - 1, ready: answered || wrong })}</div>`;
+  return `<section class="quiz-card"><div class="quiz-top"><h2 class="category-badge" data-activity-heading tabindex="-1">${icon('flag')}练习 · ${escape(title)}</h2>${position}${favorite}</div><div class="quiz-progress">${Array.from({ length: progress.total }, (_, index) => {
+    const response = progress.responses[index];
+    return `<i class="${response?.correct ? 'correct' : response && !response.skipped ? 'miss' : ''} ${index === progress.index ? 'current' : ''}"></i>`;
+  }).join('')}</div><h3 class="question-prompt">${escape(question.prompt)}</h3>
     ${question.display ? `<div class="question-display ${question.kind === 'hanzi' ? 'hanzi' : ''}">${escape(question.display)}</div>` : ''}
     ${question.kind === 'listen' ? button('play-question', '再听一遍', 'sound', 'sound-button question-audio primary-audio') : ''}
     ${question.kind === 'blend' ? `<div class="blend-controls">${button('play-parts', '听分解', 'sound', 'soft-button')}${answered ? button('play-question', '听完整拼读', 'sound', 'soft-button') : ''}</div>` : ''}
@@ -716,15 +736,24 @@ function quizCard(round, preview = null) {
 }
 
 function resultCard(round) {
-  const stats = roundStats(round);
-  return `<section class="quiz-card result-card"><div class="result-star">${icon('star')}</div><span class="eyebrow">又完成了一次小小的冒险</span><h3 data-activity-heading tabindex="-1">认真练习的你，真棒！</h3><p>休息一下，或者带着新收获继续出发。</p><div class="result-stats"><div><b>${stats.total}</b><span>本轮题目</span></div><div><b>${stats.correct}</b><span>首次答对</span></div><div><b>${stats.skipped}</b><span>跳过题目</span></div></div><div class="review-summary">${stats.correct === stats.total ? '这一轮全部首次答对，给自己一个大大的赞！' : `还有 ${stats.total - stats.correct} 道题值得再练一次，已经放进错题本。`}</div><div class="result-actions">${pinyinReturnToLearning()}${button('restart-now', '再来一轮', 'refresh', 'solid-button')}${reviewShortcut('pinyin', pinyinPracticeCategory(key()))}</div></section>`;
+  return practiceResult({
+    feature: 'pinyin', ids: round.questions.map(question => question.id), responses: round.responses, seed: round.resultSeed,
+    back: pinyinReturnToLearning(), restart: { action: 'restart-now' },
+  });
+}
+
+function matchResponses(value) {
+  return value.pairs.map(id => value.wrong.includes(id) ? { correct: false } : value.matched.includes(id) ? { correct: true } : null);
 }
 
 function matchCard(value, preview = null) {
-  if (value.matched.length === value.pairs.length && !preview) return `<section class="quiz-card result-card"><div class="result-star">${icon('link')}</div><h3 data-activity-heading tabindex="-1">拼音朋友都找到伙伴啦！</h3><p>完成了 ${value.pairs.length} 组配对，共尝试 ${value.attempts} 次。</p><div class="result-actions">${pinyinReturnToLearning()}${button('restart-now', '再配一组', 'refresh', 'solid-button')}</div></section>`;
+  if (value.finished && !preview) return practiceResult({
+    feature: 'pinyin', ids: value.pairs.map(id => `match:${id}`), responses: matchResponses(value), seed: value.resultSeed,
+    back: pinyinReturnToLearning(), restart: { action: 'restart-now' },
+  });
   return `<section class="quiz-card match-card"><div class="quiz-top"><h2 class="category-badge" data-activity-heading tabindex="-1">${icon('link')}练习 · 牵起拼音的小手</h2><span>${value.matched.length} / ${value.pairs.length} 对</span>${preview ? preview.favorite : cardFavorite('match', [...value.pairs].sort().join(','))}</div>
     <h3>先点汉字，再点它的拼音</h3><p class="muted">不用拖动，轻轻点两下就能配对。</p><div class="match-columns"><div>${value.pairs.map(id => { const item = allItems.find(entry => entry.id === id); return button('match-left', item.text, value.matched.includes(id) ? 'check' : '', `match-tile ${value.left === id ? 'selected' : ''} ${value.matched.includes(id) ? 'matched' : ''}`, `data-id="${id}" ${value.matched.includes(id) || preview?.passive ? 'disabled' : ''}`); }).join('')}</div><div>${value.right.map(id => { const item = allItems.find(entry => entry.id === id); return button('match-right', item.pinyin, value.matched.includes(id) ? 'check' : '', `match-tile pinyin ${value.matched.includes(id) ? 'matched' : ''}`, `data-id="${id}" ${value.matched.includes(id) || preview?.passive ? 'disabled' : ''}`); }).join('')}</div></div><div class="gentle-note" role="status">${icon('leaf')}${value.matched.length === value.pairs.length ? '都配好啦！' : value.left ? '选好了汉字，现在找找右边的拼音。' : '从左边选一个你认识的字词吧。'}</div>
-    ${preview ? '' : `<div class="quiz-actions">${pinyinReturnToLearning()}</div>`}</section>`;
+    ${preview ? '' : `<div class="quiz-actions">${pinyinReturnToLearning()}${button('finish-match', '结束本轮', 'chevron', 'text-button')}</div>`}</section>`;
 }
 
 function emptyCard(title, description, symbol, action = button('mode', '去认识拼音朋友', 'book', 'solid-button', 'data-id="sequence"')) {
@@ -1170,16 +1199,20 @@ function playQuestionParts(question) {
   void playAudio(pinyinBlendAudio(question.parts), state.settings.slow);
 }
 
+function trackPinyinAnswer(result, review = false) {
+  rememberPracticeAnswer(state, result);
+  if (!result?.first || result.skipped) return;
+  if (!result.correct) addMistake(result.question);
+  else if (review) state.mistakes = state.mistakes.filter(entry => entry.question.id !== result.question.id);
+}
+
 function submitAnswer(answer) {
   const round = session();
   const result = recordAnswer(round, answer);
   if (!result) return;
   halt();
-  const reviewed = result.first && result.correct && state.mode === 'mistakes';
-  if (result.first) {
-    if (!result.correct) addMistake(result.question);
-    else if (state.mode === 'mistakes') state.mistakes = state.mistakes.filter(entry => entry.question.id !== result.question.id);
-  }
+  const reviewed = result.first && result.correct && state.mode === 'mistakes' && state.mistakes.some(entry => entry.question.id === result.question.id);
+  trackPinyinAnswer(result, state.mode === 'mistakes');
   const reward = result.correct ? grantRewards(state, { type: 'answer', question: result.question, reviewed }) : null;
   if (result.correct) chime(state.settings.effects);
   render();
@@ -1192,6 +1225,15 @@ function restart() {
   state.settings.continuous = false;
   closeDialog();
   render();
+  focusLearningActivity();
+}
+
+function finishMatch(value) {
+  value.finished = true;
+  const { total, correct, skipped } = practiceResults(value.pairs, matchResponses(value));
+  state.history.push({ time: Date.now(), name: '拼音配对', category: 'words', total, correct, skipped });
+  state.history = state.history.slice(-100);
+  return grantRewards(state, { type: 'round', mode: 'match', name: '拼音配对', total, answered: total - skipped });
 }
 
 function finishStudy() {
@@ -1228,6 +1270,12 @@ function handleAction(event) {
   if (!target || target.disabled) return;
   const action = target.dataset.action;
   if (libraryDetail && dialog.classList.contains('review-card-dialog') && dialog.contains(target)) { handleLibraryCardAction(target); return; }
+  if (action === 'review-round-errors') {
+    const ids = JSON.parse(decodeURIComponent(target.dataset.ids));
+    const items = ids.map(id => libraryItem(`${state.subject}/${target.dataset.feature}/question/${id}`, state, topicById)).filter(Boolean);
+    openLibraryCard(items, { ...target.dataset }, '错题复习');
+    return;
+  }
   if (action === 'library-open' && Object.hasOwn(libraryTitles, target.dataset.id)) {
     setLibraryPage(target.dataset.id, target.dataset.feature, target.dataset.section);
     return;
@@ -1309,7 +1357,7 @@ function handleAction(event) {
     halt();
     const result = handleTopicAction(state, topic, action, target.dataset);
     render();
-    if (['ct-start', 'ct-learn'].includes(action)) focusLearningActivity();
+    if (['ct-start', 'ct-learn', 'ct-advance'].includes(action)) focusLearningActivity();
     if (result.correct) chime(state.settings.effects);
     celebrateReward(result.reward);
     return;
@@ -1319,7 +1367,7 @@ function handleAction(event) {
     halt();
     const result = handleHanziAction(state, action, target.dataset);
     render();
-    if (['hz-start', 'hz-learn'].includes(action)) focusLearningActivity();
+    if (['hz-start', 'hz-learn', 'hz-advance'].includes(action)) focusLearningActivity();
     if (result.correct) chime(state.settings.effects);
     celebrateReward(result.reward);
     return;
@@ -1424,29 +1472,39 @@ function handleAction(event) {
   }
   if (state.mode === 'match') {
     const value = session();
+    if (action === 'finish-match' && !value.finished) {
+      const reward = finishMatch(value);
+      render();
+      focusLearningActivity();
+      celebrateReward(reward);
+      return;
+    }
     if (action === 'match-left') { selectMatch(value, action, target.dataset.id); render(); return; }
     if (action === 'match-right') {
       const result = selectMatch(value, action, target.dataset.id);
       if (!result) { toast('先点左边的汉字，再选拼音哦。'); return; }
       const item = allItems.find(entry => entry.id === result.left);
+      const questionId = `match:${item.id}`;
       let reward = null;
       if (result.correct) {
-        reward = grantRewards(state, { type: 'answer', question: { id: `match:${item.id}`, display: item.text } });
+        const question = { id: questionId, display: item.text };
+        trackPinyinAnswer({ first: result.first, correct: true, question });
+        reward = grantRewards(state, { type: 'answer', question });
         chime(state.settings.effects);
       }
       else {
         const options = value.right.map(id => allItems.find(entry => entry.id === id).pinyin);
-        addMistake({ id: `match:${item.id}`, kind: 'hanzi', prompt: '给这个字词找到正确的拼音', display: item.text, answer: item.pinyin, options, explanation: `${item.text}，读作 ${item.pinyin}。`, itemId: item.id, audio: pinyinCardAudio(item) });
+        trackPinyinAnswer({ first: result.first, correct: false, question: { id: questionId, kind: 'hanzi', prompt: '给这个字词找到正确的拼音', display: item.text, answer: item.pinyin, options, explanation: `${item.text}，读作 ${item.pinyin}。`, itemId: item.id, audio: pinyinCardAudio(item) } });
         toast('这两个还不是一对，再找找看。');
       }
       if (value.matched.length === value.pairs.length && !value.finished) {
-        value.finished = true;
-        state.history.push({ time: Date.now(), name: '拼音配对', category: 'words', total: value.pairs.length, correct: value.pairs.length - value.wrong.length });
-        state.history = state.history.slice(-100);
-        const roundReward = grantRewards(state, { type: 'round', mode: 'match', name: '拼音配对', total: value.pairs.length, answered: value.matched.length });
+        const roundReward = finishMatch(value);
         reward = { stars: (reward?.stars || 0) + roundReward.stars, unlocked: [...(reward?.unlocked || []), ...roundReward.unlocked], reasons: [...(reward?.reasons || []), ...roundReward.reasons] };
       }
-      render(); celebrateReward(reward); return;
+      render();
+      if (value.finished) focusLearningActivity();
+      celebrateReward(reward);
+      return;
     }
   }
   if (!studyModes.includes(state.mode) && state.mode !== 'match' && (state.mode !== 'tones' || state.tonePractice)) {
@@ -1458,18 +1516,21 @@ function handleAction(event) {
     if (action === 'skip') { submitAnswer(null); return; }
     if (action === 'play-question') { continuousToken++; playAudio(pinyinQuestionAudio(question), state.settings.slow); return; }
     if (action === 'play-parts') { playQuestionParts(question); return; }
-    if (action === 'next-question' && round.revealed) {
+    if (action === 'next-question') {
       halt();
-      const nextIndex = nextUnfinishedQuestion(round);
+      skipUnanswered(round);
       let reward = null;
-      if (nextIndex < 0) {
+      if (round.index === round.questions.length - 1) {
         round.finished = true;
         const stats = roundStats(round);
-        state.history.push({ time: Date.now(), name: currentMode().name, category: pinyinPracticeCategory(key()), total: stats.total, correct: stats.correct });
+        state.history.push({ time: Date.now(), name: currentMode().name, category: pinyinPracticeCategory(key()), ...stats });
         state.history = state.history.slice(-100);
         reward = grantRewards(state, { type: 'round', mode: state.mode === 'tones' ? 'tones' : state.mode, name: currentMode().name, total: stats.total, answered: round.responses.filter(response => response && !response.skipped).length });
-      } else visitQuestion(round, nextIndex);
-      render(); celebrateReward(reward); return;
+      } else visitQuestion(round, round.index + 1);
+      render();
+      focusLearningActivity();
+      celebrateReward(reward);
+      return;
     }
   }
 }

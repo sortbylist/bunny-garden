@@ -64,15 +64,18 @@ test('首次错误后重试不改正确率，跳过独立记录，结束只写�
   const round = createPhonicsRound(pool, 2, () => 0.9);
   const first = pool.find(question => question.id === round.ids[0]);
   answerPhonics(state, round, '错误', 1000);
-  assert.equal(advancePhonicsRound(state, round, 'test'), false);
+  assert.equal(advancePhonicsRound(state, round, 'test'), true);
+  assert.equal(round.index, 1);
+  assert.equal(round.views[first.id].resolved, false);
+  round.index = 0;
   answerPhonics(state, round, first.answer, 2000);
   assert.equal(phonicsStats(round).correct, 0);
   assert.ok(state.mistakes.includes(first.id));
   advancePhonicsRound(state, round, 'test');
-  answerPhonics(state, round, null, 3000);
   advancePhonicsRound(state, round, 'test');
   assert.equal(round.finished, true);
-  assert.deepEqual(phonicsStats(round), { total: 2, answered: 2, correct: 0, skipped: 1 });
+  assert.deepEqual(phonicsStats(round), { total: 2, answered: 1, correct: 0, skipped: 1 });
+  assert.deepEqual(state.mistakes, [first.id]);
   advancePhonicsRound(state, round, 'test');
   assert.equal(state.history.length, 1);
   assert.equal(answerPhonics(state, round, first.answer), null);
@@ -82,6 +85,7 @@ test('独立新轮改正后移出错题并安排复习，1/3/7 天不宣传为�
   const state = phonicsDefaults();
   const question = phonicsLessons[0].rule;
   state.mistakes.push(question.id);
+  state.mode = 'review';
   for (const [index, days] of [1, 3, 7].entries()) {
     const round = createPhonicsRound([question], 1);
     answerPhonics(state, round, question.answer, 1000);

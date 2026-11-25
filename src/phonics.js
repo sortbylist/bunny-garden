@@ -1,9 +1,9 @@
 import './phonics.css';
 import { alphabet, phonicsModules, phonicsLessons, phonicsWords, phonicsStories, phonicsModes, phonicsWordById, phonicsLessonById } from './phonics-data.js';
-import { shufflePhonics, questionPool, createPhonicsRound, answerPhonics, advancePhonicsRound, phonicsStats, phonicsQuestionById, editPhonicsDraft } from './phonics-engine.js';
+import { shufflePhonics, questionPool, createPhonicsRound, answerPhonics, advancePhonicsRound, nextPhonicsQuestion, phonicsQuestionComplete, phonicsQuestionById, editPhonicsDraft } from './phonics-engine.js';
 import { createPhonicsAudio } from './phonics-audio.js';
 import { icon } from './icons.js';
-import { favoriteButton, learningAnswerLabel, learningBook, learningPosition, learningTokenClass, roundSettings, reviewShortcut, focusLearningActivity, sectionPracticeButton } from './learning-ui.js';
+import { favoriteButton, learningAnswerLabel, learningBook, learningPosition, learningTokenClass, roundSettings, practiceLearningLink, practiceNext, practiceResult, practiceReveal, focusLearningActivity, sectionPracticeButton } from './learning-ui.js';
 import { phonicsPracticeLesson } from './learning-data.js';
 import { renderCoursePicker } from './navigation.js';
 
@@ -60,7 +60,7 @@ export function createPhonicsView({ state, persist, redraw, redrawPreview = () =
     }
     if (!value?.ids.length) value = newRound();
     if (audioReady && value.ids.some(id => { const question = phonicsQuestionById.get(id); return question.kind === 'listen' && !audio.available(question.wordId); })) {
-      value = createPhonicsRound(questionPool(state, audio.available), state.length);
+      value = newRound();
     }
     state.sessions[key] = value;
     return value;
@@ -68,16 +68,9 @@ export function createPhonicsView({ state, persist, redraw, redrawPreview = () =
 
   function newRound() {
     const pool = questionPool(state, audio.available);
-    if (state.mode !== 'mixed' || state.scope !== 'lesson') {
-      const length = state.mode === 'diagnostic' ? 10 : state.length;
-      return createPhonicsRound(pool, length);
-    }
-    const seen = new Set(Object.keys(state.reviews));
-    const rule = pool.find(question => question.kind === 'rule' && !seen.has(question.id));
-    const ordered = shufflePhonics(pool.filter(question => question !== rule))
-      .sort((first, second) => Number(seen.has(first.id)) - Number(seen.has(second.id)));
-    const selected = rule ? [rule, ...ordered.slice(0, state.length - 1)] : ordered.slice(0, state.length);
-    return createPhonicsRound(selected, state.length);
+    const length = state.mode === 'diagnostic' ? 10 : state.length;
+    const kinds = state.mode === 'mixed' && state.scope === 'lesson' ? ['rule', 'meaning', 'spelling'] : [];
+    return createPhonicsRound(pool, length, Math.random, state.mode === 'review' ? [] : state.practiceCorrect, kinds);
   }
 
   function previousLength() {
@@ -88,7 +81,7 @@ export function createPhonicsView({ state, persist, redraw, redrawPreview = () =
   }
 
   function empty(title, text) {
-    return `<section class="ph-card ph-empty"><span class="ph-empty-symbol">✿</span><h2 data-activity-heading tabindex="-1">${title}</h2><p>${text}</p>${control('mode', '回到课程学习', 'data-id="learn"', 'ph-button primary')}</section>`;
+      return `<section class="ph-card ph-empty"><span class="ph-empty-symbol">✿</span><h2 data-activity-heading tabindex="-1">${title}</h2><p>${text}</p>${returnToLearning()}</section>`;
   }
 
   function playButton(id, label = '听一听') {
@@ -178,8 +171,11 @@ export function createPhonicsView({ state, persist, redraw, redrawPreview = () =
       return empty('这个范围暂无题目', '可以切换到“全部课程”查看其他已编写的训练。');
     }
     if (value.finished) {
-      const stats = phonicsStats(value);
-      return `<section class="ph-card ph-finish"><span class="ph-empty-symbol">✦</span><h2 data-activity-heading tabindex="-1">练习完成，每一步都算数</h2><div class="ph-stats"><div><b>${stats.correct} / ${stats.total}</b><span>首次答对</span></div><div><b>${stats.skipped}</b><span>首次跳过</span></div></div><p>重试不会覆盖第一次的结果。${state.mode === 'diagnostic' ? '这是文字起点参考，不测听觉合音或发音水平。可按错题对应课次复习，不自动判断孩子的能力。' : '去错题中看看哪些规律还需要再练。'}</p><div class="ph-actions">${returnToLearning()}${control('restart', '再练一轮', '', 'ph-button primary')}${reviewShortcut('phonics', phonicsPracticeLesson(state))}<button type="button" class="outline-button" data-action="library-open" data-id="records">学习记录</button></div></section>`;
+      return practiceResult({
+        feature: 'phonics', ids: value.ids, responses: value.ids.map(id => value.responses[id]), seed: value.resultSeed,
+        back: returnToLearning(), restart: { action: 'ph-confirm-restart' },
+        note: state.mode === 'diagnostic' ? '这轮结果可以作为选择文字练习起点的参考。' : '',
+      });
     }
     draft = value.drafts[value.ids[value.index]] || '';
     return questionCard(value);
@@ -188,7 +184,7 @@ export function createPhonicsView({ state, persist, redraw, redrawPreview = () =
   function questionCard(value, preview = null) {
     const question = phonicsQuestionById.get(value.ids[value.index]);
     const typed = value.drafts[question.id] || '';
-    const view = value.views[question.id];
+    const view = value.responses[question.id] && value.views[question.id];
     const resolved = view?.resolved;
     const answerAvailable = question.kind !== 'listen' || (preview ? preview.heard : playedQuestion === question.id);
     const locked = resolved || preview?.passive;
@@ -204,7 +200,7 @@ export function createPhonicsView({ state, persist, redraw, redrawPreview = () =
     const position = preview?.position ?? learningPosition(value.index, value.ids.length, { practice: true });
     return `<section class="ph-card ph-quiz"><div class="ph-card-top"><span class="ph-badge">练习 · ${escape(title)}</span>${position}${preview ? preview.favorite : cardFavorite('question', question.id)}</div>
       <h2 data-activity-heading tabindex="-1">${escape(question.prompt)}</h2>${question.display ? `<div class="ph-question-word" lang="en-GB">${escape(question.display)}</div>` : ''}${story ? `<p class="ph-story-text" lang="en-GB">${escape(story.text)}</p>` : ''}${audioPrompt}${body}<div class="ph-feedback answer-feedback ${view?.correct ? 'good success' : view ? 'warning' : ''}" role="status">${view ? `<strong>${view.correct ? '答对啦！' : view.skipped ? '先看看答案，下次再试' : '还差一点，可以再试一次'}</strong>${resolved ? `<p>答案：${escape(question.answer)}</p><p>${escape(question.explanation)}</p>` : '<p>别着急，重新想一想。首次作答已经保留。</p>'}` : question.kind === 'listen' && !answerAvailable ? '先听完整题目，再选择答案。' : question.kind === 'spelling' ? '拼好单词，再检查答案。' : '想一想，再选出你的答案。'}</div>
-      ${preview ? preview.reviewFooter?.() || '' : `<div class="ph-actions">${returnToLearning()}${control('skip', '跳过并看答案', resolved || !answerAvailable ? 'disabled' : '')}${control('next-question', `继续${icon('chevron')}`, !resolved ? 'disabled' : '', 'ph-button primary')}${question.kind === 'listen' ? control('replace-audio', '音频有问题，换文字练习') : ''}</div><div class="ph-question-map" aria-label="本轮题目">${value.ids.map((id, index) => control('question', `${index + 1}${value.views[id]?.resolved ? ' ✓' : ''}`, `data-index="${index}" aria-label="第 ${index + 1} 题${value.views[id]?.resolved ? '，已完成' : ''}" ${value.index === index ? 'aria-current="true"' : ''}`, 'ph-question-dot')).join('')}</div>`}</section>`;
+      ${preview ? preview.reviewFooter?.() || '' : `<div class="quiz-actions">${returnToLearning()}${resolved ? '' : practiceReveal('ph-skip', !answerAvailable)}${question.kind === 'listen' ? control('replace-audio', '音频有问题，换文字练习', '', 'text-button') : ''}${practiceNext('ph-next-question', { last: nextPhonicsQuestion(value) < 0, ready: resolved || view?.answer != null })}</div><div class="ph-question-map" aria-label="本轮题目">${value.ids.map((id, index) => control('question', `${index + 1}${value.views[id]?.resolved ? ' ✓' : ''}`, `data-index="${index}" aria-label="第 ${index + 1} 题${value.views[id]?.resolved ? '，已完成' : phonicsQuestionComplete(value, id) ? '，已翻过' : ''}" ${value.index === index ? 'aria-current="true"' : ''}`, 'ph-question-dot')).join('')}</div>`}</section>`;
   }
 
   function readingCard(story = phonicsStories.find(entry => entry.lessonId === state.lessonId), preview = null) {
@@ -227,7 +223,7 @@ export function createPhonicsView({ state, persist, redraw, redrawPreview = () =
   }
 
   function returnToLearning() {
-    return control('mode', '回到课程学习', 'data-id="learn"');
+    return practiceLearningLink('ph-mode', 'learn');
   }
 
   function modeName() {
@@ -382,7 +378,7 @@ export function createPhonicsView({ state, persist, redraw, redrawPreview = () =
       if (action === 'jump') { const index = Number(target.dataset.index); if (Number.isInteger(index) && index >= 0 && index < position.ids.length) { position.index = index; position.finished = false; } }
     }
     redraw();
-    if (['mode', 'practice', 'section-practice'].includes(action)) focusLearningActivity();
+    if (['mode', 'practice', 'section-practice', 'next-question', 'confirm-restart'].includes(action)) focusLearningActivity();
     else if (action === 'restart') document.querySelector('[data-action="ph-cancel-restart"]')?.focus();
     else if (action === 'lesson') document.querySelector('.ph-main')?.focus({ preventScroll: true });
     return true;

@@ -30,7 +30,8 @@ test('换学科后仍能查看原收藏和另一科错题，复习后续做原�
   await page.locator('.tones-card .learning-favorite').click();
   await page.locator('[data-action="pinyin-section-practice"][data-id="tones"]').click();
   await expect(page.locator('.quiz-card .category-badge')).toHaveText('练习 · 听音辨声调');
-  await page.locator('[data-action="skip"]').click();
+  const pinyin = (await stored(page)).sessions['tonequiz:all:all:retroflex:10'].questions[0];
+  await page.locator('[data-action="answer"]').filter({ hasText: pinyin.options.find(option => option !== pinyin.answer) }).click();
   await page.locator('.subjects [data-id="math"]').click();
   await selectTopic(page, '加减法', 'math');
   const learning = await page.locator('.ct-lesson-intro h3').textContent();
@@ -40,7 +41,9 @@ test('换学科后仍能查看原收藏和另一科错题，复习后续做原�
   const quizTitle = page.locator('.ct-quiz .category-badge');
   await expect(quizTitle).toHaveText(/^练习 · /);
   await expect(practice).toBeFocused();
-  await page.locator('[data-action="ct-skip"]').click();
+  const math = Object.values((await stored(page)).topics).find(entry => entry.view === 'quiz');
+  const current = math.round.questions[math.round.index];
+  await page.getByRole('button', { name: current.options.find(option => option !== current.answer), exact: true }).click();
   const before = await stored(page);
   const [topic, progress] = Object.entries(before.topics).find(([, entry]) => entry.mistakes.length);
 
@@ -80,6 +83,7 @@ test('换学科后仍能查看原收藏和另一科错题，复习后续做原�
   const question = progress.round.questions[progress.round.index];
   await page.getByRole('dialog').getByRole('button', { name: question.answer, exact: true }).click();
   await page.getByRole('button', { name: '完成复习' }).click();
+  await page.getByRole('button', { name: '回到错题本' }).click();
   const after = await stored(page);
   expect(after.topics[topic].round).toEqual(progress.round);
   expect(after.topics[topic].mistakes).toEqual([]);

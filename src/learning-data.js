@@ -10,6 +10,7 @@ import { createHanziState, normalizeHanziState } from './hanzi-engine.js';
 import { rewardTopics } from './reward-curriculum.js';
 import { emptyRewards } from './rewards.js';
 import { defaultState } from './engine.js';
+import { recoverPracticeCorrect } from './chinese-practice.js';
 
 export const dataVersion = 1;
 export const invalidData = () => { throw new Error('学习数据不完整或格式有误，本机记录未修改。'); };
@@ -152,6 +153,7 @@ export function encodeLearningData(state) {
   const data = createDocument(state);
   const pinyinNode = topicNode(data, pinyin);
   pinyinNode.options = selectFields(state, pinyinOptionFields);
+  pinyinNode.practiceCorrect = state.practiceCorrect;
   for (const field of ['seen', 'known', 'favorites']) {
     for (const id of state[field]) addRecord(pinyinNode, pinyinItems.get(id), field, id);
   }
@@ -164,6 +166,7 @@ export function encodeLearningData(state) {
     const saved = progress || (hanzi ? createHanziState() : topicDefaults(topic));
     const node = topicNode(data, location);
     node.options = selectFields(saved, topicOptionFields);
+    node.practiceCorrect = saved.practiceCorrect;
     if (saved.view === 'practice') node.options.view = 'learn';
     if (topic.id === 'dictionary') node.lookup = saved.lookup;
     if (hanzi && saved.strokeStep) bucket(node, saved.category).strokeStep = saved.strokeStep;
@@ -190,6 +193,7 @@ export function encodeLearningData(state) {
   const phonics = state.phonics;
   const phonicsNode = topicNode(data, phonicsTopic);
   phonicsNode.options = selectFields(phonics, phonicsOptionFields);
+  phonicsNode.practiceCorrect = phonics.practiceCorrect;
   const phonicsBucket = lesson => bucket(phonicsNode, lesson);
   for (const field of ['seen', 'known', 'favorites', 'mistakes']) {
     const lessonFor = field === 'mistakes' ? phonicsQuestionLesson : id => phonicsWordsByLesson.get(id);
@@ -290,6 +294,9 @@ function restorePinyin(state, node) {
     Object.assign(state.sessions, readMap(part, 'sessions', (key, session) => pinyinPracticeCategory(key) === category && checkPinyinSession(key, session)));
     state.history.push(...readList(part, 'history', checkHistory).map(entry => ({ ...entry, ...(category ? { category } : {}) })));
   }
+  state.practiceCorrect = Object.hasOwn(node, 'practiceCorrect')
+    ? [...new Set(readList(node, 'practiceCorrect', id => isString(id) && id.length > 0 && id.length <= 200))]
+    : recoverPracticeCorrect(Object.values(state.sessions), state.mistakes.map(entry => entry.question.id));
 }
 
 function restoreTopic(state, node, definition) {
@@ -301,6 +308,7 @@ function restoreTopic(state, node, definition) {
     (['learn', 'quiz'].includes(view) || topic.id === 'dictionary' && view === 'lookup') &&
     typeof showPinyin === 'boolean' && [10, 20, 30].includes(practiceLength));
   const saved = { ...node.options, known: [], mistakes: [], practiceSeen: [], activities: {}, lookup: node.lookup };
+  if (Object.hasOwn(node, 'practiceCorrect')) saved.practiceCorrect = readList(node, 'practiceCorrect', id => questions.has(id));
   for (const [id, part] of [[null, node], ...Object.entries(node.categories)]) {
     saved.known.push(...readList(part, 'known', value => lessons.get(value) === id));
     for (const field of ['mistakes', 'practiceSeen']) {
@@ -330,7 +338,8 @@ function restorePhonics(state, node) {
   validate(phonicsLessonIds.has(lessonId) && [...phonicsModes.map(item => item.id), 'alphabet', 'diagnostic', 'assessment'].includes(mode) &&
     ['lesson', 'all'].includes(scope));
   checkQuizLength(length);
-  const saved = { ...state.phonics, ...node.options };
+  const saved = { ...state.phonics, ...node.options, practiceCorrect: Object.hasOwn(node, 'practiceCorrect')
+    ? readList(node, 'practiceCorrect', id => phonicsQuestionById.has(id)) : undefined };
   const parts = [[null, node], ...Object.entries(node.categories)];
   for (const [lesson, part] of parts) {
     for (const field of ['seen', 'known', 'favorites']) {
@@ -384,6 +393,7 @@ function readCurriculum(state, data) {
       const isPinyin = location === pinyin;
       const fields = location.phonics ? categoryFields.phonics : isPinyin ? categoryFields.pinyin : categoryFields.topic;
       const shared = isPinyin ? ['sessions', 'history'] : location.phonics ? ['positions', 'sessions', 'history'] : ['round', 'rounds', 'history'];
+      shared.push('practiceCorrect');
       if (location.id === 'dictionary') shared.push('lookup', 'savedContent');
       record(node, ['categories', 'options'], shared);
       validate(isRecord(node.options));

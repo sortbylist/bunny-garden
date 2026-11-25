@@ -80,7 +80,7 @@ test('答错刷新重试、完成统计、独立错题复习和历史去重', as
     await answerCurrent(page);
     await page.locator('[data-action="hz-advance"]').click();
   }
-  await expect(page.locator('.hz-result')).toContainText('首次答对 9 题');
+  await expect(page.locator('.result-card .result-stats b')).toHaveText(['10', '9', '1']);
   let root = await stored(page);
   expect(root.history.at(-1)).toMatchObject({ name: '汉字笔画与结构', total: 10, correct: 9 });
   expect(root.hanzi.mistakes).toEqual([question.id]);
@@ -98,7 +98,7 @@ test('答错刷新重试、完成统计、独立错题复习和历史去重', as
   await expect(page.locator('.my-menu [data-id="mistakes"]')).toHaveText('错题本（0）');
 });
 
-test('查看答案保留错题，离开与继续保留题目和首次结果', async ({ page }) => {
+test('没作答就看答案记为未作答，离开与继续保留题目和首次结果', async ({ page }) => {
   await openHanzi(page);
   await page.getByRole('tab', { name: '练习', exact: true }).click();
   await expect(page.locator('.hz-quiz')).toBeVisible();
@@ -113,7 +113,7 @@ test('查看答案保留错题，离开与继续保留题目和首次结果', as
   const state = (await stored(page)).hanzi;
   expect(state.round.questions[0].id).toBe(question.id);
   expect(state.round.responses[0].skipped).toBe(true);
-  expect(state.mistakes).toContain(question.id);
+  expect(state.mistakes).not.toContain(question.id);
 });
 
 test('汉字页可打开统一错题本，清空记录同时清除汉字数据', async ({ page }) => {

@@ -49,7 +49,7 @@ test('所有练习方式可进入，随机范围不重复', async ({ page }) => 
   await expect(page.locator('.card-navigation [data-action="pinyin-section-practice"]')).toBeVisible();
 });
 
-test('答错后重试，查看答案，完成一轮和错题复习', async ({ page }) => {
+test('拼音答错后可以直接翻题，跳过和答错分别统计', async ({ page }) => {
   await page.goto('/');
   await chooseMode(page, 'rules');
   await setRoundLength(page, 5);
@@ -59,20 +59,21 @@ test('答错后重试，查看答案，完成一轮和错题复习', async ({ pa
   const wrong = question.options.find(option => option !== question.answer);
   await page.locator('[data-action="answer"]').filter({ hasText: wrong }).click();
   await expect(page.locator('.answer-feedback')).toContainText('再试一次');
-  await page.locator('[data-action="skip"]').click();
-  await expect(page.locator('.answer-feedback')).toContainText('先认识答案');
   await expect(page.locator('.answer-feedback')).not.toContainText('答对啦');
+  await expect(page.locator('[data-action="next-question"]')).toHaveText('下一题');
   for (let index = 0; index < 5; index++) {
-    if (index > 0) {
+    if (index === 1) await expect(page.locator('[data-action="next-question"]')).toHaveText('先跳过');
+    if (index > 1) {
       state = await stored(page);
       const current = state.sessions[sessionKey].questions[index];
       await page.locator('[data-action="answer"]').filter({ hasText: current.answer }).click();
     }
     await page.locator('[data-action="next-question"]').click();
   }
-  await expect(page.locator('.result-card')).toContainText('首次答对');
+  await expect(page.locator('.result-card .result-stats b')).toHaveText(['5', '3', '1']);
+  await expect(page.locator('.result-card')).toContainText('1 题未作答');
   state = await stored(page);
-  expect(state.history.at(-1).correct).toBe(4);
+  expect(state.history.at(-1)).toMatchObject({ correct: 3, skipped: 1 });
   expect(state.mistakes).toHaveLength(1);
   await chooseMode(page, 'mistakes');
   await page.locator('[data-action="answer"]').filter({ hasText: question.answer }).click();
@@ -90,7 +91,7 @@ test('配对可用点击完成且保存重试错题', async ({ page }) => {
     await page.locator(`[data-action="match-left"][data-id="${id}"]`).click();
     await page.locator(`[data-action="match-right"][data-id="${id}"]`).click();
   }
-  await expect(page.locator('.result-card')).toContainText('都找到伙伴');
+  await expect(page.locator('.result-card .result-stats b')).toHaveText(['4', '3', '1']);
   expect((await stored(page)).history.at(-1).correct).toBe(3);
 });
 

@@ -111,14 +111,19 @@ test('数学自评、首次成绩、刷新、错题复习和学习记录完整�
     }
     await page.locator('[data-action="ct-advance"]').click();
   }
-  await expect(page.locator('.ct-result')).toContainText('首次答对 9 题');
+  await expect(page.locator('.result-card .result-stats b')).toHaveText(['10', '9', '1']);
   expect((await stored(page)).history.at(-1).name).toBe('加减法');
-  await page.locator('.ct-result [data-action="library-open"]').click();
-  await expect(page.locator('#library-filter-feature')).toHaveText(`数学 / ${topic.name}`);
-  await page.locator(`[data-action="library-review-group"][data-id="${topic.id}"]`).click();
+  const variant = await page.locator('.result-card .result-art').innerHTML();
+  await page.reload();
+  expect(await page.locator('.result-card .result-art').innerHTML()).toBe(variant);
+  await page.getByRole('button', { name: '复习本轮错题' }).click();
+  await expect(page.locator('dialog .learning-position')).toHaveText('第 1 / 1 题');
   await page.locator('dialog').getByRole('button', { name: first.answer, exact: true }).click();
   expect((await stored(page)).topics[topic.id].mistakes).toEqual([]);
   await page.locator('[data-action="library-next"]').click();
+  await expect(page.locator('dialog .result-stats b')).toHaveText(['1', '1', '0']);
+  await expect(page.locator('dialog').getByRole('button', { name: '复习本轮错题' })).toHaveCount(0);
+  await page.getByRole('button', { name: '返回练习' }).click();
   await openMyMenu(page, '[data-id="records"]');
   await expect(page.locator('.review-library')).toContainText('自评确认 1 项');
   await expect(page.locator('.history-list')).toContainText('加减法 · 错题复习');

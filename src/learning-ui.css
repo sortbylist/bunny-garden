@@ -127,3 +127,32 @@
     font-size: 20px;
   }
 }
+.result-card .result-art {
+  display: grid;
+  place-items: center;
+  block-size: 112px;
+}
+
+.result-art .bunny-scene {
+  inline-size: 140px;
+  max-block-size: 112px;
+}
+
+.result-art .result-sprout {
+  background: #eaf2e4;
+  color: #56744e;
+}
+
+.result-card .result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.result-card .result-stats span,
+.result-card .review-summary {
+  color: var(--ink-muted, #776273);
+}
+
+.result-card .result-actions {
+  align-items: center;
+}

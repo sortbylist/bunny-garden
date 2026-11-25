@@ -1,11 +1,10 @@
 import './hanzi.css';
 import { hanziCategories, hanziLessons, hanziQuestions, strokes } from './hanzi-data.js';
 import { startHanziRound, answerHanzi, advanceHanziRound } from './hanzi-engine.js';
-import { roundStats } from './engine.js';
 import { grantRewards } from './rewards.js';
 import { readingText } from './chinese-reading.js';
-import { icon, bunny } from './icons.js';
-import { learningAnswerLabel, learningBook, learningCardFooter, learningPosition, learningTokenClass, learningTools, reviewShortcut } from './learning-ui.js';
+import { icon } from './icons.js';
+import { learningAnswerLabel, learningBook, learningCardFooter, learningPosition, learningTokenClass, learningTools, practiceLearningLink, practiceNext, practiceResult, practiceReveal } from './learning-ui.js';
 import { renderCurriculum } from './navigation.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -61,8 +60,11 @@ export function hanziQuizCard(state) {
   const read = text => readingText(text, state.showPinyin);
   const round = state.round;
   if (round.finished) {
-    const stats = roundStats(round);
-    return `<section class="hz-card hz-result result-card" aria-label="汉字练习结果">${bunny()}<h2 data-activity-heading tabindex="-1">这一轮完成啦！</h2><p class="hz-result-score">${stats.correct} / ${stats.total}</p><p>首次答对 ${stats.correct} 题，首次跳过 ${stats.skipped} 题。</p><p>答错后再试也是进步。错题会留在汉字错题本中，独立答对后移出。</p><div class="hz-actions">${control('learn', '回到学习')}${control('start', '再练一轮', `data-id="${round.scope}" ${round.scope === 'review' && !state.mistakes.length ? 'disabled' : ''}`, 'solid-button')}${reviewShortcut('hanzi-structure', hanziCategories.find(category => category.id === round.scope)?.id)}</div></section>`;
+    return practiceResult({
+      feature: 'hanzi-structure', ids: round.questions.map(question => question.id), responses: round.responses, seed: round.resultSeed,
+      back: practiceLearningLink('hz-learn'),
+      restart: { action: 'hz-start', id: round.scope, disabled: round.scope === 'review' && !state.mistakes.length },
+    });
   }
   const question = round.questions[round.index];
   const response = round.responses[round.index];
@@ -74,7 +76,7 @@ export function hanziQuizCard(state) {
     ${sample ? writingGrid([sample], 1, '待辨认的笔画，请观察形状') : `<div class="hz-question-character">${question.display}</div>`}
     <div class="hz-options answer-grid">${question.options.map((option, index) => control('answer', learningAnswerLabel(index, read(option)), `data-value="${escape(option)}" aria-label="${escape(option)}" ${round.revealed || state.passive ? 'disabled' : ''}`, `hz-option answer-option${learningTokenClass(option)} ${round.revealed && option === question.answer ? 'is-correct correct-answer' : round.selected === option ? 'is-wrong wrong-answer' : ''}`)).join('')}</div>
     <div class="hz-feedback answer-feedback ${round.revealed && round.selected === question.answer ? 'success' : round.revealed || response ? 'warning' : ''}" role="status">${round.revealed ? `<strong>${round.selected === question.answer ? '答对啦！' : '先认识答案，再来练一练。'}</strong><p>${read(question.explanation)}</p>` : response ? '<strong>再试一次，你可以的。</strong><p>也可以先看答案，再回到学习卡观察。</p>' : '仔细观察，选一个答案。'}</div>
-    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${control('learn', '回到学习')}${round.revealed ? control('advance', round.index === round.questions.length - 1 ? '查看本轮结果' : '下一题', '', 'solid-button') : control('skip', '先看答案')}</div>`}
+    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${practiceLearningLink('hz-learn')}${round.revealed ? '' : practiceReveal('hz-skip')}${practiceNext('hz-advance', { last: round.index === round.questions.length - 1, ready: round.revealed || response })}</div>`}
   </section>`;
 }
 

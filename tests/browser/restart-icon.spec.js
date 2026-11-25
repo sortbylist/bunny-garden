@@ -13,6 +13,6 @@ for (const width of [390, 1440]) {
       await page.locator('[data-action="skip"]').click();
       await page.locator('[data-action="next-question"]').click();
     }
-    await expect(page.getByRole('button', { name: '再来一轮' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '再练一轮' })).toBeVisible();
   });
 }

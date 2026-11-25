@@ -54,7 +54,7 @@ test('句子练习的选项沿用拼音样式，正确反馈与结果页可操�
     if (index) await page.locator('[data-action="ct-skip"]').click();
     await page.locator('[data-action="ct-advance"]').click();
   }
-  await expect(page.locator('.ct-result .bunny-scene')).toBeVisible();
+  await expect(page.locator('.result-card .result-art')).toBeVisible();
   await page.locator('[data-action="ct-learn"]').click();
   await expect(page.locator('.ct-lesson')).toBeVisible();
 });
