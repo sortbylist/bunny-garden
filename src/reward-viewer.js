@@ -10,7 +10,7 @@ function effectFor(reward) {
   if (reward.art === 'map') return 'map';
   if (['rocket', 'fairy', 'bookmark', 'tent', 'compass'].includes(reward.art)) return reward.art;
   if (reward.art === 'book') return 'moon';
-  if (['sprout', 'flower', 'sunflower', 'flowerbed'].includes(reward.art)) return 'garden';
+  if (['seed', 'rainbow-flower', 'potted-sapling', 'sunny-pot', 'sunflower', 'flowerbed'].includes(reward.art)) return 'garden';
   if (reward.art === 'mushroom') return 'mushroom';
   if (['bookshelf', 'house'].includes(reward.art)) return 'reading';
   if (reward.type === 'badge') return 'badge';

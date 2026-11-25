@@ -396,6 +396,40 @@ test('全局关闭动效或系统减少动态效果时静态预览，仍能手�
   await expect(page.locator('.reward-viewer-motion-note')).toContainText('系统减少动态效果');
 });
 
+test('植物贴纸和摆件各有独立图案，预览和花园展示沿用收藏册图案', async ({ page }) => {
+  const items = [
+    ['little-sprout', 'sticker'],
+    ['garden-sprout', 'decoration'],
+    ['rainbow-flower', 'sticker'],
+    ['garden-flower', 'decoration'],
+  ];
+  await seed(page, {
+    obtained: items.map(([id]) => id),
+    equipped: { sticker: 'little-sprout', decoration: 'garden-sprout' },
+  });
+  await openCollection(page);
+
+  const illustrations = new Set();
+  for (const [id, type] of items) {
+    const card = page.locator(`[data-reward="${id}"]`);
+    const illustration = await card.locator('.reward-art > g').innerHTML();
+    illustrations.add(illustration);
+    await card.locator('.reward-preview-trigger').click();
+    const preview = page.locator('.reward-viewer .reward-art > g');
+    expect(await preview.innerHTML()).toEqual(illustration);
+    await expect(preview).toHaveCSS('animation-name', 'viewer-sway');
+    await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
+    await expect(page.locator('.collection-dialog')).toBeVisible();
+
+    const equip = card.locator('[data-action="equip-reward"]');
+    if (await equip.getAttribute('aria-pressed') === 'false') await equip.click();
+    const displayed = page.locator(`.garden-display .equipped-item.${type}`);
+    await expect(displayed).toHaveAttribute('data-id', id);
+    expect(await displayed.locator('.reward-art > g').innerHTML()).toEqual(illustration);
+  }
+  expect(illustrations.size).toBe(items.length);
+});
+
 test.describe('手机预览', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 

@@ -8,19 +8,19 @@ const badgeTopics = [...rewardTopics.filter(topic => !topic.phonics), ...phonics
 
 export const rewardCatalog = [
   { id: 'hello-bunny', type: 'sticker', name: '出发小兔', art: 'bunny', description: '每一个新朋友，都是一次小小的出发。', metric: 'learned', target: 1, rule: '首次标记认识 1 个学习项目' },
-  { id: 'little-sprout', type: 'sticker', name: '芽芽种子', art: 'sprout', description: '你认识的朋友，正在慢慢发芽。', metric: 'learned', target: 6, rule: '累计首次标记认识 6 个不同项目' },
+  { id: 'little-sprout', type: 'sticker', name: '芽芽种子', art: 'seed', description: '你认识的朋友，正在慢慢发芽。', metric: 'learned', target: 6, rule: '累计首次标记认识 6 个不同项目' },
   { id: 'curious-glass', type: 'sticker', name: '好奇放大镜', art: 'glass', description: '仔细看、认真听，你找到了答案。', metric: 'solved', target: 1, rule: '累计答对 1 道不同的题，重试答对也算' },
   { id: 'paper-plane', type: 'sticker', name: '知识纸飞机', art: 'plane', description: '带着新知识，再飞远一点点。', metric: 'solved', target: 10, rule: '累计答对 10 道不同的题' },
   { id: 'brave-mushroom', type: 'sticker', name: '勇气小蘑菇', art: 'mushroom', description: '愿意再试一次，就是很棒的勇气。', metric: 'reviewed', target: 1, rule: '在错题本中首次独立改正 1 道错题' },
-  { id: 'rainbow-flower', type: 'sticker', name: '彩虹小花', art: 'flower', description: '一点点认识，开成了一朵花。', metric: 'learned', target: 20, rule: '累计首次标记认识 20 个不同项目' },
+  { id: 'rainbow-flower', type: 'sticker', name: '彩虹小花', art: 'rainbow-flower', description: '一点点认识，开成了一朵花。', metric: 'learned', target: 20, rule: '累计首次标记认识 20 个不同项目' },
   { id: 'moon-bookmark', type: 'sticker', name: '月亮书签', art: 'book', description: '书签记得每一次认真学习的你。', metric: 'days', target: 3, rule: '累计 3 天完成有效练习，不要求连续' },
   { id: 'star-tent', type: 'sticker', name: '星光帐篷', art: 'tent', description: '给爱探索的自己，搭一个小营地。', metric: 'days', target: 7, rule: '累计 7 天完成有效练习，不要求连续' },
   { id: 'thoughtful', type: 'badge', name: '认真思考家', art: 'medal', description: '每一道题，都是思考留下的足迹。', metric: 'solved', target: 25, rule: '累计答对 25 道不同的题' },
   { id: 'try-again', type: 'badge', name: '勇敢再试家', art: 'medal', description: '把“还不会”，变成“再试试”。', metric: 'reviewed', target: 5, rule: '在错题本中首次独立改正 5 道不同错题' },
   { id: 'explorer', type: 'badge', name: '好奇探索家', art: 'compass', description: '用不同的方法，发现学习的乐趣。', metric: 'modes', target: 3, rule: '在 3 种不同玩法中完成有效练习' },
   { id: 'steady-grower', type: 'badge', name: '慢慢成长家', art: 'medal', description: '不用赶路，自己的节奏就很好。', metric: 'days', target: 7, rule: '累计 7 天完成有效练习，不要求连续' },
-  { id: 'garden-sprout', type: 'decoration', name: '窗边小树苗', art: 'sprout', description: '给你的成长花园添一抹绿色。', metric: 'stars', target: 10, rule: '累计获得 10 颗星星' },
-  { id: 'garden-flower', type: 'decoration', name: '晴天花盆', art: 'flower', description: '让花园开出一朵属于你的花。', metric: 'stars', target: 30, rule: '累计获得 30 颗星星' },
+  { id: 'garden-sprout', type: 'decoration', name: '窗边小树苗', art: 'potted-sapling', description: '给你的成长花园添一抹绿色。', metric: 'stars', target: 10, rule: '累计获得 10 颗星星' },
+  { id: 'garden-flower', type: 'decoration', name: '晴天花盆', art: 'sunny-pot', description: '让花园开出一朵属于你的花。', metric: 'stars', target: 30, rule: '累计获得 30 颗星星' },
   { id: 'garden-pinwheel', type: 'decoration', name: '彩色小风车', art: 'pinwheel', description: '让好奇心，像风车一样转起来。', metric: 'stars', target: 60, rule: '累计获得 60 颗星星' },
   { id: 'garden-house', type: 'decoration', name: '小兔阅读屋', art: 'house', description: '一座装满新知识和好故事的小屋。', metric: 'stars', target: 100, rule: '累计获得 100 颗星星' },
   ...[

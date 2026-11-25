@@ -24,11 +24,41 @@ export function rewardArt(art, className = '', topicIcon = '') {
     sunflower: '<path d="M60 70v35m0-11C39 96 31 82 34 74c16-2 26 10 26 20" fill="#aec593"/><path d="m60 14 8 15 16-6-1 18 17 5-13 13 8 15-19 1-5 18-13-13-16 8-1-19-18-5 14-13-8-16 18 1Z" fill="#e8c15c"/><circle cx="59" cy="53" r="19" fill="#b89463"/><path d="M53 50v2m13-2v2m-14 9q7 6 14 0" stroke="#fff0c1"/>',
     flowerbed: '<path d="M19 80h82l-8 25H27Z" fill="#d4b098"/><path d="M36 81V53m25 28V40m24 41V55" stroke="#8ca378"/><path d="M25 41q11-18 22 0 16 14-1 22-12 14-21-1-15-11 0-21Z" fill="#e5b5ca"/><path d="M50 27q11-18 22 0 16 14-1 22-12 14-21-1-15-11 0-21Z" fill="#ead28c"/><path d="M74 42q11-18 22 0 16 14-1 22-12 14-21-1-15-11 0-21Z" fill="#b7c8e3"/><circle cx="36" cy="50" r="6"/><circle cx="61" cy="36" r="6"/><circle cx="85" cy="51" r="6"/>',
     bunny: '<ellipse cx="43" cy="35" rx="9" ry="22" fill="#fffdf7" transform="rotate(-13 43 35)"/><ellipse cx="76" cy="35" rx="9" ry="22" fill="#fffdf7" transform="rotate(13 76 35)"/><ellipse cx="60" cy="69" rx="32" ry="26" fill="#fffdf7"/><path d="M43 23v17m33-17v17" stroke="#e9abbc" stroke-width="5"/><circle cx="49" cy="65" r="2" fill="#695565"/><circle cx="71" cy="65" r="2" fill="#695565"/><path d="m55 74 5 3 5-3m-5 3v5"/><path d="M35 77h8m34 0h8" stroke="#e9abbc" stroke-width="5"/>',
-    sprout: '<path d="M39 74h43l-7 28H46Z" fill="#e5a596"/><path d="M60 73V40"/><path d="M60 60C34 65 27 39 32 32c21-1 31 10 28 28Z" fill="#a9c79b"/><path d="M60 46c-1-23 20-30 31-23 1 20-13 28-31 23Z" fill="#c2d8a7"/><path d="m43 44 17 16m0-14 17-11" stroke="#709578"/>',
+    seed: `
+      <path d="M58 66c8-12 12-24 9-36" stroke="#709578" stroke-width="5"/>
+      <path d="M68 45C54 45 43 36 42 23c15-2 27 9 26 22Z" fill="#b5ce95"/>
+      <path d="M69 36c0-13 9-22 23-23 1 13-9 23-23 23Z" fill="#cce0ae"/>
+      <path d="M61 60 55 69l11 5-7 8 13 4-4 10c15-7 25-24 18-36-5-9-16-7-25 0Z" fill="#f1d6a0"/>
+      <path d="m61 60-6 9 11 5-7 8 13 4-4 10C49 110 29 103 26 90c-4-17 18-36 35-30Z" fill="#dba678"/>
+      <path d="M37 86c3-6 9-11 15-13" stroke="#fae2b7" stroke-width="4"/>`,
     glass: '<path d="m74 75 23 24" stroke="#b891b6" stroke-width="16"/><circle cx="52" cy="51" r="31" fill="#d4e6e7"/><circle cx="52" cy="51" r="22" fill="#f3fcf7"/><g class="reward-glass-content"><path d="m51 37 4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="#eed189" stroke="#d0b66f"/></g>',
     plane: '<g class="reward-plane"><g class="reward-plane-body"><path d="m18 54 88-32-28 80-20-30-22 9 5-27Z" fill="#e8e3f5"/><path d="m18 54 40 18 48-50-65 32m17 18-22 9"/><path d="m21 86-8 8m22 1-6 10" stroke="#d3b26c"/></g></g>',
     mushroom: '<path d="m47 65-5 34c1 11 36 11 37 0l-7-34" fill="#fff2d4"/><path d="M19 63c3-25 19-45 41-45s38 20 41 45c-7 15-76 15-82 0Z" fill="#d99aaf"/><circle cx="43" cy="45" r="7" fill="#fff9ee" stroke="none"/><circle cx="69" cy="33" r="6" fill="#fff9ee" stroke="none"/><circle cx="81" cy="54" r="5" fill="#fff9ee" stroke="none"/><path d="M53 85v2m14-2v2m-13 7q6 6 12 0"/>',
-    flower: '<path d="M60 80v22m0-6c-20 0-23-10-22-16 14-1 22 5 22 16" fill="#a7c39b"/><path d="M49 29c-7-21 27-26 27-4 22-7 32 25 9 31 16 19-10 40-24 19-16 20-42-3-24-20-24-8-12-39 12-26Z" fill="#efc4ce"/><circle cx="61" cy="48" r="16" fill="#f1d581"/><path d="M56 47v1m11-1v1m-10 7q5 4 10-1"/>',
+    'rainbow-flower': `
+      <g stroke="#fffdf7" stroke-width="7" paint-order="stroke fill">
+        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#eea7b8"/>
+        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#f4c49d" transform="rotate(60 60 60)"/>
+        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#f3db8d" transform="rotate(120 60 60)"/>
+        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#b8d49e" transform="rotate(180 60 60)"/>
+        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#a9d0df" transform="rotate(240 60 60)"/>
+        <ellipse cx="60" cy="39" rx="16" ry="25" fill="#c4b6de" transform="rotate(300 60 60)"/>
+      </g>
+      <circle cx="60" cy="60" r="17" fill="#fff0bf" stroke="#c79e6b"/>
+      <path d="M54 57v1m12-1v1m-11 7q5 5 10 0"/>`,
+    'potted-sapling': `
+      <path d="M34 77h52l-6 24H40Z" fill="#a9c5cb"/>
+      <path d="M60 76V39m0 20L43 47m17 4 16-13" stroke="#967a62" stroke-width="7"/>
+      <path d="M35 53c-11-1-16-11-11-19 2-5 7-7 12-7 1-9 10-14 18-11 5-9 19-10 25-1 8-1 15 5 15 13 9 4 12 14 6 21-6 8-19 8-27 1-9 9-24 9-31 2Z" fill="#b7d29e"/>
+      <path d="M38 36q5-5 11-3m23-8q7-2 12 4" stroke="#f1f5d5" stroke-width="4"/>
+      <rect x="31" y="72" width="58" height="10" rx="4" fill="#c4dbe0"/>
+      <path d="M48 89h24" stroke="#e1eef0" stroke-width="4"/>`,
+    'sunny-pot': `
+      <path d="M59 68V41m0 17q11-13 23-10c-2 12-11 17-23 17M58 57C47 57 39 50 40 41c11-1 19 6 18 16Z" fill="#abc798" stroke="#789675"/>
+      <path d="M54 25c-3-14 15-17 16-4 13-2 17 14 4 17 5 12-11 19-17 7-10 7-22-6-12-13-4-6 2-11 9-7Z" fill="#f1cf7c"/>
+      <circle cx="61" cy="34" r="7" fill="#e5a477"/>
+      <path d="M29 76h62l-8 26H37Z" fill="#dc9a80"/>
+      <rect x="24" y="67" width="72" height="12" rx="5" fill="#edb39a"/>
+      <path d="M44 86h32m-29 8h26" stroke="#f8d0b4" stroke-width="3"/>`,
     book: '<path d="M20 39q22-12 40 0 20-12 40 0v59q-20-12-40 0-18-12-40 0Z" fill="#b4cdd2"/><path d="M60 39v59m-29-45 17 0m25 0h15m-57 12h17m25 0h15"/><g class="reward-book-moon"><path d="M85 15c-11 1-18 12-12 22 6 9 19 9 25 1-16 4-25-14-13-23Z" fill="#f0d387" stroke="#c4aa6d"/></g>',
     tent: '<path d="m57 33 47 64H17Z" fill="#ead0a2"/><path d="m57 33 22 64H35Z" fill="#b3ccd1"/><path d="m57 52 10 45H46Z" fill="#fff5e6"/><g class="reward-tent-star"><path d="m89 15 3 7 8 2-7 4 1 8-6-5-7 3 3-8-5-5 8 0Z" fill="#edd68b"/></g><path d="M20 109h88" stroke="#a7bd90"/>',
     medal: '<path d="m40 70-9 34 21-8 9 13 9-38m-8 2 17 35 7-16 19-2-22-30" fill="#d3b7d7"/><circle cx="60" cy="48" r="34" fill="#f0d694"/><circle cx="60" cy="48" r="25" stroke="#c2a466"/><path d="m60 28 6 13 15 2-11 11 3 15-13-7-13 7 3-15-11-11 15-2Z" fill="#fff5d6"/>',
