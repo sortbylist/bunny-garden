@@ -117,7 +117,7 @@ test('所有物品正常彩色展示，只有已获得物品盖印，未获得�
   expect(await savedRewards(page)).toEqual(before);
 });
 
-test('我的世界分组默认静止，悬停苦力怕播放膨胀泄气，离开恢复静止', async ({ page }) => {
+test('我的世界分组默认静止，悬停苦力怕播放引爆，离开恢复静止', async ({ page }) => {
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
   await page.locator('[data-action="reward-filter"][data-id="world"]').click();
@@ -127,7 +127,8 @@ test('我的世界分组默认静止，悬停苦力怕播放膨胀泄气，离�
   await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(0);
   const creeper = page.locator('.reward-preview-trigger[data-id="world-creeper"]');
   await creeper.hover();
-  await expect(creeper.locator('.world-figure')).toHaveCSS('animation-name', 'world-puff');
+  await expect(creeper.locator('.world-creeper-body')).toHaveCSS('animation-name', 'world-fuse');
+  await expect(creeper.locator('.world-creeper-burst')).toHaveCSS('animation-name', 'world-creeper-burst');
   await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(1);
   await page.mouse.move(0, 0);
   await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(0);
@@ -136,6 +137,133 @@ test('我的世界分组默认静止，悬停苦力怕播放膨胀泄气，离�
   const pickaxe = page.locator('.reward-preview-trigger[data-id="world-diamond-pickaxe"]');
   await pickaxe.hover();
   await expect(pickaxe.locator('.world-figure')).toHaveCSS('animation-name', 'world-mine');
+});
+
+test('弓和弩的弦拉长时两端保持固定，松开后回到原长', async ({ page }) => {
+  await page.goto('/');
+  await openMyMenu(page, '[data-action="reward-collection"]');
+  await page.locator('[data-action="reward-filter"][data-id="world"]').click();
+  await page.locator('[data-action="reward-series"][data-id="weapons"]').click();
+  for (const id of ['bow', 'crossbow']) {
+    const art = page.locator(`.reward-preview-trigger[data-id="world-${id}"]`);
+    await art.hover();
+    const cord = art.locator('.world-cord');
+    await expect(cord).toHaveCSS('animation-name', 'world-tension');
+    const { rest, drawn, released } = await cord.evaluate(element => {
+      const [animation] = element.getAnimations();
+      animation.pause();
+      const read = fraction => {
+        animation.currentTime = animation.effect.getTiming().duration * fraction;
+        const length = element.getTotalLength();
+        const point = distance => {
+          const { x, y } = element.getPointAtLength(distance);
+          return [x, y];
+        };
+        return { start: point(0), end: point(length), length };
+      };
+      return { rest: read(0), drawn: read(.54), released: read(.75) };
+    });
+    expect(drawn.start).toEqual(rest.start);
+    expect(drawn.end).toEqual(rest.end);
+    expect(drawn.length).toBeGreaterThan(rest.length + 8);
+    expect(released).toEqual(rest);
+  }
+});
+
+test('烈焰人火焰围绕固定的头部旋转，末影龙拍翼，监守者释放音波', async ({ page }) => {
+  await page.goto('/');
+  await openMyMenu(page, '[data-action="reward-collection"]');
+  await page.locator('[data-action="reward-filter"][data-id="world"]').click();
+  await page.locator('[data-action="reward-series"][data-id="monsters"]').click();
+  const art = id => page.locator(`.reward-preview-trigger[data-id="world-${id}"]`);
+  const blaze = art('blaze');
+  await blaze.hover();
+  await expect(blaze.locator('.world-face')).toHaveCSS('animation-name', 'none');
+  const flame = blaze.locator('.world-flame').first();
+  await expect(flame).toHaveCSS('animation-name', 'world-flame-orbit');
+  const poses = await flame.evaluate(element => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    animation.currentTime = 0;
+    const start = element.getBoundingClientRect();
+    animation.currentTime = animation.effect.getTiming().duration / 4;
+    const end = element.getBoundingClientRect();
+    return { horizontal: Math.abs(end.x - start.x), vertical: Math.abs(end.y - start.y) };
+  });
+  expect(poses.horizontal).toBeGreaterThan(10);
+  expect(poses.vertical).toBeGreaterThan(8);
+
+  const dragon = art('ender-dragon');
+  await dragon.hover();
+  await expect(dragon.locator('.world-wing').first()).toHaveCSS('animation-name', 'world-flap');
+  await expect(dragon.locator('.world-dragon-breath')).toHaveCSS('animation-name', 'world-dragon-breath');
+  await expect(flame).toHaveCSS('animation-name', 'none');
+  const warden = art('warden');
+  await expect(warden.locator('.world-sonic')).toHaveCSS('opacity', '0');
+  await warden.hover();
+  await expect(warden.locator('.world-warden-chest')).toHaveCSS('animation-name', 'world-warden-charge');
+  const sonic = warden.locator('.world-sonic');
+  await expect(sonic).toHaveCSS('animation-name', 'world-sonic');
+  await sonic.evaluate(element => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    animation.currentTime = animation.effect.getTiming().duration * .52;
+  });
+  await expect(sonic).toHaveCSS('opacity', '1');
+});
+
+test('女巫举瓶、骷髅与流浪者射箭、旋风人吐风弹、重锤砸地、铁傀儡双臂击飞', async ({ page }) => {
+  await page.goto('/');
+  await openMyMenu(page, '[data-action="reward-collection"]');
+  await page.locator('[data-action="reward-filter"][data-id="world"]').click();
+  const series = id => page.locator(`[data-action="reward-series"][data-id="${id}"]`);
+  const art = id => page.locator(`.reward-preview-trigger[data-id="world-${id}"]`);
+  const frames = (target, fractions) => target.evaluate((element, times) => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    return times.map(fraction => {
+      animation.currentTime = animation.effect.getTiming().duration * fraction;
+      const { x, y } = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return { x, y, opacity: Number(style.opacity), rotate: style.rotate, dash: style.strokeDashoffset };
+    });
+  }, fractions);
+
+  const golem = art('iron-golem');
+  await golem.hover();
+  for (const arm of await golem.locator('.world-golem-arm').all()) {
+    const [rest, strike] = await frames(arm, [0, .55]);
+    expect(strike.y).toBeLessThan(rest.y);
+  }
+  await series('monsters').click();
+  const witch = art('witch');
+  await witch.hover();
+  const [bottleDown, bottleUp] = await frames(witch.locator('.world-potion-bottle'), [0, .5]);
+  expect(bottleUp.y).toBeLessThan(bottleDown.y);
+  expect(bottleUp.x).toBeGreaterThan(bottleDown.x);
+  for (const id of ['skeleton', 'stray']) {
+    const archer = art(id);
+    await archer.hover();
+    await expect(archer.locator('.world-cord')).toHaveCSS('animation-name', 'world-tension');
+    const [ready, drawn, flight] = await frames(archer.locator('.world-arrow'), [0, .54, .67]);
+    expect(drawn.x).toBeLessThan(ready.x);
+    expect(flight.x).toBeGreaterThan(ready.x);
+  }
+  const breeze = art('breeze');
+  await breeze.hover();
+  const [still, orbit] = await frames(breeze.locator('.world-wind-ring').first(), [0, .35]);
+  expect(orbit.dash).not.toEqual(still.dash);
+  const [hidden, launched, flying] = await frames(breeze.locator('.world-wind-shot'), [0, .45, .6]);
+  expect(hidden.opacity).toBe(0);
+  expect(launched.opacity).toBeGreaterThan(0);
+  expect(flying.x).toBeGreaterThan(launched.x);
+  await series('weapons').click();
+  const mace = art('mace');
+  await mace.hover();
+  const [raised, impact] = await frames(mace.locator('.world-figure'), [.4, .52]);
+  expect(raised.rotate).toBe('86deg');
+  expect(impact.rotate).toBe(raised.rotate);
+  expect(impact.y).toBeGreaterThan(raised.y);
 });
 
 test('动物、怪物、武器和普通摆件可同时展示，刷新后保留，花园只播放悬停物品', async ({ page }) => {
@@ -154,11 +282,12 @@ test('动物、怪物、武器和普通摆件可同时展示，刷新后保留�
   await expect(garden.locator('.viewer-motion')).toHaveCount(0);
   const creeper = garden.locator('[data-id="world-creeper"]');
   await creeper.hover();
-  await expect(creeper.locator('.world-figure')).toHaveCSS('animation-name', 'world-puff');
+  await expect(creeper.locator('.world-creeper-body')).toHaveCSS('animation-name', 'world-fuse');
   const sword = garden.locator('[data-id="world-wood-sword"]');
   await sword.hover();
-  await expect(creeper.locator('.world-figure')).toHaveCSS('animation-name', 'none');
-  await expect(sword.locator('.world-figure')).toHaveCSS('animation-name', 'world-swing');
+  await expect(creeper.locator('.world-creeper-body')).toHaveCSS('animation-name', 'none');
+  await expect(sword.locator('.world-figure')).toHaveCSS('animation-name', 'world-sweep');
+  await expect(sword.locator('.world-sweep')).toHaveCSS('animation-name', 'world-sweep-trail');
   await expect(garden.locator('.viewer-motion')).toHaveCount(1);
   await openMyMenu(page, '[data-action="reward-collection"]');
   await card('world-wood-sword').getByRole('button', { name: '取消展示', exact: true }).click();

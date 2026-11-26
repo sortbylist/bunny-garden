@@ -6,6 +6,11 @@ export const eye = (x, y, color = ink, radius = 2.6) => `<circle cx="${x}" cy="$
 export const face = drawing => `<g class="world-face">${drawing}</g>`;
 export const wing = drawing => `<g class="world-wing">${drawing}</g>`;
 
+export function bowstring(start, middle, end, drawn) {
+  const cord = `M${start} L${middle} L${end}`;
+  return `<path class="world-cord" d="${cord}" fill="none" stroke="#98818b" stroke-width="2" style="--cord-rest:path('${cord}');--cord-drawn:path('M${start} L${drawn} L${end}')"/>`;
+}
+
 export function quadruped({ coat, shade, snout = shade, ears, tail, marks = '', headMarks = '', muzzle, eyeColor }) {
   return tail + path('M36 72h12v18H35zm42 0h13v17H77z', shade) +
     path('M32 48h49l10 9v21H78v16H66V79H47v15H35V80H27V59z', coat) + marks +

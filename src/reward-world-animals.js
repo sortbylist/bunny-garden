@@ -1,4 +1,4 @@
-import { eye, face, fish, mount, patch, path, quadruped, rect, spritePerson, wing } from './reward-world-shapes.js';
+import { eye, face, fish, mount, patch, path, quadruped, rect, wing } from './reward-world-shapes.js';
 
 const ivory = '#faf1db';
 const commonTail = 'M85 55h11V42h8v19l-12 9h-7z';
@@ -22,6 +22,22 @@ const llama = {
 const fishBody = 'M24 49h13v-6h37v7h14v20H74v8H38v-7H24z';
 const fishTail = 'M80 54h13V43h13v15l-7 6 7 5v15H93V72H80z';
 
+function villager({ shoes, robe, robeShade, seam, sleeves, cuff, hood = '', trim = '' }) {
+  return path('M43 91h12v12H41v-8zm22 0h12l2 4v8H65z', shoes) +
+    path('M39 62h42v33H68v-3H52v3H39z', robe) +
+    patch('M70 74h9v19h-9z', robeShade) + path('M60 74v17', 'none', seam) +
+    path('M33 48h54l8 20-6 7H31l-6-7z', sleeves) +
+    patch('M29 67h62l-4 6H33z', cuff) +
+    path('M37 50v10h29l-4 14M83 50v10H67l3 14', 'none', seam) + trim +
+    face(path('M43 16h32l4 4v29l-5 4H42V20z', '#dfb599') +
+      patch('M44 20h26v5H44zm26 6h7v23h-7z', '#d0a086') + hood +
+      patch('M46 30h27v5H46z', '#8d675e') +
+      patch('M46 36h10v5H46zm17 0h10v5H63z', ivory) +
+      patch('M51 36h5v5h-5zm14 0h5v5h-5z', '#637a58') +
+      path('M55 36h10v20l-3 3h-7z', '#e6b69b') +
+      patch('M61 39h3v16l-3 2z', '#cf987f'));
+}
+
 function squid(color, fringe, glow) {
   const arms = ['M29 66h10v22l-7 9h-9V86l6-6z', 'M45 68h10v28l-6 7H39v-9l6-6z',
     'M64 68h10v20l7 6v9H70l-6-7z', 'M82 66h10v15l6 6v10H87l-5-9z'];
@@ -38,9 +54,10 @@ function ghost(color, shade, cheerful) {
 }
 
 function golem(metal, shade, trim, nose) {
-  return path('M27 47h16v37H26zm49 0h17l3 37H78z', shade) +
-    path('M38 46h44v42H73v13H61V85H53v16H41V82h-3z', metal) +
+  return path('M38 46h44v42H73v13H61V85H53v16H41V82h-3z', metal) +
     patch('M45 67h10v-9h16v12h-7v10H45z', trim) +
+    `<g class="world-golem-arm" style="--shoulder-x:34px;--strike-angle:15deg">${path('M27 47h16v37H26z', shade)}</g>` +
+    `<g class="world-golem-arm" style="--shoulder-x:85px;--strike-angle:-15deg">${path('M76 47h17l3 37H78z', shade)}</g>` +
     face(path('M41 24h31l7 6v23H40z', metal) + path('M53 39h11v10H53z', nose) + eye(49, 35) + eye(69, 35));
 }
 
@@ -182,14 +199,18 @@ export const worldAnimals = {
   allay: wing(path('M47 54 23 38v19l17 16m34-19 23-16v19L80 74', '#d0e8e5')) +
     path('M37 55h46v20H72v19H48V75H37z', '#a6ccd2') +
     face(rect(40, 25, 40, 37, '#b8dadd') + eye(50, 42, '#f8f3dc') + eye(70, 42, '#f8f3dc') + path('M55 51h10')),
-  'iron-golem': golem('#d9d9d4', '#b8b7b6', '#a7bb94', '#c4b5ae'),
+  'iron-golem': golem('#d9d9d4', '#b8b7b6', '#a7bb94', '#c4b5ae') +
+    `<g class="world-golem-impact">${path('M25 31l-7-6m20-3v-8m44 8v-8m13 17 8-6', 'none', '#c09b69')}</g>`,
   'snow-golem': path('M30 70h-9V59H9m79 12h10V59h12', 'none', '#9b7969') +
     rect(30, 54, 60, 43, '#f6efe3', 12) + eye(60, 67) + eye(60, 81) +
     face(path('M37 27h17v-7h10v7h19l7 10v26H32V36z', '#e1ad78') +
       eye(46, 45) + eye(73, 45) + path('M50 55h20m-10-7v8')),
   'copper-golem': golem('#d3a789', '#b38272', '#8fb9a6', '#eac6a0') + path('M56 23V15h13v8', '#b28b77'),
-  villager: spritePerson({ skin: '#dfb599', tunic: '#bc9a86', trim: '#927879', detail: rect(46, 64, 27, 11, '#dfb599'),
-    hair: path('M48 38h22m-16 9h10v10H53z', '#d2a18a') }),
-  trader: spritePerson({ skin: '#dfb599', tunic: '#90a6bf', trim: '#78909f', detail: path('M44 62h32m-18 3v17h14', 'none', '#efd19c'),
-    hair: path('M42 43V27h35v19h-8V35H50v8z', '#90a6bf') + path('M54 46h10v11H54z', '#d2a18a') }),
+  villager: villager({ shoes: '#99827e', robe: '#bb9077', robeShade: '#a77c6a', seam: '#956e62', sleeves: '#cfa68a', cuff: '#b48a74' }),
+  trader: villager({
+    shoes: '#8a7b8f', robe: '#627da9', robeShade: '#536c97', seam: '#516483', sleeves: '#7d94bd', cuff: '#647fa9',
+    hood: path('M41 47V22l6-6h29l6 6v25h-6V29h-6v-4H50v4h-4v18z', '#7c94bd') +
+      path('M46 30v-4h5v-4h18v4h7v4', 'none', '#e7bd83'),
+    trim: path('M44 79v11h9m22-11v11h-9M33 63h14m29 0h10', 'none', '#e9c48c'),
+  }),
 };

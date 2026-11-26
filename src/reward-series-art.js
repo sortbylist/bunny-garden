@@ -18,8 +18,10 @@ const decorations = {
 };
 const sparks = '<path class="world-spark" d="M25 38h-6m2 7-5 3m82-21h6m-3-6v12" stroke="#a288b2"/>';
 const trail = '<path class="world-trail" d="M79 27h12v-8h13m-4 20h10v-8" stroke="#d2b58b"/>';
-const sparkleMotions = new Set(['puff', 'pulse', 'blink']);
-const toolMotions = new Set(['swing', 'thrust', 'return', 'drop', 'draw', 'mine']);
+const sweep = '<path class="world-sweep" d="M13 54Q58 80 107 51Q73 84 36 74L46 70Q25 66 13 54Z" fill="#e4d2a1" stroke="none"/>';
+const smash = `<g class="world-mace-impact">${path('M67 107h41m-33-5-6-5m33 5 7-6', 'none', '#b99b81')}</g>`;
+const sparkleMotions = new Set(['puff', 'blink']);
+const toolMotions = new Set(['swing', 'thrust', 'return', 'draw', 'mine']);
 
 export function worldRewardArt(art, className) {
   const reward = subjects.get(art);
@@ -27,6 +29,9 @@ export function worldRewardArt(art, className) {
   if (!reward && !Object.hasOwn(decorations, id)) return '';
   const drawing = reward?.shape ? worldEquipment(reward) : worldAnimals[id] || worldMonsters[id] || decorations[id];
   if (!drawing) return '';
-  const accent = sparkleMotions.has(reward?.motion) ? sparks : toolMotions.has(reward?.motion) ? trail : '';
+  const motion = reward?.motion;
+  const showTrail = toolMotions.has(motion) && !(motion === 'draw' && reward.shape);
+  const accent = motion === 'sweep' ? sweep : motion === 'smash' ? smash
+    : sparkleMotions.has(motion) ? sparks : showTrail ? trail : '';
   return rewardSticker(`<g class="world-figure" data-subject="${id}">${drawing}</g>${accent}`, `world-art ${className}`);
 }

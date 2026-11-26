@@ -1,4 +1,4 @@
-import { eye, face, mount, patch, path, rect, spritePerson, wing } from './reward-world-shapes.js';
+import { bowstring, eye, face, mount, patch, path, rect, spritePerson, wing } from './reward-world-shapes.js';
 
 function cube(color, light, core, faceColor) {
   return path('M23 44h9V33h14v-9h49v10h9v47h-9v13H23z', color) +
@@ -16,6 +16,20 @@ function skeleton({ bone, shade, head = '', trim = '', weapon = '', eyes = '#897
 
 const archery = path('M91 50h8l7 13v16l-7 12h-8', 'none', '#ae846d') +
   path('M91 50v41m-6-18h23', 'none', '#aa8791');
+function shootingSkeleton(colors) {
+  const weapon = path('M79 63l21 7-2 6-21-5z', colors.bone) +
+    path('M85 50h8l8 12v18l-8 12h-8', 'none', '#ae846d') +
+    bowstring('85 50', '85 71', '85 92', '69 71') +
+    `<g class="world-arrow">${path('M85 71h19m-19 0-4-3m4 3-4 3', 'none', '#a27d6f') +
+      path('M101 67l8 4-8 4z', '#e3e1e6', '#827584')}</g>`;
+  return `<g transform="translate(-10)">${skeleton({ ...colors, weapon })}</g>`;
+}
+
+const potionArm = '<path class="world-potion-arm" d="M40 57L46 62L33 78L25 73Z" fill="#a891b3" stroke="#786272"/>';
+const potionBottle = `<g class="world-potion-bottle">${rect(24, 72, 10, 7, '#ccb0a5') +
+  path('M26 59h7v7l5 6v7H21v-7l5-6z', '#e1e7de') +
+  patch('M23 73h13v4H23z', '#90b19a') + path('M25 59h9', 'none', '#9e8294')}</g>`;
+
 const staff = path('M92 94V37h9v57z', '#b89179') + rect(89, 30, 15, 14, '#c1a7cf');
 const archer = { bone: '#eee4cf', shade: '#b1a098', weapon: archery };
 const zombie = { skin: '#abbd91', tunic: '#a8c5bf', trim: '#9d9bb9', hair: patch('M44 31h18v8H44z', '#91a676') };
@@ -57,29 +71,43 @@ const deadHorse = {
   ears: 'M25 37V22h8l4 11 5-13h8v24z', mane: 'M42 35h12v17h6v10H41z', tail: 'M89 55h13v14h7v12H98V71h-8z',
 };
 
+const blazeFlame = path('M-4 7v-9h3v-5h4v5h2v9z', '#efb76d', '#a97a65') +
+  patch('M-2 4V0h4v4z', '#ffe5a4');
+const blazeOrbit = (height, start, duration) =>
+  `<g transform="translate(60 ${height}) scale(1 .55)">${[start, start + 120, start + 240].map(angle =>
+    `<g class="world-flame" transform="rotate(${angle}) translate(31) rotate(${-angle})" style="--phase:${angle}deg;--orbit-duration:${duration}s"><g transform="scale(1 1.82)">${blazeFlame}</g></g>`).join('')}</g>`;
+
 export const worldMonsters = {
   slime: cube('#aed0a0', '#cce0b7', '#a1bd96', '#756477'),
-  creeper: path('M66 75h14v9h9v13H72V86h-6z', '#8aab76') +
+  creeper: `<g class="world-creeper-body">${path('M66 75h14v9h9v13H72V86h-6z', '#8aab76') +
     path('M42 56h34v34h-6v10H50v-9h-8z', '#a9c38b') +
     patch('M61 66h15v19H59v-9h2z', '#8fa974') + rect(35, 87, 17, 12, '#b4ca93') + rect(65, 90, 18, 12, '#a3bd85') +
     face(path('M35 28h8v-8h31v6h10v8h7v27H37l-5-6V35h3z', '#adc78e') +
       patch('M39 29h19v10h-9v8h-9zm35 0h9v7h6v23H76V48h-2z', '#8ba470') +
-      eye(48, 45) + eye(69, 43) + path('M54 51q5 5 9 0')),
+      eye(48, 45) + eye(69, 43) + path('M54 51q5 5 9 0'))}</g>` +
+    `<g class="world-creeper-burst">${path('M27 57h8v-9h13v-9h20v7h14v9h10v16H80v9H67v8H49v-7H36V71h-9z', '#e4dfd0', '#b2a4a2') +
+      patch('M44 57h10v-7h15v9h12v8H68v8H53v-9h-9zM17 42h8v8h-8zm71-12h9v9h-9zm10 53h8v8h-8zM23 87h9v8h-9z', '#c5b7ad')}</g>`,
   enderman: path('M51 48h22v28h-5v22H57V76h-7v22H40V67h-7V48h9v26h9m22-25h12v27h-9V55h-3', '#746b83') +
     face(path('M37 26h39l8 8v19H37z', '#655a76') + patch('M43 38h11v5H43zm21 0h12v5H64z', '#dab0dd')) +
     patch('M93 49h7v7h-7zm-72 24h6v6h-6zm66 9h6v6h-6z', '#be9dc9'),
   zombie: spritePerson({ ...zombie, detail: patch('M49 60h24v7H49z', '#96b6af') }),
-  skeleton: skeleton(archer),
+  skeleton: shootingSkeleton(archer),
   spider: spider('#ad8b86', '#8b707c', '#c77f88'),
-  'ender-dragon': wing(path('M54 57H44V44H32v-9H20v11H12v20h10v-9h10v14h10v-6h12z', '#aa91ba') +
-    path('M64 58h13V46h12V34h14v12h7v20h-9v-9H90v15H79v-7H64z', '#b59bc0') +
-    path('M80 56h11v-9h11', 'none', '#927994')) +
-    path('M49 49h20v15h13v11h11v11h14v10H88v-9H76v-8H64v-6H55v12H43V69h6z', '#786c84') +
-    face(path('M35 31h12v-8h18v7h9v21H55v6H39V46H21V34h14z', '#786c84') +
-      patch('M26 38h24v6H26z', '#908095') + eye(57, 37, '#e1bce6', 2.8)),
+  'ender-dragon': wing(path('M53 57h-8v-6h-9v-8H26L12 55v10h13v11h10v-7h16z', '#a58bb6', '#62556b') +
+    patch('M15 56l12-10h7v8h10v5H27v3H15z', '#b59ec2')) +
+    path('M48 38h17v17h8v14h11v8h12v8h11v9H93v-5H81v-7H70v-7h-9v9H47V69h-4V55h5z', '#61596e', '#54495e') +
+    patch('M52 46h6v17h9v8h-8v-6h-7zm22 26h7v5h-7zm11 8h8v4h-8z', '#85758d') +
+    wing(path('M65 56h8v-9h8v-8h8v-8h12l11 11v11h-13v13H88v-6h-8v13H71l-6-7z', '#ad92be', '#62556b') +
+      path('M95 36v9L72 65', 'none', '#806d91')) +
+    face(path('M34 24h25v-5h8v10h6v10h-9v8H46v-7H25V28h9z', '#6c6278', '#54495e') +
+      patch('M28 32h15v4H28zm9-6h18v4H37z', '#887d94') +
+      rect(49, 30, 6, 8, '#e1b7eb', 1) +
+      `<g class="world-dragon-jaw">${path('M25 39h20v4h-3v3H26z', '#61566d', '#54495e')}</g>`) +
+    `<g class="world-dragon-breath">${patch('M24 42h7v5h-7zm-8 3h6v6h-6zm-6 6h7v5h-7z', '#b88fca') +
+      patch('M18 52h6v5h-6zM8 42h5v5H8zm5 16h4v4h-4z', '#e0b8e3')}</g>`,
   witch: illager('#a891b3', '#897888',
     path('M32 34h12V22h13V11h13v10h10v13h12v8H32z', '#8f7c9c') + patch('M46 31h36v8H46z', '#bd9abc'),
-    path('M24 62h10v6l7 9v12H18V77l6-9z', '#b7c7a5'), path('M50 82h20', 'none', '#d9bdd9')),
+    potionArm + potionBottle, path('M50 82h20', 'none', '#d9bdd9')),
   husk: spritePerson({ ...zombie, skin: '#c7b393', tunic: '#c1ae91', trim: '#9d8a7e',
     hair: path('M42 37v-9h36v10H66v-3H52v2z', '#dcc7a4'), detail: patch('M47 61h18v7h-8v10H47z', '#a69a82') }),
   drowned: spritePerson({ ...zombie, skin: '#9fbcac', tunic: '#8faeb0', trim: '#8998a1',
@@ -87,7 +115,7 @@ export const worldMonsters = {
     held: path('M94 93V45m-10-13v13h20V32m-10-5v18', 'none', '#8eafb2') }),
   'zombie-villager': spritePerson({ ...zombie, skin: '#b0ba92', tunic: '#b39c84', trim: '#8b877a',
     hair: path('M47 37h25m-18 9h10v11H54z', '#a2ad84'), detail: rect(45, 64, 29, 11, '#b0ba92') }),
-  stray: skeleton({ ...archer, bone: '#d5e0e3', shade: '#9cabb9',
+  stray: shootingSkeleton({ bone: '#d5e0e3', shade: '#9cabb9',
     head: path('M39 42V24h42v17h-8v-9H47v10z', '#9caec1'),
     trim: path('M46 54h29v9H64v22h-9V63h-9z', '#aab9cd') }),
   bogged: skeleton({ ...archer, bone: '#c8c9a7', shade: '#9aa481',
@@ -119,9 +147,10 @@ export const worldMonsters = {
     path('M92 80h7V50h-7zm-5-18h17', '#d9d8e3'),
   ravager: boar('#aca3a9', '#918693', '#d1c1bb', path('M49 49h14v22H49z', '#a3878f')) +
     path('M20 43V25h10v16m18-2V23h11v24', '#cfc0b5'),
-  blaze: path('M29 42h9v18h-9zm51 1h11v18H80zm-59 25h11v19H21zm18 7h9v23h-9zm42-5h10v24H81zm15-12h9v19h-9z', '#e6bf80') +
-    face(path('M44 32h12v-9h23v9h9v34H43z', '#e9c280') +
-      patch('M46 37h11v10H46zm24 17h13v9H70z', '#c98f73') + eye(55, 49) + eye(74, 49) + path('M57 57h14')),
+  blaze: blazeOrbit(52, 0, 2.6) +
+    face(path('M44 32h8v-8h24v8h8v33H43z', '#e9c280') +
+      patch('M46 37h11v10H46zm24 17h11v9H70z', '#c98f73') + eye(53, 47) + eye(73, 47) + path('M57 56h12')) +
+    blazeOrbit(77, 55, 3.3),
   ghast: path('M31 66h10v28H27V81h4zm20 0h10v33H51zm19 0h11v19h10v15H77V88h-7z', '#e0cac7') +
     face(path('M23 29h17v-8h42v9h15v45H23z', '#eee3db') + path('M40 45h11m18 0h11m-23 9h8v10h-8z', '#be9cab') +
       patch('M28 56h7v13h-7zm56 1h8v12h-8z', '#d1adb6')),
@@ -146,10 +175,22 @@ export const worldMonsters = {
     face(rect(40, 47, 41, 34, '#e7caac') + eye(51, 59) + eye(70, 59)) +
     `<g class="world-lid">${path('M21 39h10V27h58l11 10v25H21z', '#cbb0cb') +
       patch('M32 39h20v10h18v12H32zm40-9h16v13H72z', '#ab8eae')}</g>`,
-  breeze: path('M24 81h17v11h38V81h20V69H82v9H59V67H42v-8H29v15h-5z', '#bbc2d9') +
-    path('M31 85h15v7h41v-8h11m-75-15h14', 'none', '#a398b7') +
-    face(path('M36 29h13v-9h31v11h10v27H40l-4-8z', '#aca2c1') +
-      patch('M48 25h22v8H48z', '#d5c6de') + eye(53, 43, '#f5eaf2') + eye(74, 43, '#f5eaf2')),
+  breeze: path('M41 48H30l-12 10 14 7 22-8m25-9h11l12 10-13 7-20-6', 'none', '#a29bb7') +
+    '<path class="world-wind-ring" pathLength="100" d="M18 58L34 48H86L102 58 87 68H33Z" fill="none" stroke="#c6bfdc" stroke-width="4"/>' +
+    path('M39 60l9-5 11 20-8 5zm41 0-9-5-11 20 8 5z', '#8685ad', '#6a6b8c') +
+    path('M18 60l15 7h13l14 8 30-12 10 4-39 16h-9l-16-8H27l-9-5z', '#dbd9e9', '#938caa') +
+    path('M37 83l19 7 27-10 7 4-31 14-22-8z', '#e4e1ed', '#938caa') +
+    path('M59 98h11l-9 6h-9z', '#d5d1e4', '#938caa') +
+    '<path class="world-wind-ring world-wind-ring-reverse" pathLength="100" d="M31 77L44 69H76L91 77 76 86H45Z" fill="none" stroke="#f3eff8" stroke-width="4"/>' +
+    '<path class="world-wind-ring" pathLength="100" d="M43 91L54 85H70L79 91 70 97H54Z" fill="none" stroke="#bfb5d6" stroke-width="3"/>' +
+    face(path('M38 27l12-7h30l8 7v21l-9 8H39z', '#686786', '#645b78') +
+      patch('M40 27h43l-8 8H40z', '#9890b0') +
+      patch('M40 42h38v11H40z', '#4f607c') +
+      patch('M45 43h9v7h-9zm20 0h9v7h-9z', '#ebca78') +
+      path('M41 36h9v4h8v6h-9v-4h-8zm37 0h-9v4h-8v6h9v-4h8z', '#e5e2ee', '#746a88') +
+      `<g class="world-wind-mouth">${patch('M66 47h11v6H66z', '#343a58')}</g>`) +
+    `<g class="world-wind-shot">${path('M67 43h11l6 6v7l-6 6H67l-7-6v-7z', '#eeebf7', '#a194bc') +
+      path('M67 54h4v-5h7m-11 5v4h8', 'none', '#bbb0d4')}</g>`,
   creaking: path('M45 50h30v31H64v21H54V82h-9v20H34V72H25V49h10v23h10m30-23h12v39H76V74h-5', '#b29983') +
     patch('M59 53h12v18H59zm-13 14h7v19h-7z', '#a28476') +
     face(path('M38 23h13v-8h11v10h14v8h10v24H42l-4-9z', '#c1a58a') +
@@ -170,9 +211,11 @@ export const worldMonsters = {
     path('M33 39h22v12h22v28H58v-9H44V55H33z', '#b0b59a') + path('M48 57h19v14H55') + eye(87, 77, '#9a7286', 3),
   warden: path('M34 54h53l10 13v26H86V76h-8v23H61V83H51v16H37V78h-7v15H18V64z', '#819fa4') +
     path('M47 60h25v20H47z', '#a4bfb5') +
-    path('M52 64h4m7 0h5m-10 5h3m-9 4h5m6 0h5', 'none', '#f3e5ab') +
+    `<g class="world-warden-chest">${path('M52 64h4m7 0h5m-10 5h3m-9 4h5m6 0h5', 'none', '#f3e5ab')}</g>` +
     face(path('M36 33H23V22H12v17h9v12h14m49-18h13V22h11v17h-10v12H84', '#a0c0b6') +
-      path('M34 29h53v26H34z', '#859ba5') + path('M51 43h20v8H51z', '#6b7e8d')),
+      path('M34 29h53v26H34z', '#859ba5') + path('M51 43h20v8H51z', '#6b7e8d')) +
+    `<g class="world-sonic">${path('M55 62q9 5 5 13m4-17q14 7 8 21m0-25q17 9 14 25', 'none', '#47b5ad') +
+      path('M64 56q13 7 9 19m1-23q16 8 15 24', 'none', '#b4ede0')}</g>`,
   wither: path('M23 62h74v12H70v14H52v15H41V85h12V74H23z', '#8b8193') +
     face(rect(15, 40, 29, 27, '#9c90a2') + rect(42, 25, 37, 34, '#93869d') +
       rect(77, 41, 28, 25, '#9c90a2') + eye(24, 51, '#eee4db', 2) + eye(35, 51, '#eee4db', 2) +
