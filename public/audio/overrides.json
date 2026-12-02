@@ -10,13 +10,14 @@
     "description": "Pronunciation of 麻 (má), replacing the unsuitable ma2 demonstration."
   },
   "syllable:ong": {
-    "file": "ong-openlearn.wav",
+    "file": "ong-openlearn.mp3",
     "localOnly": true,
     "descriptionUrl": "https://www.open.edu/openlearn/mod/oucontent/view.php?id=106435&section=1.1",
     "project": "Getting started with Chinese 1 (The Open University, OpenLearn)",
     "license": "CC BY-NC-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-    "description": "The standalone ong demonstration, excerpted from 16.15–17.03 seconds of l197-pronunciation-02.mp3 and converted to mono WAV."
+    "description": "The standalone ong demonstration, excerpted from 16.15–17.03 seconds of l197-pronunciation-02.mp3 and converted to mono MP3.",
+    "sha256": "5b94004c1407ba836d4fc3e28ad989c09db2fde260e3f366775d39fa10e1cab2"
   },
   "question:confusing:yin1": {
     "file": "audio-cmn/yin1.mp3",
@@ -57,5 +58,15 @@
     "speaker": "Yue Tan",
     "text": "虾",
     "sha256": "795d4c32e08f9b7faf90041dc0fc71853f10b0a7f4c8e3971caf6e4e691ee484"
+  },
+  "card:front-in": {
+    "file": "huihui-pinyin/front-in.mp3",
+    "localOnly": true,
+    "project": "Windows System.Speech",
+    "speaker": "Microsoft Huihui Desktop",
+    "synthetic": true,
+    "text": "音",
+    "description": "The original yin1 recording with 16 dB of added gain for the in learning card.",
+    "sha256": "8ab4782c8eb8a95e16ae8761ce1c6c3e3d86d6e7bf653329f8043cbf5508a739"
   }
 }

@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
+. (Join-Path $PSScriptRoot 'speech-mp3.ps1')
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $items = [System.IO.File]::ReadAllText($Tasks, $utf8) | ConvertFrom-Json
 $directory = Join-Path $Workspace 'public/audio/poetry'
@@ -24,15 +25,6 @@ $manifest = [ordered]@{
     files = [ordered]@{}
 }
 
-function Get-WaveHash([byte[]]$bytes) {
-    $hasher = [System.Security.Cryptography.SHA256]::Create()
-    try {
-        return [System.BitConverter]::ToString($hasher.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant()
-    } finally {
-        $hasher.Dispose()
-    }
-}
-
 try {
     $speaker.SelectVoice($voice)
     $speaker.Rate = -1
@@ -41,13 +33,13 @@ try {
         if ($item.id -notmatch '^[a-z-]+$' -or [string]::IsNullOrWhiteSpace($item.text)) {
             throw 'Invalid poem audio task.'
         }
-        $path = Join-Path $directory ($item.id + '.wav')
-        $publicPath = "/audio/poetry/$($item.id).wav"
+        $path = Join-Path $directory ($item.id + '.mp3')
+        $publicPath = "/audio/poetry/$($item.id).mp3"
         $previous = $previousManifest.files.($item.id)
         if ($previousManifest.voice -eq $voice -and $previous.status -eq 'ready' -and
             $previous.path -ceq $publicPath -and $previous.text -ceq $item.text -and
             $previous.ssml -ceq $item.ssml -and (Test-Path -LiteralPath $path)) {
-            $digest = Get-WaveHash ([System.IO.File]::ReadAllBytes($path))
+            $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($digest -eq $previous.sha256) {
                 $manifest.files[$item.id] = $previous
                 continue
@@ -62,13 +54,12 @@ try {
         } finally {
             $recording.Dispose()
         }
-        if ($bytes.Length -lt 1000) { throw 'Empty speech output.' }
-        [System.IO.File]::WriteAllBytes($path, $bytes)
+        Write-SpeechMp3 $bytes $path
         $manifest.files[$item.id] = [ordered]@{
             path = $publicPath
             status = 'ready'
             text = $item.text
-            sha256 = Get-WaveHash $bytes
+            sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
         }
         if ($item.ssml) { $manifest.files[$item.id]['ssml'] = $item.ssml }
         Write-Output "Generated $($item.id)"

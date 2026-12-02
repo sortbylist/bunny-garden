@@ -6,128 +6,128 @@
     "synthetic":  true,
     "files":  {
                   "goose":  {
-                                "path":  "/audio/poetry/goose.wav",
+                                "path":  "/audio/poetry/goose.mp3",
                                 "status":  "ready",
                                 "text":  "咏鹅。唐，骆宾王。鹅，鹅，鹅，曲项向天歌。白毛浮绿水，红掌拨清波。",
-                                "sha256":  "0115cec52c642e5d071ef1f368aa552838ee4084ca93c26aad8b606a3bff9c00"
+                                "sha256":  "d591f40f66df3d31d582f3ca76a8281f4e736c373cfcac122473a73cf220d1cf"
                             },
                   "spring-morning":  {
-                                         "path":  "/audio/poetry/spring-morning.wav",
+                                         "path":  "/audio/poetry/spring-morning.mp3",
                                          "status":  "ready",
                                          "text":  "春晓。唐，孟浩然。春眠不觉晓，处处闻啼鸟。夜来风雨声，花落知多少。",
-                                         "sha256":  "3a9475c06058070afe59f2875bf97e85a29e4b695f17f7e5e06e1b961e71c233"
+                                         "sha256":  "7ebde33e01859164de67adfe51da68358792cc08ce87b761eca1da99744dc0cd"
                                      },
                   "little-pond":  {
-                                      "path":  "/audio/poetry/little-pond.wav",
+                                      "path":  "/audio/poetry/little-pond.mp3",
                                       "status":  "ready",
                                       "text":  "小池。宋，杨万里。泉眼无声惜细流，树阴照水爱晴柔。小荷才露尖尖角，早有蜻蜓立上头。",
-                                      "sha256":  "83a299d76f34add12a2e9399b8a01a21dd760140ae51ec6ed50371851810f73d",
+                                      "sha256":  "93fc3705dffff7f55177c92f2572c8d3225481a773c30c70b88573ef49160290",
                                       "ssml":  "\u003cspeak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"zh-CN\"\u003e小池。宋，杨万里。泉眼无声惜细流，树阴照水爱晴柔。小荷才\u003cprosody rate=\"-25%\"\u003e\u003cphoneme alphabet=\"sapi\" ph=\"lu 4\"\u003e露\u003c/phoneme\u003e\u003c/prosody\u003e尖尖角，早有蜻蜓立上头。\u003c/speak\u003e"
                                   },
                   "river-snow":  {
-                                     "path":  "/audio/poetry/river-snow.wav",
+                                     "path":  "/audio/poetry/river-snow.mp3",
                                      "status":  "ready",
                                      "text":  "江雪。唐，柳宗元。千山鸟飞绝，万径人踪灭。孤舟蓑笠翁，独钓寒江雪。",
-                                     "sha256":  "d5f38ac83996e7af3fd81538a8a9552d77675bcb6a367be7c13b51bea71a09b6"
+                                     "sha256":  "7f888cd891ae6f22dbbfd5e2196f6332aee9825f56865b1b46e9d8b77ccc3cd9"
                                  },
                   "quiet-night":  {
-                                      "path":  "/audio/poetry/quiet-night.wav",
+                                      "path":  "/audio/poetry/quiet-night.mp3",
                                       "status":  "ready",
                                       "text":  "静夜思。唐，李白。床前明月光，疑是地上霜。举头望明月，低头思故乡。",
-                                      "sha256":  "b65add356050cdca0f26397aa322940cf05602eb6a3875f638af4cd070cdcbc7",
+                                      "sha256":  "cc0153ce2256aa7d4ffa0062bc878a3dd04cbd6713edafdead1e20afa51c4be0",
                                       "ssml":  "\u003cspeak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"zh-CN\"\u003e静夜思。唐，李白。床前明月光，疑是\u003cbreak time=\"65ms\"/\u003e\u003csub alias=\"帝\"\u003e地\u003c/sub\u003e\u003cbreak time=\"65ms\"/\u003e上霜。举头望明月，低头思故乡。\u003c/speak\u003e"
                                   },
                   "farmers":  {
-                                  "path":  "/audio/poetry/farmers.wav",
+                                  "path":  "/audio/poetry/farmers.mp3",
                                   "status":  "ready",
                                   "text":  "悯农（其二）。唐，李绅。锄禾日当午，汗滴禾下土。谁知盘中餐，粒粒皆辛苦。",
-                                  "sha256":  "18e4008067de255c7f629779179b0723ecb5d9272f1a6d473fb58cf0b951ef3b"
+                                  "sha256":  "077001d0e324b45ccf9d64df70d156fb0d8f126951d8f24898bfa439367b7b7b"
                               },
                   "stork-tower":  {
-                                      "path":  "/audio/poetry/stork-tower.wav",
+                                      "path":  "/audio/poetry/stork-tower.mp3",
                                       "status":  "ready",
                                       "text":  "登鹳雀楼。唐，王之涣。白日依山尽，黄河入海流。欲穷千里目，更上一层楼。",
-                                      "sha256":  "d7b60cf58ec834066e89c5abdbb4713327cd7ac45b79b0e56b2bca5523d3bb9e"
+                                      "sha256":  "8d73af0642564641bc0cd10dfc360bb3b9113c9605682daa5f29a298110c6a24"
                                   },
                   "hermit":  {
-                                 "path":  "/audio/poetry/hermit.wav",
+                                 "path":  "/audio/poetry/hermit.mp3",
                                  "status":  "ready",
                                  "text":  "寻隐者不遇。唐，贾岛。松下问童子，言师采药去。只在此山中，云深不知处。",
-                                 "sha256":  "92a069b26eac5455a6d63d13a9e2f9268cc682006b1abb3a46764377c9cce057"
+                                 "sha256":  "32a6262d6e65c6f143a15279b5add9f3e02a1326beaf972cdafaf372203f39aa"
                              },
                   "wind":  {
-                               "path":  "/audio/poetry/wind.wav",
+                               "path":  "/audio/poetry/wind.mp3",
                                "status":  "ready",
                                "text":  "风。唐，李峤。解落三秋叶，能开二月花。过江千尺浪，入竹万竿斜。",
-                               "sha256":  "93702430e0dbd2d1ecea0186c0b4a2e9e3a9d7a6fe0f362a4c98ac1379fa08cc"
+                               "sha256":  "2b1f5e9937c03bae6cb3e579bd9acbfc0e1045af887e42fa47000408f377ae96"
                            },
                   "willow":  {
-                                 "path":  "/audio/poetry/willow.wav",
+                                 "path":  "/audio/poetry/willow.mp3",
                                  "status":  "ready",
                                  "text":  "咏柳。唐，贺知章。碧玉妆成一树高，万条垂下绿丝绦。不知细叶谁裁出，二月春风似剪刀。",
-                                 "sha256":  "86bbcff87afd0f99635e34cb1dca5fb5b1a31aa788a98ee53c2485f464cbf8c1"
+                                 "sha256":  "7b495fe760fcd8bbd4fe220fe46751af43b2f4df54ec5c4b2136873f80c6c645"
                              },
                   "village-spring":  {
-                                         "path":  "/audio/poetry/village-spring.wav",
+                                         "path":  "/audio/poetry/village-spring.mp3",
                                          "status":  "ready",
                                          "text":  "村居。清，高鼎。草长莺飞二月天，拂堤杨柳醉春烟。儿童散学归来早，忙趁东风放纸鸢。",
-                                         "sha256":  "54d684ba2480b34dbc4d7735502642bbf41b571563233621de4db015989c0817",
+                                         "sha256":  "4f79c4dfe647fb138771377796b3d87a3b82a0bd50a69301a32c2971ee1fd66f",
                                          "ssml":  "\u003cspeak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"zh-CN\"\u003e村居。清，高鼎。草\u003cphoneme alphabet=\"sapi\" ph=\"zhang 3\"\u003e长\u003c/phoneme\u003e莺飞二月天，拂堤杨柳醉春烟。儿童散学归来早，忙趁东风放纸鸢。\u003c/speak\u003e"
                                      },
                   "what-seen":  {
-                                    "path":  "/audio/poetry/what-seen.wav",
+                                    "path":  "/audio/poetry/what-seen.mp3",
                                     "status":  "ready",
                                     "text":  "所见。清，袁枚。牧童骑黄牛，歌声振林樾。意欲捕鸣蝉，忽然闭口立。",
-                                    "sha256":  "e553713be36c72a05c6b1dc1744cf7d9f74b23f54d279c340070ff1a18424973"
+                                    "sha256":  "36d573bbb9f0df46eabe4ba6e355ab3e9694615b4034c77c65c931546ed24db7"
                                 },
                   "mountain-walk":  {
-                                        "path":  "/audio/poetry/mountain-walk.wav",
+                                        "path":  "/audio/poetry/mountain-walk.mp3",
                                         "status":  "ready",
                                         "text":  "山行。唐，杜牧。远上寒山石径斜，白云生处有人家。停车坐爱枫林晚，霜叶红于二月花。",
-                                        "sha256":  "53aaa996cf23223b770b862dade60b36941a951c8b5bac813362d8efb72db561"
+                                        "sha256":  "ffa27385d709209c2d0d79e96b52867b92de877aaf924920b56ff31447007081"
                                     },
                   "waterfall":  {
-                                    "path":  "/audio/poetry/waterfall.wav",
+                                    "path":  "/audio/poetry/waterfall.mp3",
                                     "status":  "ready",
                                     "text":  "望庐山瀑布。唐，李白。日照香炉生紫烟，遥看瀑布挂前川。飞流直下三千尺，疑是银河落九天。",
-                                    "sha256":  "ce5b5807de9f3946bbde246c9596e8a57c5bd100d5ced5eaa753c6982291da2e"
+                                    "sha256":  "1c512a56143dea278b6ed3086ecb6e5d846dbd1337d6374453a122a5fee4cf2f"
                                 },
                   "orioles":  {
-                                  "path":  "/audio/poetry/orioles.wav",
+                                  "path":  "/audio/poetry/orioles.mp3",
                                   "status":  "ready",
                                   "text":  "绝句（两个黄鹂鸣翠柳）。唐，杜甫。两个黄鹂鸣翠柳，一行白鹭上青天。窗含西岭千秋雪，门泊东吴万里船。",
-                                  "sha256":  "d2d3dc137e433f3f1a6571955e6605df83c849871d5dcfea360d84484dc203d1",
+                                  "sha256":  "4289351089e982d0bc6ebeb6d92bd47f5be71ce5a4e5d87e4522257163edc8b6",
                                   "ssml":  "\u003cspeak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"zh-CN\"\u003e绝句（两个黄鹂鸣翠柳）。唐，杜甫。两个黄鹂鸣翠柳，一\u003cphoneme alphabet=\"sapi\" ph=\"hang 2\"\u003e行\u003c/phoneme\u003e白鹭上青天。窗含西岭千秋雪，门泊东吴万里船。\u003c/speak\u003e"
                               },
                   "spring-quatrain":  {
-                                          "path":  "/audio/poetry/spring-quatrain.wav",
+                                          "path":  "/audio/poetry/spring-quatrain.mp3",
                                           "status":  "ready",
                                           "text":  "绝句（迟日江山丽）。唐，杜甫。迟日江山丽，春风花草香。泥融飞燕子，沙暖睡鸳鸯。",
-                                          "sha256":  "40e2fa685425a946232f270bcc7f5a753de5d538830f298b39a548f5d24306a0"
+                                          "sha256":  "23a1f68299f8c78df180abb6fe2b7ddb39424db8325890161ffd1b22040a67ed"
                                       },
                   "plum-blossom":  {
-                                       "path":  "/audio/poetry/plum-blossom.wav",
+                                       "path":  "/audio/poetry/plum-blossom.mp3",
                                        "status":  "ready",
                                        "text":  "梅花。宋，王安石。墙角数枝梅，凌寒独自开。遥知不是雪，为有暗香来。",
-                                       "sha256":  "d4216c316875563baa754775c04d3e67eba1df618ba21ae471e748413f5347aa"
+                                       "sha256":  "caaa4a2f4520b1019a7b930dc77b2a7a150ec5ed47408d4ae7b4f0031bc67004"
                                    },
                   "wang-lun":  {
-                                   "path":  "/audio/poetry/wang-lun.wav",
+                                   "path":  "/audio/poetry/wang-lun.mp3",
                                    "status":  "ready",
                                    "text":  "赠汪伦。唐，李白。李白乘舟将欲行，忽闻岸上踏歌声。桃花潭水深千尺，不及汪伦送我情。",
-                                   "sha256":  "58323e1d16d4eb2f4ec0fc63411e70b648f95400743c30a75ff58230320f89b8"
+                                   "sha256":  "9ddad69ec6ca58526fe480d23f2576e8a3f42145424b77a31caf49f189ca095a"
                                },
                   "ninth-day":  {
-                                    "path":  "/audio/poetry/ninth-day.wav",
+                                    "path":  "/audio/poetry/ninth-day.mp3",
                                     "status":  "ready",
                                     "text":  "九月九日忆山东兄弟。唐，王维。独在异乡为异客，每逢佳节倍思亲。遥知兄弟登高处，遍插茱萸少一人。",
-                                    "sha256":  "47d283257b91acbac2624cac04bc2a4c07c9c935a72fc09f4edff2f231fcadaa"
+                                    "sha256":  "16725a191a64f46c9366976291d022320f73a98215420fe7819df72760287831"
                                 },
                   "guazhou":  {
-                                  "path":  "/audio/poetry/guazhou.wav",
+                                  "path":  "/audio/poetry/guazhou.mp3",
                                   "status":  "ready",
                                   "text":  "泊船瓜洲。宋，王安石。京口瓜洲一水间，钟山只隔数重山。春风又绿江南岸，明月何时照我还？",
-                                  "sha256":  "de8fd990d64e900b1a71502069d23719b89f8f26f418aae45b5ced331c999ad9"
+                                  "sha256":  "6c54467d498ab3ce1e34825b28aac1dc70ab8cd2932947da9267d5074a07fc9e"
                               }
               }
 }

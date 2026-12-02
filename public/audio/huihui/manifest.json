@@ -7,68 +7,68 @@
     "files":  {
                   "baiyun":  {
                                  "text":  "白云",
-                                 "path":  "/audio/huihui/baiyun.wav",
-                                 "sha256":  "7ea8e0236bf36da9abe47e2a4fda8f662f0f69eff7a9249d2990361669d91d33"
+                                 "path":  "/audio/huihui/baiyun.mp3",
+                                 "sha256":  "0f7f3419c676be64439ffd6aa03923498da2d6c55dbd29ff8de72a9a1c989f88"
                              },
                   "xiaocao":  {
                                   "text":  "小草",
-                                  "path":  "/audio/huihui/xiaocao.wav",
-                                  "sha256":  "589278cc0053c1e255073186589f59c24d75b66c84d6f0318ddad1d12a6feb36"
+                                  "path":  "/audio/huihui/xiaocao.mp3",
+                                  "sha256":  "34231198c3bc1edfc8e7e1d16eafa74151935792d0aac0a2000bd45defe82c88"
                               },
                   "huahua":  {
                                  "text":  "画画",
-                                 "path":  "/audio/huihui/huahua.wav",
-                                 "sha256":  "0570c67b7f339b5ca7ed0cdf920c13eb9df7b7a30def32ab9299788acb842977"
+                                 "path":  "/audio/huihui/huahua.mp3",
+                                 "sha256":  "de305181cd1fd39a1bd830e533d4605bf57802cb6b1d8c374d8e4be382e8276a"
                              },
                   "xiezi":  {
                                 "text":  "写字",
-                                "path":  "/audio/huihui/xiezi.wav",
-                                "sha256":  "1440c81454aa99b65d14b3cc3a4da7b08aa9921e72cad47ea23e55f8e3745e53"
+                                "path":  "/audio/huihui/xiezi.mp3",
+                                "sha256":  "c4302984d7974fa22715cadc47f5992a5a2fa861e895663631e2f36b3ac98372"
                             },
                   "lantian":  {
                                   "text":  "蓝天",
-                                 "path":  "/audio/huihui/lantian.wav",
-                                  "sha256":  "c1219f2cf62f7a4b2ae5d77c7bd0c107dfea35425e70d4b230f218f0189b4867"
+                                 "path":  "/audio/huihui/lantian.mp3",
+                                  "sha256":  "4b556b2f032d20a5b7af95c308d170c9e75307f93cd64369342e4782785b9124"
                               },
                   "dashu":  {
                                 "text":  "大树",
-                                "path":  "/audio/huihui/dashu.wav",
-                                "sha256":  "8cf617c3419017ee8c5340d05de756e5a5c743e9dbad4cf54b3f23d279594e6d"
+                                "path":  "/audio/huihui/dashu.mp3",
+                                "sha256":  "c1c3daa183c161d4d9a6670f2728860b8fa54aea66c782dec39c07e966e4b047"
                             },
                   "dahai":  {
                                 "text":  "大海",
-                                "path":  "/audio/huihui/dahai.wav",
-                                "sha256":  "7631d1b8ecf9542f249d82ca9ea7dfd85fb72ccaea69210faac7b2ffb0c50117"
+                                "path":  "/audio/huihui/dahai.mp3",
+                                "sha256":  "b41d35821253d561129e4d0ded72496de27c2783d0cb9dfcc054123a44a649da"
                             },
                   "heshui":  {
                                  "text":  "河水",
-                                 "path":  "/audio/huihui/heshui.wav",
-                                 "sha256":  "df7c940c5e2cf496ca34a4449a558e8aaeac5229a84a44ba66a35e1586f63870"
+                                 "path":  "/audio/huihui/heshui.mp3",
+                                 "sha256":  "c00fe434f6b6ec01edb506fd56911b38f93a48ae331567af26d011fdecc41b9c"
                              },
                   "xiaoniao":  {
                                    "text":  "小鸟",
-                                    "path":  "/audio/huihui/xiaoniao.wav",
-                                   "sha256":  "c3d5f55cb011a070828c94cdeb63fd43a45f2da980ee2f49f7a3bf09153e358c"
+                                    "path":  "/audio/huihui/xiaoniao.mp3",
+                                   "sha256":  "7e501a9901904cdbb99b56f458c6fdcc6de2853b50dc0c14abde41e3e6194f41"
                                },
                   "xiaoyu":  {
                                  "text":  "小鱼",
-                                 "path":  "/audio/huihui/xiaoyu.wav",
-                                 "sha256":  "003aae7d68b51dfe07cf6acf12ef4f2b9838039100348b673f5aa5571f4745eb"
+                                 "path":  "/audio/huihui/xiaoyu.mp3",
+                                 "sha256":  "64c147711937ad764920adf0e46cdca09f0838f8ce588e635e0bdb257399c8ae"
                              },
                   "baitu":  {
                                 "text":  "白兔",
-                                "path":  "/audio/huihui/baitu.wav",
-                                "sha256":  "36248254ac3115189f115f1877e9a163e376aa303946d77e78de804f8b664b66"
+                                "path":  "/audio/huihui/baitu.mp3",
+                                "sha256":  "30be5403530493e046aff1f6aeb9881b242b53c1c96d959df5db205a194d6f71"
                             },
                   "shanyang":  {
                                    "text":  "山羊",
-                                   "path":  "/audio/huihui/shanyang.wav",
-                                   "sha256":  "ea7714c447fb4494fddab31f9ec8bbd87097e8b8fdc926196e58cc1e82bd4980"
+                                   "path":  "/audio/huihui/shanyang.mp3",
+                                   "sha256":  "88ec10e218ccefcc2392d2351e4155746b7e9feaee7edf72eeaa1cd2c1909a8e"
                                },
                   "huangniu":  {
                                    "text":  "黄牛",
-                                    "path":  "/audio/huihui/huangniu.wav",
-                                   "sha256":  "81f60e182510a498ed1b69766f17580b87238d8ee290b97639055de22a2d06f8"
+                                    "path":  "/audio/huihui/huangniu.mp3",
+                                   "sha256":  "06e6354cd50ebfd8b69f553af19f0db68fbfbbd00d93f75767ab630433621845"
                                }
               }
 }

@@ -99,7 +99,7 @@ test('示范朗读支持常速慢速停止，切换内容不串音、不改变�
     window.poetryPlayers = [];
     window.Audio = function (...args) {
       const audio = new NativeAudio(...args);
-      window.poetryPlayers.push(audio);
+      if (args[0]?.includes('/audio/poetry/')) window.poetryPlayers.push(audio);
       return audio;
     };
   });
@@ -133,7 +133,7 @@ test('示范朗读支持常速慢速停止，切换内容不串音、不改变�
 });
 
 test('朗读资源失败有提示，可以重试恢复', async ({ page }) => {
-  const gooseAudio = url => url.pathname.endsWith('/audio/poetry/goose.wav');
+  const gooseAudio = url => url.pathname.endsWith('/audio/poetry/goose.mp3');
   await page.route(gooseAudio, route => route.fulfill({ status: 404, body: '' }));
   await page.goto('/');
   await selectTopic(page, '古诗与传统文化');

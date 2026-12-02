@@ -33,7 +33,7 @@ function poetryAudioTask(poem) {
 }
 
 if (process.argv.includes('--help')) {
-  console.log('用法：node scripts/generate-poetry-audio.mjs\n在 Windows 上使用已安装的 Microsoft Huihui Desktop 普通话语音，离线生成全部古诗 WAV 和校验清单。');
+  console.log('用法：node scripts/generate-poetry-audio.mjs\n在 Windows 上使用 Microsoft Huihui Desktop 普通话语音和 FFmpeg（libmp3lame），离线生成全部古诗 MP3 和校验清单。');
 } else {
   if (process.platform !== 'win32') throw new Error('音频生成需要 Windows 和 Microsoft Huihui Desktop；站点播放不依赖 Windows。');
   const tasks = new URL('../artifacts/poetry-audio-tasks.json', import.meta.url);

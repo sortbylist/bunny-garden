@@ -2,7 +2,7 @@ import { basics, marked } from './data.js';
 
 export function pinyinCardAudio(item) {
   if (item.type === 'word') return { word: item.text, sounds: item.sounds };
-  return item.group === 'whole' ? { sound: item.sound, recording: `card:${item.id}` } : { sound: item.sound };
+  return { sound: item.sound, recording: `card:${item.id}` };
 }
 
 export function pinyinQuestionAudio(question) {

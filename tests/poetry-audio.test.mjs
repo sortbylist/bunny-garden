@@ -6,7 +6,7 @@ import { poems, poetryTopic } from '../src/poetry-data.js';
 import { createPoetryAudio } from '../src/poetry-audio.js';
 import { rewardSections } from '../src/reward-curriculum.js';
 
-test('每首古诗的本地录音与原文一致，WAV 完整且未被替换', async () => {
+test('每首古诗的本地 MP3 与原文和清单指纹一致', async () => {
   const manifest = JSON.parse(await readFile(new URL('../public/audio/poetry/manifest.json', import.meta.url), 'utf8'));
   assert.equal(manifest.locale, 'zh-CN');
   assert.equal(manifest.synthetic, true);
@@ -14,11 +14,9 @@ test('每首古诗的本地录音与原文一致，WAV 完整且未被替换', a
   for (const poem of poems) {
     const entry = manifest.files[poem.id];
     assert.equal(entry.status, 'ready');
-    assert.equal(entry.path, `/audio/poetry/${poem.id}.wav`);
+    assert.equal(entry.path, `/audio/poetry/${poem.id}.mp3`);
     assert.equal(entry.text, `${poem.title}。${poem.dynasty}，${poem.author}。${poem.lines.map(([line]) => line).join('')}`);
     const bytes = await readFile(new URL(`../public${entry.path}`, import.meta.url));
-    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
-    assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
     assert.ok(bytes.length > 1000);
     assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.sha256);
     assert.ok(poetryTopic.lessons.some(lesson => lesson.poem?.audioId === poem.id));
@@ -60,8 +58,8 @@ function mockAudio(context, fetcher) {
   }
   context.mock.method(globalThis, 'fetch', fetcher || (async () => ({
     ok: true, json: async () => ({ locale: 'zh-CN', files: {
-      goose: { status: 'ready', path: '/audio/poetry/goose.wav' },
-      wind: { status: 'ready', path: '/audio/poetry/wind.wav' },
+      goose: { status: 'ready', path: '/audio/poetry/goose.mp3' },
+      wind: { status: 'ready', path: '/audio/poetry/wind.mp3' },
     } }),
   })));
   const previous = globalThis.Audio;
@@ -95,7 +93,7 @@ test('清单等待期间停止不会迟到开播', async context => {
   const audio = createPoetryAudio(() => {});
   const playing = audio.play('goose');
   audio.stop();
-  resolveManifest({ ok: true, json: async () => ({ locale: 'zh-CN', files: { goose: { status: 'ready', path: '/audio/poetry/goose.wav' } } }) });
+  resolveManifest({ ok: true, json: async () => ({ locale: 'zh-CN', files: { goose: { status: 'ready', path: '/audio/poetry/goose.mp3' } } }) });
   assert.equal(await playing, false);
   assert.equal(players.length, 0);
 });

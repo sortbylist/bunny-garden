@@ -143,14 +143,14 @@ test('关于学习乐园概述音频来源并链接到完整署名', async ({ pa
 
 test('ong 学习卡和本节听辨均播放独立韵母音频', async ({ page }) => {
   await page.goto('/');
+  const cardAudio = page.waitForResponse('**/audio/ong-openlearn.mp3');
   await page.locator('[data-action="map-group"][data-id="back"]').click();
   await page.getByRole('button', { name: '学习 ong', exact: true }).click();
   await expect(page.locator('.memory-tip')).toContainText('用后鼻音 ng 收尾');
-  const cardAudio = page.waitForResponse('**/audio/ong-openlearn.wav');
   await page.getByRole('button', { name: '听 ong 的读音' }).click();
   const audio = await cardAudio;
   expect(audio.ok()).toBe(true);
-  expect(audio.headers()['content-type']).toMatch(/^audio\/(?:x-)?wav/);
+  expect(audio.headers()['content-type']).toMatch(/^audio\/(?:mpeg|mp3)/);
   await expect(page.locator('.primary-audio')).toHaveClass(/playing/);
   await expect(page.locator('.primary-audio')).not.toHaveClass(/playing/);
 

@@ -30,7 +30,7 @@ export function createPoetryAudio(onStatus) {
     await ready;
     if (request !== generation) return false;
     const entry = manifest.files[id];
-    if (!/^[a-z-]+$/.test(id) || entry?.status !== 'ready' || entry.path !== `/audio/poetry/${id}.wav`) {
+    if (!/^[a-z-]+$/.test(id) || entry?.status !== 'ready' || entry.path !== `/audio/poetry/${id}.mp3`) {
       onStatus('error', '这首诗的朗读暂时无法播放，请稍后重试。');
       return false;
     }

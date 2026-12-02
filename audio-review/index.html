@@ -19,7 +19,10 @@
       <p id="audit-load" role="status">正在载入试听清单……</p>
       <div id="audit-panel" hidden>
         <section class="audit-controls" aria-label="选择审核范围">
-          <div class="audit-subjects" role="group" aria-label="学科"></div>
+          <div class="audit-export">
+            <div class="audit-subjects" role="group" aria-label="学科"></div>
+            <button type="button" class="solid-button" data-audit-download>导出审核结果（JSON）</button>
+          </div>
           <div class="audit-filters">
             <label>审核批次<select id="audit-batch"></select></label>
             <label>阶段<select id="audit-stage"></select></label>
@@ -71,7 +74,7 @@
         <section class="audit-output" aria-label="导出审核结果">
           <div class="audit-export">
             <div><p id="audit-progress" role="status"></p><small>导出所选学科的整个批次，含未审核项。</small></div>
-            <button id="audit-download" type="button" class="solid-button">导出审核结果（JSON）</button>
+            <button type="button" class="solid-button" data-audit-download>导出审核结果（JSON）</button>
           </div>
           <p id="audit-export-error" class="audit-error" role="alert" hidden></p>
         </section>

@@ -19,13 +19,14 @@
       "description": "Pronunciation of 麻 (má), replacing the unsuitable ma2 demonstration."
     },
     "syllable:ong": {
-      "file": "ong-openlearn.wav",
+      "file": "ong-openlearn.mp3",
       "localOnly": true,
       "descriptionUrl": "https://www.open.edu/openlearn/mod/oucontent/view.php?id=106435&section=1.1",
       "project": "Getting started with Chinese 1 (The Open University, OpenLearn)",
       "license": "CC BY-NC-SA 4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "description": "The standalone ong demonstration, excerpted from 16.15–17.03 seconds of l197-pronunciation-02.mp3 and converted to mono WAV."
+      "description": "The standalone ong demonstration, excerpted from 16.15–17.03 seconds of l197-pronunciation-02.mp3 and converted to mono MP3.",
+      "sha256": "5b94004c1407ba836d4fc3e28ad989c09db2fde260e3f366775d39fa10e1cab2"
     },
     "question:confusing:yin1": {
       "file": "audio-cmn/yin1.mp3",
@@ -67,284 +68,294 @@
       "text": "虾",
       "sha256": "795d4c32e08f9b7faf90041dc0fc71853f10b0a7f4c8e3971caf6e4e691ee484"
     },
-    "word:白云": {
-      "file": "huihui/baiyun.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "白云",
-      "sha256": "7ea8e0236bf36da9abe47e2a4fda8f662f0f69eff7a9249d2990361669d91d33"
-    },
-    "word:小草": {
-      "file": "huihui/xiaocao.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "小草",
-      "sha256": "589278cc0053c1e255073186589f59c24d75b66c84d6f0318ddad1d12a6feb36"
-    },
-    "word:画画": {
-      "file": "huihui/huahua.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "画画",
-      "sha256": "0570c67b7f339b5ca7ed0cdf920c13eb9df7b7a30def32ab9299788acb842977"
-    },
-    "word:写字": {
-      "file": "huihui/xiezi.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "写字",
-      "sha256": "1440c81454aa99b65d14b3cc3a4da7b08aa9921e72cad47ea23e55f8e3745e53"
-    },
-    "word:蓝天": {
-      "file": "huihui/lantian.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "蓝天",
-      "sha256": "c1219f2cf62f7a4b2ae5d77c7bd0c107dfea35425e70d4b230f218f0189b4867"
-    },
-    "word:大树": {
-      "file": "huihui/dashu.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "大树",
-      "sha256": "8cf617c3419017ee8c5340d05de756e5a5c743e9dbad4cf54b3f23d279594e6d"
-    },
-    "word:大海": {
-      "file": "huihui/dahai.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "大海",
-      "sha256": "7631d1b8ecf9542f249d82ca9ea7dfd85fb72ccaea69210faac7b2ffb0c50117"
-    },
-    "word:河水": {
-      "file": "huihui/heshui.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "河水",
-      "sha256": "df7c940c5e2cf496ca34a4449a558e8aaeac5229a84a44ba66a35e1586f63870"
-    },
-    "word:小鸟": {
-      "file": "huihui/xiaoniao.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "小鸟",
-      "sha256": "c3d5f55cb011a070828c94cdeb63fd43a45f2da980ee2f49f7a3bf09153e358c"
-    },
-    "word:小鱼": {
-      "file": "huihui/xiaoyu.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "小鱼",
-      "sha256": "003aae7d68b51dfe07cf6acf12ef4f2b9838039100348b673f5aa5571f4745eb"
-    },
-    "word:白兔": {
-      "file": "huihui/baitu.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "白兔",
-      "sha256": "36248254ac3115189f115f1877e9a163e376aa303946d77e78de804f8b664b66"
-    },
-    "word:山羊": {
-      "file": "huihui/shanyang.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "山羊",
-      "sha256": "ea7714c447fb4494fddab31f9ec8bbd87097e8b8fdc926196e58cc1e82bd4980"
-    },
-    "word:黄牛": {
-      "file": "huihui/huangniu.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "黄牛",
-      "sha256": "81f60e182510a498ed1b69766f17580b87238d8ee290b97639055de22a2d06f8"
-    },
-    "card:whole-chi": {
-      "file": "huihui-pinyin/chi1.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "吃",
-      "sha256": "cb87eb45b96489848c5e9d68ed162f7bf2f38c2b23889edc97f2469121127a65"
-    },
-    "question:confusing:chi1": {
-      "file": "huihui-pinyin/chi1.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "吃",
-      "sha256": "cb87eb45b96489848c5e9d68ed162f7bf2f38c2b23889edc97f2469121127a65"
-    },
-    "card:whole-yue": {
-      "file": "huihui-pinyin/yue1.wav",
-      "localOnly": true,
-      "project": "Windows System.Speech",
-      "speaker": "Microsoft Huihui Desktop",
-      "synthetic": true,
-      "text": "约",
-      "sha256": "ad4c9aad73ad0b4b9fd270b16c6f9685c5c5781318c335d2712d91471acc39c9"
-    },
-    "syllable:yin1": {
-      "file": "huihui-pinyin/yin1.wav",
+    "card:front-in": {
+      "file": "huihui-pinyin/front-in.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "音",
-      "sha256": "95b6ba80323c02c1b4cd61a5bc17b1bd478e2f61ceee671c75b2a237ef655fbe"
+      "description": "The original yin1 recording with 16 dB of added gain for the in learning card.",
+      "sha256": "8ab4782c8eb8a95e16ae8761ce1c6c3e3d86d6e7bf653329f8043cbf5508a739"
+    },
+    "word:白云": {
+      "file": "huihui/baiyun.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "白云",
+      "sha256": "0f7f3419c676be64439ffd6aa03923498da2d6c55dbd29ff8de72a9a1c989f88"
+    },
+    "word:小草": {
+      "file": "huihui/xiaocao.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "小草",
+      "sha256": "34231198c3bc1edfc8e7e1d16eafa74151935792d0aac0a2000bd45defe82c88"
+    },
+    "word:画画": {
+      "file": "huihui/huahua.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "画画",
+      "sha256": "de305181cd1fd39a1bd830e533d4605bf57802cb6b1d8c374d8e4be382e8276a"
+    },
+    "word:写字": {
+      "file": "huihui/xiezi.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "写字",
+      "sha256": "c4302984d7974fa22715cadc47f5992a5a2fa861e895663631e2f36b3ac98372"
+    },
+    "word:蓝天": {
+      "file": "huihui/lantian.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "蓝天",
+      "sha256": "4b556b2f032d20a5b7af95c308d170c9e75307f93cd64369342e4782785b9124"
+    },
+    "word:大树": {
+      "file": "huihui/dashu.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "大树",
+      "sha256": "c1c3daa183c161d4d9a6670f2728860b8fa54aea66c782dec39c07e966e4b047"
+    },
+    "word:大海": {
+      "file": "huihui/dahai.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "大海",
+      "sha256": "b41d35821253d561129e4d0ded72496de27c2783d0cb9dfcc054123a44a649da"
+    },
+    "word:河水": {
+      "file": "huihui/heshui.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "河水",
+      "sha256": "c00fe434f6b6ec01edb506fd56911b38f93a48ae331567af26d011fdecc41b9c"
+    },
+    "word:小鸟": {
+      "file": "huihui/xiaoniao.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "小鸟",
+      "sha256": "7e501a9901904cdbb99b56f458c6fdcc6de2853b50dc0c14abde41e3e6194f41"
+    },
+    "word:小鱼": {
+      "file": "huihui/xiaoyu.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "小鱼",
+      "sha256": "64c147711937ad764920adf0e46cdca09f0838f8ce588e635e0bdb257399c8ae"
+    },
+    "word:白兔": {
+      "file": "huihui/baitu.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "白兔",
+      "sha256": "30be5403530493e046aff1f6aeb9881b242b53c1c96d959df5db205a194d6f71"
+    },
+    "word:山羊": {
+      "file": "huihui/shanyang.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "山羊",
+      "sha256": "88ec10e218ccefcc2392d2351e4155746b7e9feaee7edf72eeaa1cd2c1909a8e"
+    },
+    "word:黄牛": {
+      "file": "huihui/huangniu.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "黄牛",
+      "sha256": "06e6354cd50ebfd8b69f553af19f0db68fbfbbd00d93f75767ab630433621845"
+    },
+    "card:whole-chi": {
+      "file": "huihui-pinyin/chi1.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "吃",
+      "sha256": "6c21b6c82d72c969636b05168c906fa6fa19aca9e385cd5bc6e3392b3a2e3cda"
+    },
+    "question:confusing:chi1": {
+      "file": "huihui-pinyin/chi1.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "吃",
+      "sha256": "6c21b6c82d72c969636b05168c906fa6fa19aca9e385cd5bc6e3392b3a2e3cda"
+    },
+    "card:whole-yue": {
+      "file": "huihui-pinyin/yue1.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "约",
+      "sha256": "30d246afcf4203b134331f49e47f46a1f9084def973ee57a05d28fbb04ecb7df"
+    },
+    "syllable:yin1": {
+      "file": "huihui-pinyin/yin1.mp3",
+      "localOnly": true,
+      "project": "Windows System.Speech",
+      "speaker": "Microsoft Huihui Desktop",
+      "synthetic": true,
+      "text": "音",
+      "sha256": "0310ae7bb1c4e4ad225ccabee398ab7f354dd96eb4ee5bd4ae6f378a7ca138a9"
     },
     "syllable:tian2": {
-      "file": "huihui-pinyin/tian2.wav",
+      "file": "huihui-pinyin/tian2.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "田",
-      "sha256": "f34e3942431fd5100d93652b624e8df03069f6f1ab3789587af719c4146dc3f6"
+      "sha256": "ce8d19a7cdf6765cc9dac83032fa09b270ad35b91ee379b9b8d821efae76c472"
     },
     "syllable:shu4": {
-      "file": "huihui-pinyin/shu4.wav",
+      "file": "huihui-pinyin/shu4.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "树",
-      "sha256": "936df86e9ed12cb650897bbe59067bb0ef614bcdf110c12209e4d3405322d8a3"
+      "sha256": "8213eff6306f7583c38d9f9534d647d8899c48031405a46eae6a903cdf899950"
     },
     "word:竹": {
-      "file": "huihui-pinyin/zhu2.wav",
+      "file": "huihui-pinyin/zhu2.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "竹",
-      "sha256": "75a99a13245d080258d5953980f5cbba76d2d17ad2b51ad32991bf400128c17f"
+      "sha256": "a48524d91a7704fff4c53d71b646e6fd45a9245d7e0ce5a1ce1cf6d3295c8809"
     },
     "syllable:yang2": {
-      "file": "huihui-pinyin/yang2.wav",
+      "file": "huihui-pinyin/yang2.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "羊",
-      "sha256": "63cea41ca4d96f13b166dae5d6b0ceba38d5b4e35c5615d6a0b5348517d4793b"
+      "sha256": "db8ceb5a161d620a60912e40114d2beed6e844a050060a3d42c9701e315c31cd"
     },
     "syllable:die2": {
-      "file": "huihui-pinyin/die2.wav",
+      "file": "huihui-pinyin/die2.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "蝶",
-      "sha256": "79aed7516e558ac2029709613438ec0152b0265e5ae01b26652642f3dbfb9694"
+      "sha256": "30937f44cc68f383d91b9b3bf50d1e8aa4eb0798c456064466398e257c5d357f"
     },
     "syllable:chuan2": {
-      "file": "huihui-pinyin/chuan2.wav",
+      "file": "huihui-pinyin/chuan2.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "船",
-      "sha256": "d9ea3fd3419f4730bafac5dea045f32b4e3d7da661a9429fc38c0fda49e77107"
+      "sha256": "b9dc89e5115adc66e0c11fc5afc376463da7b39a3218c018f1665f72675bea00"
     },
     "syllable:qiao2": {
-      "file": "huihui-pinyin/qiao2.wav",
+      "file": "huihui-pinyin/qiao2.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "桥",
-      "sha256": "0957cabe23a799486bfd6230d26ffa125f856f67b6838763332842f12614ec3c"
+      "sha256": "8853aaf882c1c9d5370bf371cadd34c57bacd7961e3ee535d7e9b3f43cb3107c"
     },
     "syllable:mian4": {
-      "file": "huihui-pinyin/mian4.wav",
+      "file": "huihui-pinyin/mian4.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "面",
-      "sha256": "e20042cbe2e9f7f403c8fa60c9a7329a30f1144f87bf8af43a75f78f0b6000b9"
+      "sha256": "1c1302ea64fa46fddb7e7bec2eaaad9cf2c77a88ff74e93f1e1f63c2bf817c57"
     },
     "syllable:dong1": {
-      "file": "huihui-pinyin/dong1.wav",
+      "file": "huihui-pinyin/dong1.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "冬",
-      "sha256": "daaebad5f65f1d7e0bd098d91093fd0205fd7051b89018617101fc03552a930b"
+      "sha256": "cea68fbd56f3616147331fa04576a00a039b33de329447b80eb668f984e1f8fb"
     },
     "syllable:zha1": {
-      "file": "huihui-pinyin/zha1.wav",
+      "file": "huihui-pinyin/zha1.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "渣",
-      "sha256": "43a8107eaec11820784d2e8dd0c09bb2796f0f4221bcd19005c32e10f74f3b76"
+      "sha256": "e7246e8ff28dc1b1f578c818f570d4ace6fc3cd3a094ad3aa4a4c5b6d5cfa1cb"
     },
     "syllable:cha1": {
-      "file": "huihui-pinyin/cha1.wav",
+      "file": "huihui-pinyin/cha1.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "插",
-      "sha256": "15869a8ac71fe491a3bb47f077a1a3005df6652f9321c8f30118a236e83b82ad"
+      "sha256": "736fbd495dda1ca3293ff89c6c4168730475d04842fbcf70a77a4d7a1682e1f0"
     },
     "question:confusing:sha1": {
-      "file": "huihui-pinyin/sha1.wav",
+      "file": "huihui-pinyin/sha1.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "纱",
-      "sha256": "c64fccfab0a8dce231e462bdfe195377d96b812f9304a20d70a1ba4d4dedd6c5"
+      "sha256": "4b166555a8402d804348110f5c861b3baa21ac88ffec8e4bb3dcd6152cf4c73d"
     },
     "syllable:ta1": {
-      "file": "huihui-pinyin/ta1.wav",
+      "file": "huihui-pinyin/ta1.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "他",
-      "sha256": "5f9394507c526622af97ef412ac02cef891a66e33eae4c28431ec0dce60622b9"
+      "sha256": "b09058cbee709c4d4bc2f0c95cb0d37a3f6dcdb4d05f0a7fb23dc2835a1b6b68"
     },
     "syllable:ren4": {
-      "file": "huihui-pinyin/ren4.wav",
+      "file": "huihui-pinyin/ren4.mp3",
       "localOnly": true,
       "project": "Windows System.Speech",
       "speaker": "Microsoft Huihui Desktop",
       "synthetic": true,
       "text": "认",
-      "sha256": "7b8c229a64fc3d2538b3777417d1f579fcb83b8735884401e3e627954693ac65"
+      "sha256": "ae6e51b4bd05b4882a186ebfb8046a51b21a9f0428ab37b92973736c04a79ed3"
     }
   },
   "files": {
@@ -386,10 +397,10 @@
     "syllable:yun1": "/audio/yun1.mp3",
     "syllable:ang1": "/audio/ang1.mp3",
     "syllable:en1": "/audio/en1.mp3",
-    "syllable:yin1": "/audio/huihui-pinyin/yin1.wav",
+    "syllable:yin1": "/audio/huihui-pinyin/yin1.mp3",
     "syllable:ying1": "/audio/ying1.mp3",
-    "syllable:dong1": "/audio/huihui-pinyin/dong1.wav",
-    "syllable:ong": "/audio/ong-openlearn.wav",
+    "syllable:dong1": "/audio/huihui-pinyin/dong1.mp3",
+    "syllable:ong": "/audio/ong-openlearn.mp3",
     "syllable:eng1": "/audio/eng1.mp3",
     "syllable:yuan1": "/audio/yuan1.mp3",
     "syllable:huo3": "/audio/huo3.mp3",
@@ -413,7 +424,7 @@
     "syllable:er3": "/audio/er3.mp3",
     "syllable:zu2": "/audio/zu2.mp3",
     "syllable:xin1": "/audio/xin1.mp3",
-    "syllable:tian2": "/audio/huihui-pinyin/tian2.wav",
+    "syllable:tian2": "/audio/huihui-pinyin/tian2.mp3",
     "syllable:mao2": "/audio/mao2.mp3",
     "syllable:tou2": "/audio/tou2.mp3",
     "syllable:mi3": "/audio/mi3.mp3",
@@ -421,7 +432,7 @@
     "syllable:he2": "/audio/he2.mp3",
     "syllable:hua1": "/audio/hua1.mp3",
     "syllable:cao3": "/audio/cao3.mp3",
-    "syllable:shu4": "/audio/huihui-pinyin/shu4.wav",
+    "syllable:shu4": "/audio/huihui-pinyin/shu4.mp3",
     "syllable:lin2": "/audio/lin2.mp3",
     "syllable:ye4": "/audio/ye4.mp3",
     "syllable:hu2": "/audio/hu2.mp3",
@@ -435,7 +446,7 @@
     "syllable:hai3": "/audio/hai3.mp3",
     "syllable:chong2": "/audio/chong2.mp3",
     "syllable:yu2": "/audio/yu2.mp3",
-    "syllable:yang2": "/audio/huihui-pinyin/yang2.wav",
+    "syllable:yang2": "/audio/huihui-pinyin/yang2.mp3",
     "syllable:ma3": "/audio/ma3.mp3",
     "syllable:xia1": "/audio/audio-cmn/xia1.mp3",
     "syllable:mao1": "/audio/mao1.mp3",
@@ -447,7 +458,7 @@
     "syllable:niu2": "/audio/niu2.mp3",
     "syllable:e2": "/audio/e2.mp3",
     "syllable:ya1": "/audio/ya1.mp3",
-    "syllable:die2": "/audio/huihui-pinyin/die2.wav",
+    "syllable:die2": "/audio/huihui-pinyin/die2.mp3",
     "syllable:wa1": "/audio/wa1.mp3",
     "syllable:yi3": "/audio/yi3.mp3",
     "syllable:she2": "/audio/she2.mp3",
@@ -465,9 +476,9 @@
     "syllable:che1": "/audio/che1.mp3",
     "syllable:qiu2": "/audio/qiu2.mp3",
     "syllable:bao1": "/audio/bao1.mp3",
-    "syllable:qiao2": "/audio/huihui-pinyin/qiao2.wav",
+    "syllable:qiao2": "/audio/huihui-pinyin/qiao2.mp3",
     "syllable:wu1": "/audio/wu1.mp3",
-    "syllable:chuan2": "/audio/huihui-pinyin/chuan2.wav",
+    "syllable:chuan2": "/audio/huihui-pinyin/chuan2.mp3",
     "syllable:bei1": "/audio/bei1.mp3",
     "syllable:xie2": "/audio/xie2.mp3",
     "syllable:e1": "/audio/e1.mp3",
@@ -481,7 +492,7 @@
     "syllable:xing4": "/audio/xing4.mp3",
     "syllable:li2": "/audio/li2.mp3",
     "syllable:fan4": "/audio/fan4.mp3",
-    "syllable:mian4": "/audio/huihui-pinyin/mian4.wav",
+    "syllable:mian4": "/audio/huihui-pinyin/mian4.mp3",
     "syllable:cha2": "/audio/cha2.mp3",
     "syllable:cai4": "/audio/cai4.mp3",
     "syllable:zao3": "/audio/zao3.mp3",
@@ -532,7 +543,7 @@
     "syllable:peng2": "/audio/peng2.mp3",
     "syllable:ni3": "/audio/ni3.mp3",
     "syllable:wo3": "/audio/wo3.mp3",
-    "syllable:ta1": "/audio/huihui-pinyin/ta1.wav",
+    "syllable:ta1": "/audio/huihui-pinyin/ta1.mp3",
     "syllable:tai4": "/audio/tai4.mp3",
     "syllable:jie3": "/audio/jie3.mp3",
     "syllable:xie3": "/audio/xie3.mp3",
@@ -562,7 +573,7 @@
     "syllable:nuan3": "/audio/nuan3.mp3",
     "syllable:zhen1": "/audio/zhen1.mp3",
     "syllable:yong3": "/audio/yong3.mp3",
-    "syllable:ren4": "/audio/huihui-pinyin/ren4.wav",
+    "syllable:ren4": "/audio/huihui-pinyin/ren4.mp3",
     "syllable:jiu3": "/audio/jiu3.mp3",
     "syllable:dui4": "/audio/dui4.mp3",
     "syllable:hao3": "/audio/hao3.mp3",
@@ -575,14 +586,14 @@
     "syllable:za1": "/audio/za1.mp3",
     "syllable:sa1": "/audio/sa1.mp3",
     "syllable:ca1": "/audio/ca1.mp3",
-    "syllable:zha1": "/audio/huihui-pinyin/zha1.wav",
+    "syllable:zha1": "/audio/huihui-pinyin/zha1.mp3",
     "syllable:fu3": "/audio/fu3.mp3",
     "syllable:ban1": "/audio/ban1.mp3",
     "syllable:bang1": "/audio/bang1.mp3",
     "syllable:cheng2": "/audio/cheng2.mp3",
     "syllable:la2": "/audio/la2.mp3",
     "syllable:na2": "/audio/na2.mp3",
-    "syllable:cha1": "/audio/huihui-pinyin/cha1.wav",
+    "syllable:cha1": "/audio/huihui-pinyin/cha1.mp3",
     "syllable:la3": "/audio/la3.mp3",
     "syllable:ni2": "/audio/ni2.mp3",
     "syllable:jing1": "/audio/jing1.mp3",
@@ -666,25 +677,26 @@
     "syllable:wu2": "/audio/wu2.mp3",
     "syllable:ba2": "/audio/ba2.mp3",
     "syllable:wu3": "/audio/wu3.mp3",
-    "word:写字": "/audio/huihui/xiezi.wav",
-    "word:画画": "/audio/huihui/huahua.wav",
-    "word:白云": "/audio/huihui/baiyun.wav",
-    "word:蓝天": "/audio/huihui/lantian.wav",
-    "word:小草": "/audio/huihui/xiaocao.wav",
-    "word:大树": "/audio/huihui/dashu.wav",
-    "word:河水": "/audio/huihui/heshui.wav",
-    "word:大海": "/audio/huihui/dahai.wav",
-    "word:小鱼": "/audio/huihui/xiaoyu.wav",
-    "word:小鸟": "/audio/huihui/xiaoniao.wav",
-    "word:山羊": "/audio/huihui/shanyang.wav",
-    "word:白兔": "/audio/huihui/baitu.wav",
-    "word:黄牛": "/audio/huihui/huangniu.wav",
-    "question:confusing:sha1": "/audio/huihui-pinyin/sha1.wav",
-    "card:whole-chi": "/audio/huihui-pinyin/chi1.wav",
-    "question:confusing:chi1": "/audio/huihui-pinyin/chi1.wav",
-    "card:whole-yue": "/audio/huihui-pinyin/yue1.wav",
+    "word:写字": "/audio/huihui/xiezi.mp3",
+    "word:画画": "/audio/huihui/huahua.mp3",
+    "word:白云": "/audio/huihui/baiyun.mp3",
+    "word:蓝天": "/audio/huihui/lantian.mp3",
+    "word:小草": "/audio/huihui/xiaocao.mp3",
+    "word:大树": "/audio/huihui/dashu.mp3",
+    "word:河水": "/audio/huihui/heshui.mp3",
+    "word:大海": "/audio/huihui/dahai.mp3",
+    "word:小鱼": "/audio/huihui/xiaoyu.mp3",
+    "word:小鸟": "/audio/huihui/xiaoniao.mp3",
+    "word:山羊": "/audio/huihui/shanyang.mp3",
+    "word:白兔": "/audio/huihui/baitu.mp3",
+    "word:黄牛": "/audio/huihui/huangniu.mp3",
+    "question:confusing:sha1": "/audio/huihui-pinyin/sha1.mp3",
+    "card:whole-chi": "/audio/huihui-pinyin/chi1.mp3",
+    "question:confusing:chi1": "/audio/huihui-pinyin/chi1.mp3",
+    "card:whole-yue": "/audio/huihui-pinyin/yue1.mp3",
+    "card:front-in": "/audio/huihui-pinyin/front-in.mp3",
     "question:confusing:yin1": "/audio/audio-cmn/yin1.mp3",
-    "word:竹": "/audio/huihui-pinyin/zhu2.wav",
+    "word:竹": "/audio/huihui-pinyin/zhu2.mp3",
     "question:confusing:jin1": "/audio/audio-cmn/jin1.mp3"
   },
   "missing": []

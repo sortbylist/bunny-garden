@@ -10,11 +10,11 @@ import { borrowsSyllable, pinyinAudioPaths, pinyinBlendAudio, pinyinCardAudio, p
 
 const audioRoot = new URL('../public/audio/', import.meta.url);
 const loadManifest = async name => JSON.parse(await readFile(new URL(name, audioRoot), 'utf8'));
-const [pinyin, poetry, phonics, huihuiWords, borrowedSamples, pending] = await Promise.all([
+const [pinyin, poetry, phonics, huihuiWords, pending] = await Promise.all([
   'manifest.json', 'poetry/manifest.json', 'phonics/manifest.json',
-  'huihui/manifest.json', 'huihui-borrowed/manifest.json', 'review/pending.json',
+  'huihui/manifest.json', 'review/pending.json',
 ].map(loadManifest));
-const catalog = audioReviewCatalog({ pinyin, poetry, phonics, borrowedSamples });
+const catalog = audioReviewCatalog({ pinyin, poetry, phonics });
 const clipPaths = rows => rows.flatMap(row => row.audio.flatMap(action => action.clips.map(clip => clip.path)));
 
 test('试听清单覆盖已发布音频，独立样本与教学场景使用稳定标识', async () => {
@@ -23,23 +23,22 @@ test('试听清单覆盖已发布音频，独立样本与教学场景使用稳�
   assert.equal(paths.has(null), false);
   for (const path of [
     ...Object.values(pinyin.files),
-    ...[poetry, phonics, huihuiWords, borrowedSamples].flatMap(manifest => Object.values(manifest.files).map(item => item.path)),
+    ...[poetry, phonics, huihuiWords].flatMap(manifest => Object.values(manifest.files).map(item => item.path)),
     ...englishAudioClips.map(item => `/audio/english/${item.id}.mp3`),
   ]) assert.ok(paths.has(path), `${path} should be available to review`);
 
-  const localSamples = [huihuiWords, borrowedSamples].flatMap(manifest => Object.values(manifest.files));
-  for (const { path, sha256 } of localSamples) {
-    const wav = await readFile(new URL(`../public${path}`, import.meta.url));
-    assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
-    assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
-    assert.equal(createHash('sha256').update(wav).digest('hex'), sha256);
+  for (const { path, sha256 } of Object.values(huihuiWords.files)) {
+    const bytes = await readFile(new URL(`../public${path}`, import.meta.url));
+    assert.match(path, /\.mp3$/);
+    assert.ok(bytes.length > 1000);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), sha256);
   }
   const borrowed = catalog.filter(row => row.batch === 'borrowed');
   assert.deepEqual(borrowed.map(row => row.title), ['h + ua', 'g + ua', 'd + uo', 'x + iong']);
   assert.ok(borrowed.every(row => row.kind === 'quiz'));
   assert.equal(catalog.filter(row => row.batch === 'poetry').length, 20);
   assert.deepEqual(borrowed.find(row => row.title === 'x + iong').audio.map(audio => audio.clips.map(clip => clip.path)), [
-    ['/audio/xi1.mp3', '/audio/yi1.mp3', '/audio/ong-openlearn.wav'],
+    ['/audio/xi1.mp3', '/audio/yi1.mp3', '/audio/ong-openlearn.mp3'],
     ['/audio/xiong2.mp3'],
   ]);
 });
@@ -82,32 +81,18 @@ test('待审清单按条目 ID 加入试听，移除后对应教学场景停止�
   assert.throws(() => pendingAudioReviewRows(catalog, { missing: { status: 'unreviewed' } }), /找不到待审核条目：missing/);
 });
 
-test('借音卡有独立的试听场景，ün 优先播放现用录音', () => {
-  const sampleRows = catalog.filter(row => row.batch === 'huihui-borrowed');
-  assert.equal(sampleRows.length, 34);
-  assert.equal(sampleRows.filter(row => row.category.id === 'initial').length, 23);
-  assert.deepEqual(sampleRows.map(row => row.contentId), basics.filter(borrowsSyllable).map(item => item.id));
-  const samples = Object.values(borrowedSamples.files);
-  assert.equal(samples.length, 32);
-  assert.equal(new Set(samples.map(sample => sample.sha256)).size, 32);
-  const cardsBySample = new Map();
-  for (const row of sampleRows) {
-    const [main, reference] = row.audio;
-    const [candidate, current] = row.contentId === 'front-ün' ? [reference, main] : [main, reference];
-    const { path, sha256 } = candidate.clips[0];
-    assert.equal(sha256, samples.find(sample => sample.path === path)?.sha256);
-    assert.equal(main.reference, false);
-    assert.equal(reference.reference, true);
-    assert.deepEqual(current.clips.map(clip => clip.path), pinyinAudioPaths(pinyin.files, pinyinCardAudio(row.item)));
-    const titles = cardsBySample.get(path) ?? [];
-    titles.push(row.title);
-    cardsBySample.set(path, titles);
+test('借音卡保留试听标识并播放学习页现用录音', () => {
+  const loanRows = catalog.filter(row => row.id.includes('/huihui-loan-'));
+  assert.equal(loanRows.length, 34);
+  assert.equal(loanRows.filter(row => row.category.id === 'initial').length, 23);
+  assert.deepEqual(loanRows.map(row => row.contentId), basics.filter(borrowsSyllable).map(item => item.id));
+  for (const row of loanRows) {
+    assert.equal(row.batch, 'pinyin');
+    assert.equal(row.audio.length, 1);
+    assert.deepEqual(clipPaths([row]), pinyinAudioPaths(pinyin.files, pinyinCardAudio(row.item)));
   }
-  assert.equal(cardsBySample.size, samples.length);
-  assert.deepEqual([...cardsBySample.values()].filter(titles => titles.length > 1), [['i', 'y'], ['u', 'w']]);
-  assert.ok(samples.every(sample => !Object.values(pinyin.files).includes(sample.path)));
-
-  const row = sampleRows.find(row => row.id === 'pinyin/front/huihui-loan-front-ün');
+  assert.ok(reviewBatches.every(batch => batch.id !== 'huihui-borrowed'));
+  const row = loanRows.find(row => row.id === 'pinyin/front/huihui-loan-front-ün');
   assert.equal(row.expected, 'ün（对照音节 yūn）');
   assert.equal(row.audio[0].clips[0].path, '/audio/yun1.mp3');
   assert.equal(row.audio[0].clips[0].source, 'audio-cmn · Chen Wang');
@@ -137,13 +122,15 @@ test('拼音试听使用当前录音及资源指纹，保留按场景替换的�
   }
 
   const pathsFor = id => clipPaths(catalog.filter(row => row.id === id));
-  assert.deepEqual(pathsFor('pinyin/whole/whole-chi'), ['/audio/huihui-pinyin/chi1.wav']);
+  assert.deepEqual(pathsFor('pinyin/front/huihui-loan-front-in'), ['/audio/huihui-pinyin/front-in.mp3']);
+  assert.deepEqual(pathsFor('pinyin/whole/whole-yin'), ['/audio/huihui-pinyin/yin1.mp3']);
+  assert.deepEqual(pathsFor('pinyin/whole/whole-chi'), ['/audio/huihui-pinyin/chi1.mp3']);
   assert.ok(pathsFor('pinyin/blend/blend-15').includes('/audio/chi1.mp3'));
-  assert.deepEqual(pathsFor('pinyin/words/char-竹'), ['/audio/huihui-pinyin/zhu2.wav']);
+  assert.deepEqual(pathsFor('pinyin/words/char-竹'), ['/audio/huihui-pinyin/zhu2.mp3']);
   assert.deepEqual(pathsFor('pinyin/blend/blend-14').slice(-1), ['/audio/zhu2.mp3']);
   assert.deepEqual(pathsFor('pinyin/words/char-沙'), ['/audio/sha1.mp3']);
-  assert.deepEqual(pathsFor('pinyin/confusing/retroflex-confusing:cha1'), ['/audio/huihui-pinyin/cha1.wav']);
-  assert.deepEqual(pathsFor('pinyin/confusing/retroflex-confusing:sha1'), ['/audio/huihui-pinyin/sha1.wav']);
+  assert.deepEqual(pathsFor('pinyin/confusing/retroflex-confusing:cha1'), ['/audio/huihui-pinyin/cha1.mp3']);
+  assert.deepEqual(pathsFor('pinyin/confusing/retroflex-confusing:sha1'), ['/audio/huihui-pinyin/sha1.mp3']);
   const xia = pathsFor('pinyin/confusing/jqx-confusing:xia1');
   assert.deepEqual(xia, ['/audio/audio-cmn/xia1.mp3']);
   assert.deepEqual(pathsFor('pinyin/words/char-虾'), xia);
@@ -177,7 +164,7 @@ test('语文试听清单覆盖正式学习页音频和备用音节', () => {
   assert.deepEqual(Object.values(pinyin.files).filter(path => !paths.has(path)), []);
   assert.deepEqual(clipPaths(chinese.filter(row => row.title === 'huà · 备用音节')), ['/audio/hua4.mp3']);
   assert.deepEqual(clipPaths(chinese.filter(row => row.title === 'má · 麻')), ['/audio/ma2-yue-tan.ogg']);
-  assert.deepEqual(clipPaths(chinese.filter(row => row.title === 'ong')), ['/audio/ong-openlearn.wav']);
+  assert.deepEqual(clipPaths(chinese.filter(row => row.title === 'ong')), ['/audio/ong-openlearn.mp3']);
   assert.ok(!reviewBatches.some(batch => batch.id === 'huihui-pronunciation'));
 });
 
@@ -203,7 +190,7 @@ test('审核导出包含本轮通过决定、修改意见和播放文件', () =>
   assert.equal(item.status, 'needs-change');
   assert.equal(report.notes[item.noteIndex], '声调需要再确认。');
   assert.equal(item.contentId, reviewed.contentId);
-  assert.deepEqual(item.audio[0].clipIndexes.map(index => report.clips[index].path), ['/audio/huihui-pinyin/sha1.wav']);
+  assert.deepEqual(item.audio[0].clipIndexes.map(index => report.clips[index].path), ['/audio/huihui-pinyin/sha1.mp3']);
 });
 
 test('审核导出合并重复清单数据并保留所有批次的课程位置和音频信息', () => {

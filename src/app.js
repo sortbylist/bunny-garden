@@ -5,7 +5,7 @@ import { observeReadingRows } from './reading-layout.js';
 import { basics, groups, modes, playModes, subjects, featureGroups, vocabulary, marked, confusionSets, toneExamples, neutralToneExamples } from './data.js';
 import { shuffle, studyPool, learningGroups, nextStudyGroup, visitQuestion, createRound, recordAnswer, roundStats, skipUnanswered, selectMatch, defaultState } from './engine.js';
 import { icon, bunny } from './icons.js';
-import { playAudio, stopAudio, onAudioStatus, chime, hasAudio } from './audio.js';
+import { playAudio, preloadAudio, stopAudio, onAudioStatus, chime, hasAudio } from './audio.js';
 import { createPoetryAudio } from './poetry-audio.js';
 import { initializeRewards, grantRewards, rewardStats, rewardCatalog, rewardProgress, equipReward, rewardDisplaySlot, normalizeNickname, claimReward, nextStarGoal, pruneRewardDetails } from './rewards.js';
 import { rewardSeries } from './reward-series.js';
@@ -55,6 +55,7 @@ let storageAvailable = loaded.available;
 let storageReadFailed = !loaded.available;
 let mobileMenu = false;
 let toastTimer;
+let pinyinAudioStatus = 'idle';
 let pendingBackup = null;
 let backupReadRequest = 0;
 let backupCommitted = false;
@@ -138,12 +139,25 @@ const celebrations = createRewardCelebration({
   viewClaims: viewClaimNotice,
 });
 
-function toast(message) {
+function toast(message, duration = 3500) {
   const element = document.querySelector('#toast');
   clearTimeout(toastTimer);
   element.textContent = message;
   element.classList.add('visible');
-  toastTimer = setTimeout(() => element.classList.remove('visible'), 3500);
+  if (duration) toastTimer = setTimeout(() => element.classList.remove('visible'), duration);
+}
+
+const preparingPinyin = '正在准备读音…';
+
+function updatePinyinAudioStatus(root) {
+  const loading = pinyinAudioStatus === 'loading';
+  root.querySelectorAll('.primary-audio').forEach(element => {
+    element.classList.toggle('playing', pinyinAudioStatus === 'playing');
+    element.setAttribute('aria-busy', String(loading));
+  });
+  const note = root.querySelector('[data-pinyin-audio-note]');
+  if (note) note.textContent = loading ? preparingPinyin : note.dataset.pinyinAudioNote;
+  return Boolean(note);
 }
 
 const poetryAudio = createPoetryAudio((status, message) => {
@@ -245,6 +259,11 @@ function render() {
   }
   navigation.bind();
   bookTabs.bind(previousBook);
+  if (!dialog.open) {
+    updatePinyinAudioStatus(app);
+    const item = app.querySelector('[data-pinyin-audio-note]') && currentItem();
+    void preloadAudio(item ? pinyinCardAudio(item) : null);
+  }
   persist();
   celebrations.resume();
 }
@@ -446,6 +465,9 @@ function refreshLibraryDetail() {
   const data = { ...focused?.dataset };
   libraryDetail.stopObserving?.();
   body.innerHTML = libraryDetailContent();
+  updatePinyinAudioStatus(body);
+  const word = body.querySelector('[data-pinyin-audio-note]') && currentLibraryItem()?.word;
+  void preloadAudio(word ? pinyinCardAudio(word) : null);
   libraryDetail.stopObserving = observeReadingRows(body);
   const replacement = [...body.querySelectorAll('button:not(:disabled)')].find(element => element.dataset.action === data.action && element.dataset.id === data.id && element.dataset.value === data.value && element.dataset.index === data.index);
   if (body.contains(focused) || !focused?.isConnected) {
@@ -1774,8 +1796,17 @@ dialog.addEventListener('cancel', event => {
 mountRewardHover(app, '.garden-display .equipped-item', { enabled: rewardMotionEnabled });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { halt(); clearRewardNotice(); state.settings.continuous = false; persist(); } else { if (!dialog.open) render(); celebrations.resume(); } });
 onAudioStatus((status, message) => {
-  document.querySelectorAll('.primary-audio').forEach(element => { element.classList.toggle('playing', status === 'playing'); element.setAttribute('aria-busy', String(status === 'loading')); });
-  if (status === 'error') toast(message);
+  pinyinAudioStatus = status;
+  const hasNote = updatePinyinAudioStatus(dialog.open ? dialog : app);
+  if (status === 'loading' && !hasNote) toast(preparingPinyin, 0);
+  else {
+    const notice = document.querySelector('#toast');
+    if (notice.textContent === preparingPinyin) {
+      notice.classList.remove('visible');
+      notice.textContent = '';
+    }
+    if (status === 'error') toast(message);
+  }
 });
 state.settings.continuous = false;
 render();

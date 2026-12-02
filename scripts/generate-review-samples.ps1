@@ -1,5 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
+. (Join-Path $PSScriptRoot 'speech-mp3.ps1')
 $root = Split-Path -Parent $PSScriptRoot
 $inputs = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'huihui-audio-inputs.json') -Encoding UTF8 -Raw | ConvertFrom-Json
 $voice = 'Microsoft Huihui Desktop'
@@ -14,7 +15,7 @@ function Write-Recordings($entries, $folder) {
     }
     $files = [ordered]@{}
     foreach ($entry in $entries.PSObject.Properties) {
-        $name = "$($entry.Name).wav"
+        $name = "$($entry.Name).mp3"
         $path = Join-Path $directory $name
         $publicPath = "/audio/$folder/$name"
         $recording = $entry.Value
@@ -34,24 +35,27 @@ function Write-Recordings($entries, $folder) {
                 continue
             }
         }
-        $speaker.SetOutputToWaveFile($path)
-        if ($phonemes -or $prosody) {
-            $content = [Security.SecurityElement]::Escape($text)
-            if ($phonemes) {
-                $escapedPhonemes = [Security.SecurityElement]::Escape($phonemes)
-                $content = "<phoneme alphabet=`"sapi`" ph=`"$escapedPhonemes`">$content</phoneme>"
+        $wave = New-Object System.IO.MemoryStream
+        try {
+            $speaker.SetOutputToWaveStream($wave)
+            if ($phonemes -or $prosody) {
+                $content = [Security.SecurityElement]::Escape($text)
+                if ($phonemes) {
+                    $escapedPhonemes = [Security.SecurityElement]::Escape($phonemes)
+                    $content = "<phoneme alphabet=`"sapi`" ph=`"$escapedPhonemes`">$content</phoneme>"
+                }
+                if ($prosody) {
+                    $escapedProsody = [Security.SecurityElement]::Escape($prosody)
+                    $content = "<prosody rate=`"$escapedProsody`">$content</prosody>"
+                }
+                $speaker.SpeakSsml("<speak version=`"1.0`" xmlns=`"http://www.w3.org/2001/10/synthesis`" xml:lang=`"zh-CN`">$content</speak>")
+            } else {
+                $speaker.Speak($text)
             }
-            if ($prosody) {
-                $escapedProsody = [Security.SecurityElement]::Escape($prosody)
-                $content = "<prosody rate=`"$escapedProsody`">$content</prosody>"
-            }
-            $speaker.SpeakSsml("<speak version=`"1.0`" xmlns=`"http://www.w3.org/2001/10/synthesis`" xml:lang=`"zh-CN`">$content</speak>")
-        } else {
-            $speaker.Speak($text)
-        }
-        $speaker.SetOutputToNull()
-        if ((Get-Item -LiteralPath $path).Length -lt 1000) {
-            throw "Empty speech output: $name"
+            $speaker.SetOutputToNull()
+            Write-SpeechMp3 ($wave.ToArray()) $path
+        } finally {
+            $wave.Dispose()
         }
         $files[$entry.Name] = [ordered]@{
             text = $text
@@ -82,7 +86,6 @@ try {
     $speaker.Rate = -1
     $speaker.Volume = 100
     Write-Recordings $inputs.words 'huihui'
-    Write-Recordings $inputs.borrowed 'huihui-borrowed'
     Write-Recordings $inputs.pinyin 'huihui-pinyin'
 } finally {
     $speaker.Dispose()

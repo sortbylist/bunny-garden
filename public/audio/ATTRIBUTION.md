@@ -10,11 +10,11 @@
 
 ### ong 韵母录音
 
-[ong-openlearn.wav](ong-openlearn.wav) 节选自 [Getting started with Chinese 1 · Pronunciation Guide](https://www.open.edu/openlearn/mod/oucontent/view.php?id=106435&section=1.1)，© The Open University，2020。原音轨为 `l197-pronunciation-02.mp3`，逐字稿的最后一项是单独朗读的 `ong`。本项目截取 16.15–17.03 秒，首尾各做 5 毫秒淡化并转为单声道 WAV。按[课程署名说明](https://www.open.edu/openlearn/mod/oucontent/view.php?id=108532&section=__acknowledgements)，此片段采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可。
+[ong-openlearn.mp3](ong-openlearn.mp3) 节选自 [Getting started with Chinese 1 · Pronunciation Guide](https://www.open.edu/openlearn/mod/oucontent/view.php?id=106435&section=1.1)，© The Open University，2020。原音轨为 `l197-pronunciation-02.mp3`，逐字稿的最后一项是单独朗读的 `ong`。本项目截取 16.15–17.03 秒，首尾各做 5 毫秒淡化，以单声道 MP3 发布。按[课程署名说明](https://www.open.edu/openlearn/mod/oucontent/view.php?id=108532&section=__acknowledgements)，此片段采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可。
 
 ### 慧慧合成录音
 
-部分拼音音节、字词和全部古诗示范朗读使用 `Microsoft Huihui Desktop` 普通话语音离线合成。文字、路径和 SHA-256 见[整词清单](huihui/manifest.json)、[拼音替换清单](huihui-pinyin/manifest.json)和[古诗清单](poetry/manifest.json)。慧慧借音样本用于试听对照，见[借音对照清单](huihui-borrowed/manifest.json)。
+部分拼音音节、字词和全部古诗示范朗读使用 `Microsoft Huihui Desktop` 普通话语音离线合成。文字、MP3 路径和 SHA-256 见[整词清单](huihui/manifest.json)、[拼音替换清单](huihui-pinyin/manifest.json)和[古诗清单](poetry/manifest.json)。
 
 ### 其余拼音录音
 

@@ -31,7 +31,7 @@ const bulkUnreviewed = reviewRoot.querySelector('#audit-bulk-unreviewed');
 const bulkNote = reviewRoot.querySelector('#audit-bulk-note');
 const bulkApply = reviewRoot.querySelector('#audit-bulk-apply');
 const bulkFeedback = reviewRoot.querySelector('#audit-bulk-feedback');
-const download = reviewRoot.querySelector('#audit-download');
+const downloadButtons = reviewRoot.querySelectorAll('[data-audit-download]');
 const subjectButtons = reviewRoot.querySelector('.audit-subjects');
 const batchSelect = reviewRoot.querySelector('#audit-batch');
 const filters = ['stage', 'topic', 'category'];
@@ -48,13 +48,12 @@ async function loadReviewResource(path, key = 'files') {
 }
 
 async function loadCatalog() {
-  const [pinyin, poetry, phonics, borrowedSamples] = await Promise.all([
+  const [pinyin, poetry, phonics] = await Promise.all([
     '/audio/manifest.json',
     '/audio/poetry/manifest.json',
     '/audio/phonics/manifest.json',
-    '/audio/huihui-borrowed/manifest.json',
   ].map(path => loadReviewResource(path)));
-  return audioReviewCatalog({ pinyin, poetry, phonics, borrowedSamples });
+  return audioReviewCatalog({ pinyin, poetry, phonics });
 }
 
 function mount(catalog, pending) {
@@ -77,7 +76,7 @@ function mount(catalog, pending) {
 
   function updateProgress() {
     const pending = batchRows();
-    download.disabled = !pending.length;
+    for (const button of downloadButtons) button.disabled = !pending.length;
     const count = pending.filter(row => {
       const value = decisions.get(row.id)?.status;
       return value && value !== 'unreviewed';
@@ -382,7 +381,7 @@ function mount(catalog, pending) {
     previous.addEventListener('click', () => turnPage(-1, previous));
     next.addEventListener('click', () => turnPage(1, next));
   }
-  download.addEventListener('click', exportReview);
+  for (const button of downloadButtons) button.addEventListener('click', exportReview);
   changeScope();
   return true;
 }

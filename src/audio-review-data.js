@@ -8,7 +8,6 @@ import { englishTopics } from './english-topics.js';
 
 export const reviewBatches = [
   { id: 'huihui', subject: 'chinese', name: '慧慧整词录音', guide: '试听学习页使用的整词录音。可对比原逐字播放，检查清晰度、连读变调、轻重和节奏。' },
-  { id: 'huihui-borrowed', subject: 'chinese', name: '慧慧借音对照', guide: '逐张对比慧慧与学习页现用的借音录音，判断候选音是否适合这张卡。' },
   { id: 'borrowed', subject: 'chinese', name: '借音拼读组合题', guide: '试听学习页现用录音，先听分解，再听完整音节。' },
   { id: 'pinyin', subject: 'chinese', name: '其余拼音录音', guide: '检查声调、轻声、变调及音节和整词的清晰度。逐字播放的词留意连贯性。' },
   { id: 'poetry', subject: 'chinese', name: '古诗示范朗读', guide: '对照标题、作者和原诗，检查多音字、断句、停连和节奏。' },
@@ -53,7 +52,7 @@ function pinyinPlaybacks(manifest) {
   };
 }
 
-function pinyinRows(manifest, borrowedSamples) {
+function pinyinRows(manifest) {
   const makeRow = topicRows('chinese', 'pinyin');
   const withAudio = pinyinPlaybacks(manifest);
   const wordsCategory = { id: 'words', name: '常见字词' };
@@ -61,10 +60,15 @@ function pinyinRows(manifest, borrowedSamples) {
   const blendCategory = { id: 'blend', name: '拼读组合' };
   const confusionCategory = { id: 'confusing', name: '易混专项' };
   const rulesCategory = { id: 'rules', name: '标调与拼写' };
-  const basicRows = basics.filter(item => !borrowsSyllable(item)).map(item => makeRow(groups.find(group => group.id === item.group), {
-    contentId: item.id, batch: 'pinyin', kind: 'pinyin-card',
-    title: item.text, expected: item.text, item, audio: [withAudio('main', '听一听', pinyinCardAudio(item))],
-  }));
+  const basicRows = basics.map(item => {
+    const borrowed = borrowsSyllable(item);
+    return makeRow(groups.find(group => group.id === item.group), {
+      ...(borrowed && { key: `huihui-loan-${item.id}` }),
+      contentId: item.id, batch: 'pinyin', kind: 'pinyin-card', title: item.text,
+      expected: borrowed ? `${item.text}（对照音节 ${marked(item.sound)}）` : item.text,
+      item, audio: [withAudio('main', '听一听', pinyinCardAudio(item))],
+    });
+  });
   const wordRows = vocabulary.map(item => {
     const key = `word:${item.text}`;
     const wholeWord = Boolean(manifest.files[key]);
@@ -77,28 +81,6 @@ function pinyinRows(manifest, borrowedSamples) {
         withAudio('main', '听慧慧整词', pinyinCardAudio(item)),
         withAudio('reference', '听原逐字对照', { sounds: item.sounds }, true),
       ] : [withAudio('main', '听一听', pinyinCardAudio(item))],
-    });
-  });
-  const sharedBorrowedSamples = { 'initial-y': 'single-i', 'initial-w': 'single-u' };
-  const borrowedSampleRows = basics.filter(borrowsSyllable).map(item => {
-    const sampleId = sharedBorrowedSamples[item.id] || item.id;
-    const sample = borrowedSamples.files[sampleId];
-    const path = `/audio/huihui-borrowed/${sampleId}.wav`;
-    const sound = marked(item.sound);
-    const sourceText = sample?.phonemes ? `${sample.text}（指定读音 ${sound}）` : sample?.text;
-    const clip = clipRecord(sample?.path === path && path, `${borrowedSamples.provider} · ${borrowedSamples.voice}（合成）`, { ...sample, text: sourceText });
-    const audio = item.id === 'front-ün' ? [
-      withAudio('main', '听现有录音', pinyinCardAudio(item)),
-      playback('reference', '听原慧慧样本', [clip], true),
-    ] : [
-      playback('main', '听慧慧样本', [clip]),
-      withAudio('reference', '听现有录音', pinyinCardAudio(item), true),
-    ];
-    return makeRow(groups.find(group => group.id === item.group), {
-      key: `huihui-loan-${item.id}`, contentId: item.id, batch: 'huihui-borrowed', kind: 'pinyin-card',
-      title: item.text, expected: `${item.text}（对照音节 ${sound}）`, item,
-      guide: item.group === 'initial' ? '比较呼读音的起音和清晰度。' : '听韵母部分是否清楚、适合模仿。',
-      audio,
     });
   });
   const tones = toneExamples.flatMap(group => group.items.map(item => makeRow(tonesCategory, {
@@ -127,7 +109,7 @@ function pinyinRows(manifest, borrowedSamples) {
     ], { batch: split ? 'borrowed' : 'pinyin' });
   });
   const rows = [
-    ...borrowedSampleRows, ...basicRows, ...wordRows, ...tones, ...neutralTones, ...blends,
+    ...basicRows, ...wordRows, ...tones, ...neutralTones, ...blends,
     ...quizRows('tonequiz', tonesCategory),
     ...Object.entries(confusionSets).flatMap(([id, group]) => quizRows('confusing', confusionCategory, { confusion: id }, { id, name: group.name })),
     ...quizRows('rules', rulesCategory),
@@ -152,7 +134,7 @@ function poetryRows(manifest) {
   const makeRow = topicRows('chinese', poetryTopic.id);
   return poems.map(poem => {
     const entry = manifest.files[poem.id];
-    const path = `/audio/poetry/${poem.id}.wav`;
+    const path = `/audio/poetry/${poem.id}.mp3`;
     return makeRow(poetryTopic.categories.find(item => item.id === poem.category), {
       contentId: poem.id, batch: 'poetry', kind: 'poem', title: poem.title, poem,
       expected: `${poem.title}。${poem.dynasty}，${poem.author}。${poem.lines.map(([line]) => line).join('')}`,
@@ -210,9 +192,9 @@ function campusRows() {
   });
 }
 
-export function audioReviewCatalog({ pinyin, poetry, phonics, borrowedSamples }) {
+export function audioReviewCatalog({ pinyin, poetry, phonics }) {
   return [
-    ...pinyinRows(pinyin, borrowedSamples),
+    ...pinyinRows(pinyin),
     ...poetryRows(poetry),
     ...phonicsRows(phonics),
     ...campusRows(),

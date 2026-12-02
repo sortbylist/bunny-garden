@@ -5,8 +5,8 @@ import { defaultState, questionPool } from '../../src/engine.js';
 import { openMyMenu, seedStoredState } from './helpers.js';
 
 const confusingPair = [
-  { id: 'pinyin/confusing/retroflex-confusing:cha1', path: '/audio/huihui-pinyin/cha1.wav', sourceText: '插' },
-  { id: 'pinyin/confusing/retroflex-confusing:sha1', path: '/audio/huihui-pinyin/sha1.wav', sourceText: '纱' },
+  { id: 'pinyin/confusing/retroflex-confusing:cha1', path: '/audio/huihui-pinyin/cha1.mp3', sourceText: '插' },
+  { id: 'pinyin/confusing/retroflex-confusing:sha1', path: '/audio/huihui-pinyin/sha1.mp3', sourceText: '纱' },
 ];
 
 const toneRows = [...toneExamples.flatMap(group => group.items).slice(0, 5), ...questionPool('tonequiz')]
@@ -17,17 +17,21 @@ async function seedPendingReviews(page, rows = toneRows) {
   await page.route('**/audio/review/pending.json', route => route.fulfill({ json: { items } }));
 }
 
+function exportButton(page, region = '导出审核结果') {
+  return page.getByRole('region', { name: region }).getByRole('button', { name: '导出审核结果（JSON）' });
+}
+
 test('正式学习页使用已通过的慧慧整词，审核页可编辑并导出复核备注', async ({ page }) => {
   const state = defaultState();
   state.favorites = ['word-白云'];
   await seedStoredState(page, state);
   await page.goto('/');
   await expect(page.locator('a[href*="audio-review"]')).toHaveCount(0);
-  const favicon = page.locator('link[rel="icon"]');
+  const favicon = page.locator('link[rel="icon"][type="image/svg+xml"]');
   const faviconPath = await favicon.getAttribute('href');
   await openMyMenu(page, '[data-id="favorites"]');
+  const approvedRecording = page.waitForResponse('**/audio/huihui/baiyun.mp3');
   await page.locator('[data-action="library-item"]').click();
-  const approvedRecording = page.waitForResponse('**/audio/huihui/baiyun.wav');
   await page.getByRole('button', { name: '听 白云 的读音' }).click();
   expect((await approvedRecording).ok()).toBe(true);
   const learningStorage = await page.evaluate(() => ({ ...localStorage }));
@@ -52,7 +56,7 @@ test('正式学习页使用已通过的慧慧整词，审核页可编辑并导�
   await expect(card.getByLabel('问题与备注')).toHaveValue(initialNote);
   await card.getByRole('radio', { name: '需修改' }).check();
   await card.getByLabel('问题与备注').fill('');
-  await page.getByRole('button', { name: '导出审核结果（JSON）' }).click();
+  await exportButton(page, '选择审核范围').click();
   await expect(card.getByLabel('问题与备注')).toBeFocused();
   await card.getByLabel('问题与备注').fill('读音需要再确认。');
 
@@ -66,7 +70,7 @@ test('正式学习页使用已通过的慧慧整词，审核页可编辑并导�
   await expect(card.getByRole('radio', { name: '需修改' })).toBeChecked();
   await expect(card.getByLabel('问题与备注')).toHaveValue('读音需要再确认。');
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: '导出审核结果（JSON）' }).click();
+  await exportButton(page).click();
   const download = await downloadEvent;
   const json = await readFile(await download.path(), 'utf8');
   const report = JSON.parse(json);
@@ -86,10 +90,11 @@ test('正式学习页使用已通过的慧慧整词，审核页可编辑并导�
 });
 
 test('审核全部通过后只显示无待审核内容', async ({ page }) => {
+  await seedPendingReviews(page, []);
   await page.goto('/audio-review/');
   await expect(page.getByText('没有待审核的试听内容。', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '选择审核范围' })).toBeHidden();
-  await expect(page.getByRole('button', { name: '导出审核结果（JSON）' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '导出审核结果（JSON）' })).toHaveCount(0);
   await expect(page.getByRole('article')).toHaveCount(0);
   await expect(page.getByText(/已通过 \d+ 项/)).toHaveCount(0);
 });
@@ -100,8 +105,8 @@ test('学习页播放已通过的「虾」录音，审核页可试听并导出�
   await seedStoredState(page, state);
   await page.goto('/');
   await openMyMenu(page, '[data-id="favorites"]');
-  await page.locator('[data-action="library-item"]').click();
   const learningRecording = page.waitForResponse('**/audio/audio-cmn/xia1.mp3');
+  await page.locator('[data-action="library-item"]').click();
   await page.getByRole('button', { name: '听 虾 的读音', exact: true }).click();
   expect((await learningRecording).ok()).toBe(true);
 
@@ -121,7 +126,7 @@ test('学习页播放已通过的「虾」录音，审核页可试听并导出�
   }
 
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: '导出审核结果（JSON）' }).click();
+  await exportButton(page).click();
   const download = await downloadEvent;
   const report = JSON.parse(await readFile(await download.path(), 'utf8'));
   for (const { id, path, sourceText } of confusingPair) {
@@ -140,7 +145,7 @@ test('全部批次的导出只包含所选学科的待审条目', async ({ page 
   await page.getByLabel('审核批次').selectOption('');
   await page.getByLabel('主题').selectOption('pinyin');
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: '导出审核结果（JSON）' }).click();
+  await exportButton(page, '选择审核范围').click();
   const download = await downloadEvent;
   const report = JSON.parse(await readFile(await download.path(), 'utf8'));
   expect(report.scope.batch).toBeNull();
@@ -219,7 +224,7 @@ test('可调整到每页 100 项，批量审核只影响当前页并保留已有
   await expect(second.getByLabel('问题与备注')).toHaveValue('这组音频需要复听。');
 
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: '导出审核结果（JSON）' }).click();
+  await exportButton(page).click();
   const file = await downloadEvent;
   const report = JSON.parse(await readFile(await file.path(), 'utf8'));
   expect(report.reviewed).toBe(8);
