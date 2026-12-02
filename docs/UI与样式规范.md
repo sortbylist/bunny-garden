@@ -18,6 +18,12 @@
 
 `ct-sentence-topic`、`ct-sentence-card` 等既有类名兼容所有语文、数学主题的同一套学习卡样式，不再代表只给第二阶段使用的另一套 UI。
 
+### 站点图标与分享封面
+
+- 学习首页和试听审核页共用小兔 SVG、PNG 和 ICO 网站图标，以及供 iOS 使用的 `apple-touch-icon.png`。学习首页的 `site.webmanifest` 另提供普通和可蒙版裁切的桌面快捷方式图标。
+- 学习首页在静态 HTML 中声明 Open Graph 标题、描述和 `1200 × 630` PNG 封面，并声明 X 大图卡片类型。部署时使用公开站点的绝对地址。
+- 更新 `public/bunny.svg` 后，在装有 Chrome 和中文字体的环境中运行 `node scripts/generate-site-images.mjs`，同步生成各尺寸图标和分享封面。
+
 ## 2. 视觉方向与令牌
 
 - 保持奶油色页面、纸面学习卡、柔和粉紫、薄荷绿及米色提示区，不引入独立的学科主题皮肤。

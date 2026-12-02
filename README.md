@@ -46,6 +46,8 @@ npm run preview
 
 本地预览 `/bunny-garden/` 子路径时使用 `npm run build -- --base /bunny-garden/` 和 `npm run preview -- --base /bunny-garden/`。
 
+GitHub Pages 构建会将发布站点的协议和域名传给 `SITE_ORIGIN`，与 `--base` 一起生成分享封面的绝对地址。部署到其他静态托管平台时，设置 `SITE_ORIGIN` 为公开的 HTTPS 站点源（如 `https://example.com`）。
+
 ## 验证
 
 ```sh

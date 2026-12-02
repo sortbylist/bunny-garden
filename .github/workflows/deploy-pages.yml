@@ -37,6 +37,7 @@ jobs:
       - name: Build site
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
         run: npm run build -- --base "${PAGES_BASE_PATH}/"
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5

@@ -25,6 +25,7 @@ export default defineConfig({
   },
   define: {
     __APP_VERSION__: JSON.stringify(version),
+    'import.meta.env.SITE_ORIGIN': JSON.stringify(process.env.SITE_ORIGIN || ''),
   },
   plugins: [{
     name: 'markdown-utf8',
