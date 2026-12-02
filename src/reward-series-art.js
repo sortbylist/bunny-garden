@@ -21,7 +21,7 @@ const trail = '<path class="world-trail" d="M79 27h12v-8h13m-4 20h10v-8" stroke=
 const sweep = '<path class="world-sweep" d="M13 54Q58 80 107 51Q73 84 36 74L46 70Q25 66 13 54Z" fill="#e4d2a1" stroke="none"/>';
 const smash = `<g class="world-mace-impact">${path('M67 107h41m-33-5-6-5m33 5 7-6', 'none', '#b99b81')}</g>`;
 const sparkleMotions = new Set(['puff', 'blink']);
-const toolMotions = new Set(['swing', 'thrust', 'return', 'draw', 'mine']);
+const toolMotions = new Set(['swing', 'thrust', 'draw', 'mine']);
 
 export function worldRewardArt(art, className) {
   const reward = subjects.get(art);

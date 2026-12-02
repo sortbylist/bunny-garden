@@ -210,6 +210,7 @@ function render() {
   const isHanzi = state.subject === 'chinese' && state.features.chinese === 'hanzi-structure';
   const topic = activeTopic();
   const topicState = topic && state.topics[topic.id];
+  const claimDot = rewardClaimDot(state.rewards.claims.length);
   document.title = `${libraryTitles[libraryPage] || (topic ? topic.name : isHanzi ? '汉字笔画与结构' : subject.name === '语文' ? currentMode().name + ' · 拼音学习' : subject.name)} · 小兔学习乐园`;
   app.className = `${state.collapsed ? 'sidebar-collapsed' : ''} ${mobileMenu ? 'mobile-open' : ''}`;
   app.classList.toggle('no-reward-motion', !state.settings.animations);
@@ -228,7 +229,7 @@ function render() {
       <header class="topbar">
         ${button('mobile-menu', '', 'menu', 'icon-button mobile-toggle', 'aria-label="切换学科导航"')}
         <div class="breadcrumb">学习乐园 ${icon('chevron')} <span>${libraryPage ? '我的' : subject.name}</span></div>
-        <div class="topbar-right"><button class="star-counter" data-action="reward-rules" aria-label="查看星星收获与获取规则">${icon('star')}<b>${rewardStats(state.rewards).stars}</b><span>颗成长星</span>${icon('info')}</button><details class="my-menu"><summary class="my-menu-toggle" aria-label="打开我的菜单"><img src="${bunnyImage}" alt="" width="38" height="38"><span>${escape(state.nickname)}<small>我的 ${icon('down')}</small></span></summary><div class="my-menu-content"><strong>你好，${escape(state.nickname)}</strong>${button('profile', '我的成长空间', 'sprout')}${personalButtons()}${button('reward-collection', `奖励收藏册${rewardClaimDot(state.rewards.claims.length)}`, 'star')}${button('menu-settings', '学习设置', 'settings')}</div></details></div>
+        <div class="topbar-right"><button class="star-counter" data-action="reward-rules" aria-label="查看星星收获与获取规则">${icon('star')}<b>${rewardStats(state.rewards).stars}</b><span>颗成长星</span>${icon('info')}</button><details class="my-menu"><summary class="my-menu-toggle" aria-label="打开我的菜单${claimDot ? '，有奖品待领取' : ''}"><img src="${bunnyImage}" alt="" width="38" height="38"><span>${escape(state.nickname)}<small><span>我的${claimDot}</span>${icon('down')}</small></span></summary><div class="my-menu-content"><strong>你好，${escape(state.nickname)}</strong>${button('profile', '我的成长空间', 'sprout')}${personalButtons()}${button('reward-collection', `奖励收藏册${claimDot}`, 'star')}${button('menu-settings', '学习设置', 'settings')}</div></details></div>
       </header>
       ${libraryPage ? '' : navigation.render({ id: `features-${subject.id}`, label: `${subject.name}主题`, groupLabel: `${subject.name}阶段`, groups: featureGroups(subject), selected: state.features[subject.id], memories: state.navigationSelections, action: 'feature', className: 'feature-navigation' })}
       <main id="main-content" tabindex="-1">${libraryPage ? renderLibrary(libraryPage, libraryFilters, state, learningTopics, topicById, expandedReviewGroups) : topic ? renderTopic(topic, { ...topicState, cardFavorite, heard: englishAudio.heard(topicState.round), showPinyin: topicState.showPinyin && state.settings.showPinyin }, progressCard(), navigation) : isHanzi ? renderHanzi({ ...state.hanzi, cardFavorite, showPinyin: state.settings.showPinyin }, progressCard(), navigation) : state.subject === 'chinese' ? learningPage() : state.subject === 'english' ? phonics.render() : comingSoon(subject)}</main>

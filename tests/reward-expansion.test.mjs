@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultState } from '../src/engine.js';
-import { rewardCatalog, initializeRewards, grantRewards, recordMastery, refreshRewards, rewardProgress, rewardStats, equipReward, claimReward } from '../src/rewards.js';
+import { rewardCatalog, initializeRewards, grantRewards, recordMastery, refreshRewards, rewardProgress, rewardStats, equipReward, claimReward, nextStarGoal } from '../src/rewards.js';
 import { rewardTopics, rewardStages, rewardSections, phonicsRewardModules, sectionProgress } from '../src/reward-curriculum.js';
 import { rewardHelp } from '../src/reward-help.js';
 import { subjects } from '../src/data.js';
@@ -196,6 +196,32 @@ test('已达标的课程奖启动时待领，点击一次后保留，无追加�
   initializeRewards(state, date);
   assert.ok(state.rewards.unlocks[id]);
   assert.ok(!state.rewards.claims.includes(id));
+});
+
+test('已有成长星让达标摆件待领，学习只自动解锁新跨过的摆件门槛', () => {
+  const state = fresh();
+  const { rewards } = state;
+  rewards.totals.stars = 24;
+  rewards.unlocks['garden-sprout'] = date.getTime();
+  initializeRewards(state, date);
+  assert.deepEqual(rewards.claims, ['garden-grass']);
+  assert.equal(rewards.claimNotice, true);
+  assert.equal(rewards.unlocks['garden-grass'], undefined);
+  assert.equal(nextStarGoal(rewards).reward.id, 'garden-flower');
+  assert.equal(nextStarGoal(rewards).target, 30);
+
+  rewards.totals.stars = 29;
+  const result = grantRewards(state, { type: 'answer', question: { id: 'star-milestone-answer' } }, date);
+  assert.ok(result.unlocked.includes('garden-flower'));
+  assert.equal(rewards.unlocks['garden-grass'], undefined);
+  assert.deepEqual(rewards.claims, ['garden-grass']);
+  assert.equal(claimReward(rewards, 'garden-grass', date.getTime()), true);
+  assert.equal(claimReward(rewards, 'garden-grass', date.getTime()), false);
+  assert.equal(rewards.totals.stars, 30);
+  assert.equal(rewards.unlocks['garden-sprout'], date.getTime());
+  initializeRewards(state, date);
+  assert.deepEqual(rewards.claims, []);
+  assert.equal(nextStarGoal(rewards).target, 40);
 });
 
 test('达标复习每天推进一只动物，每个有效练习日推进一只怪物', () => {

@@ -139,38 +139,84 @@ test('我的世界分组默认静止，悬停苦力怕播放引爆，离开恢�
   await expect(pickaxe.locator('.world-figure')).toHaveCSS('animation-name', 'world-mine');
 });
 
-test('弓和弩的弦拉长时两端保持固定，松开后回到原长', async ({ page }) => {
+test('弓和弩拉弦时两端固定，松弦时各射出一支箭', async ({ page }) => {
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
   await page.locator('[data-action="reward-filter"][data-id="world"]').click();
   await page.locator('[data-action="reward-series"][data-id="weapons"]').click();
   for (const id of ['bow', 'crossbow']) {
     const art = page.locator(`.reward-preview-trigger[data-id="world-${id}"]`);
+    const arrow = art.locator('.world-weapon-arrow');
+    await expect(arrow).toHaveCount(1);
+    await expect(arrow).toHaveCSS('opacity', '0');
     await art.hover();
     const cord = art.locator('.world-cord');
     await expect(cord).toHaveCSS('animation-name', 'world-tension');
-    const { rest, drawn, released } = await cord.evaluate(element => {
-      const [animation] = element.getAnimations();
-      animation.pause();
+    await expect(arrow).toHaveCSS('animation-name', 'world-arrow-shot');
+    const { rest, drawn, released, flight, spent } = await cord.evaluate(element => {
+      const projectile = element.parentElement.querySelector('.world-weapon-arrow');
+      const animations = [...element.getAnimations(), ...projectile.getAnimations()];
+      for (const animation of animations) animation.pause();
       const read = fraction => {
-        animation.currentTime = animation.effect.getTiming().duration * fraction;
+        for (const animation of animations) animation.currentTime = animation.effect.getTiming().duration * fraction;
         const length = element.getTotalLength();
         const point = distance => {
           const { x, y } = element.getPointAtLength(distance);
           return [x, y];
         };
-        return { start: point(0), end: point(length), length };
+        const center = element.getPointAtLength(length / 2).matrixTransform(element.getCTM());
+        const tail = new DOMPoint().matrixTransform(projectile.getCTM());
+        return { start: point(0), end: point(length), length, center: [center.x, center.y],
+          tail: [tail.x, tail.y], opacity: Number(getComputedStyle(projectile).opacity) };
       };
-      return { rest: read(0), drawn: read(.54), released: read(.75) };
+      return { rest: read(0), drawn: read(.54), released: read(.61), flight: read(.68), spent: read(.82) };
     });
     expect(drawn.start).toEqual(rest.start);
     expect(drawn.end).toEqual(rest.end);
     expect(drawn.length).toBeGreaterThan(rest.length + 8);
     expect(released).toEqual(rest);
+    for (const frame of [rest, drawn, released]) {
+      expect(frame.tail[0]).toBeCloseTo(frame.center[0]);
+      expect(frame.tail[1]).toBeCloseTo(frame.center[1]);
+      expect(frame.opacity).toBe(1);
+    }
+    expect(flight.opacity).toBeGreaterThan(0);
+    expect(flight.tail[0]).toBeGreaterThan(released.tail[0] + 5);
+    if (id === 'crossbow') expect(flight.tail[1]).toBeLessThan(released.tail[1] - 5);
+    else expect(flight.tail[1]).toBeCloseTo(released.tail[1]);
+    expect(spent.opacity).toBe(0);
+    await page.mouse.move(0, 0);
+    await expect(arrow).toHaveCSS('opacity', '0');
   }
 });
 
-test('烈焰人火焰围绕固定的头部旋转，末影龙拍翼，监守者释放音波', async ({ page }) => {
+test('三叉戟飞远后缩小，再沿较低的弧线返回原位', async ({ page }) => {
+  await openCollection(page);
+  await page.locator('[data-action="reward-filter"][data-id="world"]').click();
+  await page.locator('[data-action="reward-series"][data-id="weapons"]').click();
+  const trident = page.locator('.reward-preview-trigger[data-id="world-trident"]');
+  await trident.hover();
+  const figure = trident.locator('.world-figure');
+  await expect(figure).toHaveCSS('animation-name', 'world-return');
+  const [rest, distant, returning, caught] = await figure.evaluate(element => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    return [0, .51, .69, .9].map(fraction => {
+      animation.currentTime = animation.effect.getTiming().duration * fraction;
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2, width };
+    });
+  });
+  expect(distant.x).toBeGreaterThan(rest.x);
+  expect(distant.y).toBeLessThan(rest.y);
+  expect(distant.width).toBeLessThan(rest.width * .65);
+  expect(returning.x).toBeLessThan(distant.x);
+  expect(returning.y).toBeGreaterThan(distant.y);
+  expect(returning.width).toBeGreaterThan(distant.width);
+  expect(caught).toEqual(rest);
+});
+
+test('烈焰人火焰围绕头部旋转，末影龙拍翼和吐息，监守者释放音波', async ({ page }) => {
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
   await page.locator('[data-action="reward-filter"][data-id="world"]').click();
@@ -196,7 +242,24 @@ test('烈焰人火焰围绕固定的头部旋转，末影龙拍翼，监守者�
   const dragon = art('ender-dragon');
   await dragon.hover();
   await expect(dragon.locator('.world-wing').first()).toHaveCSS('animation-name', 'world-flap');
-  await expect(dragon.locator('.world-dragon-breath')).toHaveCSS('animation-name', 'world-dragon-breath');
+  const breath = dragon.locator('.world-dragon-breath');
+  await expect(breath).toHaveCSS('animation-name', 'world-dragon-breath');
+  const plume = await breath.evaluate(element => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    return [0, .45, .61, .71, .94].map(fraction => {
+      animation.currentTime = animation.effect.getTiming().duration * fraction;
+      const style = getComputedStyle(element);
+      return { opacity: Number(style.opacity), length: element.getBBox().height * parseFloat(style.scale) };
+    });
+  });
+  const [hiddenBreath, emerging, full, held, faded] = plume;
+  expect(hiddenBreath.opacity).toBe(0);
+  expect(emerging.length).toBeLessThan(full.length);
+  expect(full.length).toBeGreaterThan(45);
+  expect(full.opacity).toBe(1);
+  expect(held).toEqual(full);
+  expect(faded.opacity).toBe(0);
   await expect(flame).toHaveCSS('animation-name', 'none');
   const warden = art('warden');
   await expect(warden.locator('.world-sonic')).toHaveCSS('opacity', '0');
@@ -212,7 +275,7 @@ test('烈焰人火焰围绕固定的头部旋转，末影龙拍翼，监守者�
   await expect(sonic).toHaveCSS('opacity', '1');
 });
 
-test('女巫举瓶、骷髅与流浪者射箭、旋风人吐风弹、重锤砸地、铁傀儡双臂击飞', async ({ page }) => {
+test('女巫喝空药水、骷髅与流浪者射箭、旋风人吐风弹、重锤砸地、铁傀儡双臂击飞', async ({ page }) => {
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
   await page.locator('[data-action="reward-filter"][data-id="world"]').click();
@@ -241,6 +304,21 @@ test('女巫举瓶、骷髅与流浪者射箭、旋风人吐风弹、重锤砸�
   const [bottleDown, bottleUp] = await frames(witch.locator('.world-potion-bottle'), [0, .5]);
   expect(bottleUp.y).toBeLessThan(bottleDown.y);
   expect(bottleUp.x).toBeGreaterThan(bottleDown.x);
+  const liquid = witch.locator('.world-potion-liquid');
+  await expect(liquid).toHaveCSS('animation-name', 'world-drain-potion');
+  const [fullBottle, drinking, emptied, lowered, refilled] = await liquid.evaluate(element => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    return [.43, .54, .65, .9, 1].map(fraction => {
+      animation.currentTime = animation.effect.getTiming().duration * fraction;
+      return parseFloat(getComputedStyle(element).scale);
+    });
+  });
+  expect(fullBottle).toBe(1);
+  expect(drinking).toBeCloseTo(.5);
+  expect(emptied).toBe(0);
+  expect(lowered).toBe(0);
+  expect(refilled).toBe(1);
   for (const id of ['skeleton', 'stray']) {
     const archer = art(id);
     await archer.hover();

@@ -28,7 +28,14 @@ function shootingSkeleton(colors) {
 const potionArm = '<path class="world-potion-arm" d="M40 57L46 62L33 78L25 73Z" fill="#a891b3" stroke="#786272"/>';
 const potionBottle = `<g class="world-potion-bottle">${rect(24, 72, 10, 7, '#ccb0a5') +
   path('M26 59h7v7l5 6v7H21v-7l5-6z', '#e1e7de') +
-  patch('M23 73h13v4H23z', '#90b19a') + path('M25 59h9', 'none', '#9e8294')}</g>`;
+  `<g class="world-potion-liquid">${patch('M25 70h9v3h2v4H23v-4h2z', '#90b19a')}</g>` +
+  path('M25 59h9', 'none', '#9e8294')}</g>`;
+
+const dragonBreath = `<g class="world-dragon-breath">${
+  patch('M23 42h7v6h-4v6h-4v7h-4v8h-4v7H7v-9h4v-8h4v-7h4v-6h4z', '#b88fca') +
+  patch('M23 46h5v4h-4v7h-4v7h-5v6h-4v-7h4v-7h4v-6h4zM7 77h8v7H7zm10-5h7v7h-7zm-5 15h7v6h-7z', '#cf9ed9') +
+  patch('M24 43h4v4h-4zM19 51h4v5h-4zm-5 9h5v5h-5zM8 69h5v5H8zm14-12h5v5h-5zm-3 8h6v5h-6zM9 52h5v5H9zm-4 9h5v5H5zm22 4h4v4h-4zM4 85h5v5H4zm14-3h5v5h-5zm7-5h5v5h-5z', '#e0b8e3')
+}</g>`;
 
 const staff = path('M92 94V37h9v57z', '#b89179') + rect(89, 30, 15, 14, '#c1a7cf');
 const archer = { bone: '#eee4cf', shade: '#b1a098', weapon: archery };
@@ -103,8 +110,7 @@ export const worldMonsters = {
       patch('M28 32h15v4H28zm9-6h18v4H37z', '#887d94') +
       rect(49, 30, 6, 8, '#e1b7eb', 1) +
       `<g class="world-dragon-jaw">${path('M25 39h20v4h-3v3H26z', '#61566d', '#54495e')}</g>`) +
-    `<g class="world-dragon-breath">${patch('M24 42h7v5h-7zm-8 3h6v6h-6zm-6 6h7v5h-7z', '#b88fca') +
-      patch('M18 52h6v5h-6zM8 42h5v5H8zm5 16h4v4h-4z', '#e0b8e3')}</g>`,
+    dragonBreath,
   witch: illager('#a891b3', '#897888',
     path('M32 34h12V22h13V11h13v10h10v13h12v8H32z', '#8f7c9c') + patch('M46 31h36v8H46z', '#bd9abc'),
     potionArm + potionBottle, path('M50 82h20', 'none', '#d9bdd9')),

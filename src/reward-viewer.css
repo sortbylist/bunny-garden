@@ -93,22 +93,25 @@
 .viewer-motion[data-effect=blink] .world-figure{animation:world-blink 2.8s ease-in-out infinite}
 .viewer-motion[data-effect=shell] .world-lid{animation:world-open 2.8s ease-in-out infinite}
 .viewer-motion:is([data-effect=puff],[data-effect=blink]) .world-spark{animation:world-pulse 3s ease-in-out infinite}
+.world-art .world-weapon-arrow{opacity:0;pointer-events:none}
 .viewer-motion[data-effect=draw] .world-cord{animation:world-tension 2.7s ease-in-out infinite}
+.viewer-motion[data-effect=draw] .world-weapon-arrow{animation:world-arrow-shot 2.7s ease-in-out infinite}
 .viewer-motion[data-effect=draw] .world-face{animation:world-nod 2.7s ease-in-out infinite}
 .viewer-motion[data-effect=shoot] .world-cord{animation:world-tension 2.8s ease-in-out infinite}
 .viewer-motion[data-effect=shoot] .world-arrow{animation:world-arrow-shot 2.8s ease-in-out infinite}
 .viewer-motion[data-effect=drink] .world-potion-arm{animation:world-potion-arm 3.2s ease-in-out infinite}
 .viewer-motion[data-effect=drink] .world-potion-bottle{transform-box:view-box;transform-origin:29px 75px;animation:world-drink 3.2s ease-in-out infinite}
+.viewer-motion[data-effect=drink] .world-potion-liquid{transform-box:fill-box;transform-origin:right center;animation:world-drain-potion 3.2s linear infinite}
 .viewer-motion[data-effect=sweep] .world-figure{transform-origin:center;animation:world-sweep 2.5s ease-in-out infinite}
 .viewer-motion[data-effect=sweep] .world-sweep{animation:world-sweep-trail 2.5s ease-out infinite}
 .viewer-motion[data-effect=swing] .world-figure{animation:world-swing 2.8s ease-in-out infinite}
 .viewer-motion[data-effect=thrust] .world-figure{animation:world-thrust 2.8s ease-in-out infinite}
-.viewer-motion[data-effect=return] .world-figure{animation:world-return 3s ease-in-out infinite}
+.viewer-motion[data-effect=return] .world-figure{transform-box:view-box;transform-origin:center;animation:world-return 3s ease-in-out infinite}
 .viewer-motion[data-effect=smash] .world-figure{transform-box:view-box;transform-origin:60px 60px;animation:world-mace-smash 2.8s ease-in-out infinite}
 .viewer-motion[data-effect=smash] .world-mace-impact{animation:world-impact 2.8s ease-out infinite}
 .viewer-motion[data-effect=mine] .world-figure{animation:world-mine 2.8s ease-in-out infinite}
 .viewer-motion:is([data-effect=fly],[data-effect=leap],[data-effect=bird]) .world-wing{animation:world-flap 1.35s ease-in-out infinite}
-.viewer-motion:is([data-effect=swing],[data-effect=thrust],[data-effect=return],[data-effect=draw],[data-effect=mine]) .world-trail{animation:world-pulse 2.8s ease-in-out infinite}
+.viewer-motion:is([data-effect=swing],[data-effect=thrust],[data-effect=draw],[data-effect=mine]) .world-trail{animation:world-pulse 2.8s ease-in-out infinite}
 .viewer-motion[data-effect=fuse] .world-creeper-body{transform-box:fill-box;transform-origin:center bottom;animation:world-fuse 3.4s linear infinite}
 .viewer-motion[data-effect=fuse] .world-creeper-burst{animation:world-creeper-burst 3.4s ease-out infinite}
 .viewer-motion[data-effect=dragon-flight] .world-figure{animation:world-dragon-flight 3.2s ease-in-out infinite}
@@ -136,17 +139,23 @@
 @keyframes world-open{0%,100%{scale:1;translate:0 0}48%{scale:1 .65;translate:0 -21%}}
 @keyframes world-pulse{0%,43%,100%{opacity:0;scale:.65}61%{opacity:.42}83%{opacity:0;scale:1.24}}
 @keyframes world-tension{0%,16%,61%,100%{d:var(--cord-rest)}51%,56%{d:var(--cord-drawn)}}
-@keyframes world-arrow-shot{0%,16%,100%{translate:0 0;opacity:1}51%,56%{translate:-16px 0;opacity:1}61%{translate:0 0;opacity:1}73%{translate:19px -3px;opacity:0}74%,84%{translate:0 0;opacity:0}}
+@keyframes world-arrow-shot{0%,16%,100%{translate:0 0;opacity:1}51%,56%{translate:var(--arrow-drawn,-16px 0);opacity:1}61%{translate:0 0;opacity:1}73%{translate:var(--arrow-flight,19px -3px);opacity:0}74%,84%{translate:0 0;opacity:0}}
 @keyframes world-potion-arm{
   0%,18%,88%,100%{d:path("M40 57L46 62L33 78L25 73Z")}
-  43%,60%{d:path("M38 62L33 56L39 49L46 53Z")}
+  43%,65%{d:path("M38 62L33 56L39 49L46 53Z")}
 }
-@keyframes world-drink{0%,18%,88%,100%{transform:none}43%,60%{transform:translate(12px,-22px) rotate(90deg)}}
+@keyframes world-drink{0%,18%,88%,100%{transform:none}43%,65%{transform:translate(12px,-22px) rotate(90deg)}}
+@keyframes world-drain-potion{0%,43%{scale:1}65%,100%{scale:0 1}}
 @keyframes world-sweep{0%,100%{translate:0 0;rotate:0;scale:1}25%{translate:-8px 0;rotate:-10deg;scale:.95}45%,56%{translate:5px 1px;rotate:36deg;scale:.87}}
 @keyframes world-sweep-trail{0%,27%,100%{opacity:0;translate:-10px 0;scale:.7 1}43%{opacity:.95}63%{opacity:0;translate:10px 0;scale:1 1}}
 @keyframes world-swing{0%,100%{rotate:0}22%{rotate:-39deg}48%,58%{rotate:31deg}}
 @keyframes world-thrust{0%,100%{translate:0 0}31%{translate:-12% 7%}49%,64%{translate:12% -11%}}
-@keyframes world-return{0%,100%{translate:0 0;rotate:0}52%{translate:15% -13%;rotate:320deg}99%{rotate:360deg}}
+@keyframes world-return{
+  0%,90%,100%{translate:0 0;rotate:0deg;scale:1}
+  22%{translate:-9px 7px;rotate:-13deg;scale:1;animation-timing-function:ease-out}
+  51%{translate:36px -25px;rotate:8deg;scale:.48}
+  69%{translate:24px 5px;rotate:4deg;scale:.7}
+}
 @keyframes world-mace-smash{0%,100%{translate:0 0;rotate:0}33%,42%{translate:10px -12px;rotate:86deg}51%,60%{translate:10px 4px;rotate:86deg}}
 @keyframes world-impact{0%,46%,100%{opacity:0;scale:.65}52%{opacity:1;scale:1}68%{opacity:0;scale:1.1}}
 @keyframes world-mine{0%,100%{rotate:0}26%{rotate:-28deg}47%,57%{rotate:18deg;translate:0 4%}72%{rotate:0}}
@@ -164,7 +173,7 @@
 @keyframes world-creeper-burst{0%,63%,100%{scale:.55;opacity:0}66%{opacity:1}87%{scale:1.19;opacity:0}}
 @keyframes world-dragon-flight{0%,100%{translate:0 0;rotate:0}30%{translate:-3px -5px;rotate:-3deg}65%{translate:3px 1px;rotate:2deg}}
 @keyframes world-dragon-jaw{0%,29%,76%,100%{rotate:0}41%,64%{rotate:-22deg}}
-@keyframes world-dragon-breath{0%,37%,100%{scale:.26;opacity:0;translate:0 0}44%{opacity:1}63%{opacity:1;scale:.9}83%{opacity:0;scale:1.06;translate:-5px 8px}}
+@keyframes world-dragon-breath{0%,37%{scale:.16;opacity:0;translate:0 0}45%{opacity:1;scale:.55}61%,71%{opacity:1;scale:1;translate:0 0}91%,100%{opacity:0;scale:1;translate:0 8px}}
 @keyframes world-flame-orbit{
   from{transform:rotate(var(--phase)) translateX(31px) rotate(calc(-1 * var(--phase)))}
   to{transform:rotate(calc(var(--phase) + 360deg)) translateX(31px) rotate(calc(-360deg - var(--phase)))}

@@ -62,6 +62,7 @@ export const rewardCatalog = [
 export const rewardTypes = ['sticker', 'badge', 'medal', 'decoration'];
 export const rewardDisplaySlots = [...rewardTypes, ...Object.keys(rewardSeries)];
 export const rewardDisplaySlot = reward => reward.series || reward.type;
+const starRewards = rewardCatalog.filter(reward => reward.metric === 'stars').sort((left, right) => left.target - right.target);
 
 export function emptyRewards() {
   return { version: 2, events: [], unlocks: {}, mastery: {}, pending: [], unlockDetails: {},
@@ -178,7 +179,7 @@ export function initializeRewards(state, date = new Date()) {
   const rewards = state.rewards;
   pruneRewardDetails(state, date.getTime());
   const progress = curriculumProgress(rewards);
-  const newlyClaimable = rewardCatalog.filter(reward => isCourseReward(reward) && !rewards.unlocks[reward.id] &&
+  const newlyClaimable = rewardCatalog.filter(reward => (isCourseReward(reward) || reward.metric === 'stars') && !rewards.unlocks[reward.id] &&
     !rewards.claims.includes(reward.id) && isAchieved(rewardProgress(rewards, reward, progress)));
   if (newlyClaimable.length) {
     rewards.claims.push(...newlyClaimable.map(reward => reward.id));
@@ -210,17 +211,10 @@ export function recordMastery(rewards, topicId, questions, responses, time = Dat
 const eventTotals = { learn: 'learned', solve: 'solved', review: 'reviewed', daily: 'days', mode: 'modes' };
 const nextSeriesReward = (rewards, series) => rewardCatalog.find(reward => reward.series === series && !rewards.unlocks[reward.id]);
 
-function nextStarReward(rewards, boundary) {
-  const available = rewardCatalog.filter(reward => reward.metric === 'stars' && reward.target <= boundary && !rewards.unlocks[reward.id]);
-  return available.find(reward => reward.target === boundary) || available.sort((left, right) => left.target - right.target)[0];
-}
-
 export function nextStarGoal(rewards) {
   const stars = rewardStats(rewards).stars;
-  const boundary = (Math.floor(stars / 10) + 1) * 10;
-  const reward = nextStarReward(rewards, boundary) || rewardCatalog.filter(item => item.metric === 'stars' && !rewards.unlocks[item.id])
-    .sort((left, right) => left.target - right.target)[0];
-  return reward ? { reward, target: Math.max(boundary, reward.target) } : null;
+  const reward = starRewards.find(item => item.target > stars && !rewards.unlocks[item.id] && !rewards.claims.includes(item.id));
+  return reward ? { reward, target: reward.target } : null;
 }
 
 export function grantRewards(state, action, date = new Date()) {
@@ -290,9 +284,11 @@ export function grantRewards(state, action, date = new Date()) {
       rewards.weaponSteps = 0;
     }
   }
-  for (let boundary = (Math.floor(previousStars / 10) + 1) * 10; boundary <= rewards.totals.stars; boundary += 10) {
-    const reward = nextStarReward(rewards, boundary);
-    if (reward) unlocked.push(unlockReward(rewards, reward, time));
+  for (const reward of starRewards) {
+    if (previousStars < reward.target && reward.target <= rewards.totals.stars &&
+      !rewards.unlocks[reward.id] && !rewards.claims.includes(reward.id)) {
+      unlocked.push(unlockReward(rewards, reward, time));
+    }
   }
   return { stars: rewards.totals.stars - previousStars, unlocked, reasons: earned.filter(event => event.stars > 0).map(event => event.label) };
 }

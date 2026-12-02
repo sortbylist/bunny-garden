@@ -138,18 +138,69 @@ test('单件和多件课程奖都手动领取，菜单、分类及红字持续�
 test('待领奖跨分类时合并提示数量，领取后各分类提示独立更新', async ({ page }) => {
   const state = fresh();
   state.rewards.claims = ['topic-math-multiplication', 'stage-math-1-bronze'];
+  state.rewards.totals.stars = 24;
+  state.rewards.unlocks['garden-sprout'] = Date.now();
   state.rewards.claimNotice = true;
   await seed(page, state);
   await pauseRewardClock(page);
   await page.goto('/');
-  await expect(page.locator('[data-reward-notice="claims"]')).toContainText('有 2 件奖品待领取');
+  await expect(page.locator('[data-reward-notice="claims"]')).toContainText('有 3 件奖品待领取');
   await page.getByRole('button', { name: '去领取' }).click();
   await expect(page.locator('[data-action="reward-filter"][data-id="all"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.collection-claim-summary')).toHaveText('有 2 件奖品待领取');
+  await expect(page.locator('.collection-claim-summary')).toHaveText('有 3 件奖品待领取');
   await page.getByRole('button', { name: '领取乘法小能手' }).click();
+  await expect(page.locator('.collection-claim-summary')).toHaveText('有 2 件奖品待领取');
+  await page.getByRole('button', { name: '领取草方块' }).click();
   await expect(page.locator('.collection-claim-summary')).toHaveText('数与运算铜牌待领取');
   await expect(page.locator('[data-action="reward-filter"][data-id="badge"] .reward-claim-dot')).toHaveCount(0);
+  await expect(page.locator('[data-action="reward-filter"][data-id="decoration"] .reward-claim-dot')).toHaveCount(0);
   await expect(page.locator('[data-action="reward-filter"][data-id="medal"] .reward-claim-dot')).toHaveCount(1);
+});
+
+test('已有 24 颗星时启动即提示领取草方块，刷新后仍可领取且不扣星', async ({ page }) => {
+  const state = fresh();
+  state.rewards.totals.stars = 24;
+  state.rewards.unlocks['garden-sprout'] = Date.now();
+  await seed(page, state);
+  await pauseRewardClock(page);
+  await page.goto('/');
+  const notice = page.locator('[data-reward-notice="claims"]');
+  const myMenu = page.locator('.my-menu-toggle');
+  const myDot = myMenu.locator('small .reward-claim-dot');
+  await expect(myDot).toBeVisible();
+  await expect(myMenu).toHaveAccessibleName('打开我的菜单，有奖品待领取');
+  await expect(notice).toContainText('草方块待领取');
+  await notice.getByRole('button', { name: '去领取' }).click();
+  const filter = page.locator('[data-action="reward-filter"][data-id="decoration"]');
+  const claim = page.getByRole('button', { name: '领取草方块' });
+  await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  await expect(filter.locator('.reward-claim-dot')).toBeVisible();
+  await expect(claim).toBeFocused();
+  await expect(page.locator('.collection-claim-summary')).toHaveText('草方块待领取');
+  await expect(page.locator('.collection-star-goal')).toHaveText('再得 6 星，可获得晴天花盆');
+
+  await page.reload();
+  await expect(notice).toHaveCount(0);
+  await expect(myDot).toBeVisible();
+  await myMenu.click();
+  const collection = page.locator('.my-menu [data-action="reward-collection"]');
+  await expect(collection.locator('.reward-claim-dot')).toBeVisible();
+  await collection.click();
+  await filter.click();
+  await expect(claim).toBeVisible();
+  await claim.click();
+  await expect(claim).toHaveCount(0);
+  await expect(filter.locator('.reward-claim-dot')).toHaveCount(0);
+  await expect(page.locator('[data-reward="garden-grass"] [data-action="equip-reward"]')).toBeVisible();
+  await page.getByRole('button', { name: '关闭弹窗' }).click();
+  await expect(myDot).toHaveCount(0);
+  await expect(myMenu).toHaveAccessibleName('打开我的菜单');
+  await page.reload();
+  await expect(myDot).toHaveCount(0);
+  const saved = (await stored(page)).rewards;
+  expect(saved.unlocks['garden-grass']).toBeTruthy();
+  expect(saved.claims).toEqual([]);
+  expect(saved.totals.stars).toBe(24);
 });
 
 test('星星提示的查看打开星星明细', async ({ page }) => {

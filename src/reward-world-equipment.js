@@ -16,6 +16,15 @@ const swordGrip = path('M20 88h8v-8h8v-8h11v9h-7v9h-8v9H20z', '#b6947b') +
 const toolGrip = path('M23 91h5v-7h7v-7h7v-7h7v-7h7v-7h7v-7h7v-7h7v-7h10v8h-6v8h-7v7h-7v7h-7v7h-7v7h-7v7h-7v7h-7v7h-9z', '#9e715c') +
   patch('M27 93h5v-6h7v-7h7v-7h7v-7h7v-7h5v4h-5v7h-7v7h-7v7h-7v7h-7v6h-5z', '#d0a481');
 
+function shootingArrow(tailX, tailY, angle, length, drawDistance, flightDistance) {
+  return `<g transform="translate(${tailX} ${tailY}) rotate(${angle})">
+    <g class="world-arrow world-weapon-arrow" style="--arrow-drawn:-${drawDistance}px 0;--arrow-flight:${flightDistance}px 0">${
+      path(`M0 0h${length - 5}M0 0l5-3m-5 3 5 3`, 'none', '#886956') +
+      path(`M${length - 9} -4l9 4-9 4z`, '#e3e1e6', '#827584')
+    }</g>
+  </g>`;
+}
+
 const drawings = {
   sword: ([metal, highlight, shade]) => swordGrip +
     path('M41 73v-8h8v-8h8v-8h8v-8h8v-8h8v-8h9v-7h12v13h-8v8h-8v8h-8v8h-8v8h-8v8h-8v8H41z', metal) +
@@ -31,9 +40,10 @@ const drawings = {
     patch('M50 45h8v-8h8v-8h8v-6h8v9h-8v9h-8v8H50z', highlight) +
     patch('M62 53h12v-8h9v10h8v7h7v6h-8v6h-6v-8h-7v-8H62z', shade),
   pickaxe: ([metal, highlight, shade]) => toolGrip +
-    path('M28 33h7v-7h31v6h12v8h11v10h9v10h6v23h-6v7h-9V76h-6V63h-7v-9h-8v-8H58v-6H38v3H28z', metal, '#557d83') +
-    patch('M31 34h7v-5h26v6h12v8h11v7h-8v-5H67v-6H56v-3H31zm62 20h4v10h5v16h-5v-8h-4z', highlight) +
-    patch('M55 38h10v6h11v8h9v10h6v14h5v9h-5V75h-6V62h-7V52H69v-8H58v-4h-3z', shade),
+    path('M79 37h8v-6h10v19H85v-6h-6z', '#a98066') +
+    path('M35 30h7v-7h34v5h8v8h8v14h8v30h-4v8h-7v-8h-6V55h-6v-9h-9v-7H43v-3h-8z', metal, '#557d83') +
+    patch('M38 31h7v-5h28v5H56v4H38zm47 14h5v9h6v24h-5V58h-6z', highlight) +
+    patch('M56 35h15v-4h8v7h9v10h-7v-5H71v-6H56zm28 22h5v21h-5z', shade),
   trident: () => `<g transform="rotate(38 60 60)">${path('M55 96V51h10v45l-5 7z', '#719e9c', '#577b82') +
     path('M41 25h4v-6h5v24h6V23h2v-8h5v8h2v20h6V19h5v6h4v21h-6v7H65v6H55v-6h-9v-7h-5z', '#9ed1c5', '#577b82') +
     patch('M43 29h4v17h11V26h4v23H49v-4h-6zm30 0h4v15h-4zM58 61h3v33h-3z', '#d1e8df') +
@@ -42,14 +52,15 @@ const drawings = {
     patch('M71 24h19v8h11v8H72z', '#d6d4d9') + path('M56 47h48m-36 14V50m25 10V50', 'none', '#828295'),
   bow: () => path('M44 21h19v8h15v13h10v36H78v13H63v8H44v-8h15V81h13V39H59V29H44z', '#c49c7e') +
     bowstring('45 25', '45 60', '45 95', '24 60') +
-    patch('M73 42h11v9H73zm0 26h11v9H73z', '#e2c3a1'),
+    patch('M73 42h11v9H73zm0 26h11v9H73z', '#e2c3a1') +
+    shootingArrow(45, 60, 0, 64, 21, 82),
   crossbow: () => `<g transform="rotate(42 60 60)">${path('M54 27h12v48h-3v16l-3 7h-9V81l3-7z', '#b38a73') +
     patch('M56 31h4v43h-4zm-3 53h7v7h-7z', '#d4ad8e') +
     path('M18 48h6v-7h11v-7h13v-5h24v5h13v7h11v7h6v11H91v-8H79v-7H67v-4H53v4H41v7H29v8H18z', '#b58e79') +
     patch('M27 43h10v-7h12v-4h22v4h13v6h10v5H82v-6H69v-4H51v4H38v6H27z', '#e1b491') +
     path('M53 42h14v12H53z', '#a4a5b4') +
     patch('M55 44h10v3H55z', '#d9dbe1') +
-    bowstring('23 55', '60 55', '97 55', '60 77')}</g>`,
+    bowstring('23 55', '60 55', '97 55', '60 77') + shootingArrow(60, 55, -90, 52, 22, 82)}</g>`,
 };
 
 export function worldEquipment({ shape, material }) {
