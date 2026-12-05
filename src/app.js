@@ -1106,6 +1106,10 @@ function claimText(claims) {
   return claims.length === 1 ? `${escape(claims[0].name)}待领取` : `有 ${claims.length} 件奖品待领取`;
 }
 
+function rewardEquipButton(id, equipped) {
+  return button('equip-reward', equipped ? '取消展示' : '摆进花园', equipped ? 'check' : '', 'reward-equip', `data-id="${id}" aria-pressed="${equipped}"`);
+}
+
 function showRewardCollection(rewardId = '', { category, fromNotice = false, focusClaim = false } = {}) {
   if (rewardId) {
     rewardFilter = category || 'all';
@@ -1146,7 +1150,7 @@ function showRewardCollection(rewardId = '', { category, fromNotice = false, foc
     const next = series && nextInSeries[reward.series] === reward.id;
     const value = Math.min(condition.value, condition.target);
     const progressText = `<span class="reward-progress-text">${value} / ${condition.target}${claimable ? ' · 待领取' : ''}</span>`;
-    const equip = `<div class="reward-card-actions">${button('equip-reward', equipped ? '取消展示' : '摆进花园', equipped ? 'check' : '', 'reward-equip', `data-id="${reward.id}" aria-pressed="${equipped}"`)}</div>`;
+    const equip = `<div class="reward-card-actions">${rewardEquipButton(reward.id, equipped)}</div>`;
     const date = `<span class="unlock-date">${new Date(state.rewards.unlocks[reward.id]).toLocaleDateString('zh-CN')} 获得${state.rewards.unlockDetails[reward.id]?.retroactive ? ' · 历史补发' : ''}</span>`;
     const claim = `<div class="reward-card-actions">${button('claim-reward', '领取', '', 'solid-button reward-claim-button', `data-id="${reward.id}" aria-label="领取${name}"`)}</div>`;
     const progressBar = `<progress value="${value}" max="${condition.target}" aria-label="${name}解锁进度"></progress>`;
@@ -1188,9 +1192,10 @@ function showRewardDetail(id, { fromNotice = false } = {}) {
   const unlocked = Boolean(state.rewards.unlocks[id]);
   const condition = rewardProgress(state.rewards, reward, curriculumProgress(state.rewards), rewardStats(state.rewards));
   const once = rewardDetailReturn?.origin === 'notice';
+  const gardenAction = unlocked ? rewardEquipButton(id, state.rewards.equipped[rewardDisplaySlot(reward)] === id) : '';
   const detailAction = button('reward-collection', '在收藏册查看', 'book', 'outline-button', `data-id="${id}"`);
   const status = unlocked ? `已获得 · ${new Date(state.rewards.unlocks[id]).toLocaleDateString('zh-CN')}` : state.rewards.claims.includes(id) ? '已达标 · 可在收藏册领取' : '尚未获得 · 可以先看看它的样子';
-  openDialog(`<span id="reward-detail-name">${reward.name}</span>${reward.help ? rewardHelpButton(reward.help, reward.id) : ''}`, `<div class="reward-detail">${rewardViewer(reward)}<span class="reward-preview-status ${unlocked ? 'obtained' : ''}">${status}</span><h3>${reward.description}</h3><p>${reward.rule || rewardSeries[reward.series].rule}</p>${unlocked ? `<div class="dialog-actions">${detailAction}</div>` : reward.series ? '' : `<span class="reward-detail-progress">当前进度 ${Math.min(condition.value, condition.target)} / ${condition.target}</span>`}</div>`, 'reward-detail-dialog');
+  openDialog(`<span id="reward-detail-name">${reward.name}</span>${reward.help ? rewardHelpButton(reward.help, reward.id) : ''}`, `<div class="reward-detail">${rewardViewer(reward, { gardenAction })}<span class="reward-preview-status ${unlocked ? 'obtained' : ''}">${status}</span><h3>${reward.description}</h3><p>${reward.rule || rewardSeries[reward.series].rule}</p>${unlocked ? `<div class="dialog-actions">${detailAction}</div>` : reward.series ? '' : `<span class="reward-detail-progress">当前进度 ${Math.min(condition.value, condition.target)} / ${condition.target}</span>`}</div>`, 'reward-detail-dialog');
   dialog.setAttribute('aria-labelledby', 'reward-detail-name');
   disposeRewardViewer = mountRewardViewer(dialog, { animations: state.settings.animations, once, autoplay: !once || !returningFromHelp });
   dialog.scrollTop = 0;
@@ -1640,9 +1645,16 @@ function handleAction(event) {
   if (action === 'reward-detail') { showRewardDetail(target.dataset.id); return; }
   if (action === 'equipped-reward-preview') { if (state.rewards.unlocks[target.dataset.id]) showRewardDetail(target.dataset.id); return; }
   if (action === 'equip-reward') {
-    if (equipReward(state.rewards, target.dataset.id)) {
-      const scroll = rewardScrollContainer().scrollTop;
-      render();
+    const id = target.dataset.id;
+    if (!equipReward(state.rewards, id)) return;
+    const scroll = rewardScrollContainer().scrollTop;
+    render();
+    if (dialog.classList.contains('reward-detail-dialog')) {
+      const actions = target.parentElement;
+      const reward = rewardCatalog.find(item => item.id === id);
+      actions.innerHTML = rewardEquipButton(id, state.rewards.equipped[rewardDisplaySlot(reward)] === id);
+      actions.firstElementChild.focus({ preventScroll: true });
+    } else {
       showRewardCollection();
       rewardScrollContainer().scrollTop = scroll;
     }

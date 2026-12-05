@@ -50,6 +50,7 @@ test('成长花园与个人空间的佩戴物品可播放动效，关闭后返�
   await gardenItem.click();
   await expect(page.locator('.reward-viewer')).toHaveAttribute('data-effect', 'bunny');
   await expect(page.locator('.reward-viewer .reward-art > g')).toHaveCSS('animation-name', 'viewer-hop');
+  await expect(page.getByRole('button', { name: '取消展示', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: '返回收藏册', exact: true })).toHaveCount(0);
   expect(await page.locator('.reward-viewer-orbit').evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(330);
   await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
@@ -60,6 +61,7 @@ test('成长花园与个人空间的佩戴物品可播放动效，关闭后返�
   await profileItem.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.reward-viewer')).toHaveAttribute('data-effect', 'bunny');
+  await expect(page.getByRole('button', { name: '取消展示', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(page.locator('.profile-dialog')).toBeVisible();
   await expect(profileItem).toBeFocused();
@@ -88,6 +90,7 @@ test('所有物品正常彩色展示，只有已获得物品盖印，未获得�
   await expect(page.locator('.reward-detail-dialog')).toBeVisible();
   await expect(page.locator('.reward-preview-status')).toContainText('尚未获得');
   await expect(page.locator('.reward-detail-progress')).toContainText('0 / 6');
+  await expect(page.locator('.reward-viewer .reward-equip')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '在收藏册查看', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '返回收藏册', exact: true })).toHaveCount(0);
   const rotation = page.getByRole('slider', { name: '旋转芽芽种子' });
@@ -391,6 +394,50 @@ test('从获奖详情打开收藏册后播放该物品，悬停切换，普通�
   await collection.getByRole('button', { name: '关闭弹窗', exact: true }).click();
   await openMyMenu(page, '[data-action="reward-collection"]');
   await expect(collection.locator('.viewer-motion')).toHaveCount(0);
+});
+
+test('获奖详情可更换花园展示，从花园打开详情可取消展示', async ({ page }) => {
+  await seed(page, {
+    obtained: ['hello-bunny', 'little-sprout'],
+    equipped: { sticker: 'little-sprout' },
+    pending: ['hello-bunny'],
+  });
+  await page.goto('/');
+  await page.locator('.reward-notice-view').click();
+  const detail = page.getByRole('dialog', { name: '出发小兔' });
+  const place = detail.getByRole('button', { name: '摆进花园', exact: true });
+  const cancel = detail.getByRole('button', { name: '取消展示', exact: true });
+  const reset = detail.getByRole('button', { name: '回正', exact: true });
+  await expect(place).toHaveClass('reward-equip');
+  await expect(place).toHaveAttribute('aria-pressed', 'false');
+  const buttonBounds = await place.boundingBox();
+  const resetBounds = await reset.boundingBox();
+  expect(buttonBounds.y + buttonBounds.height).toBeLessThanOrEqual(resetBounds.y);
+  await detail.getByRole('button', { name: '向右旋转', exact: true }).click();
+  await place.click();
+  await expect(cancel).toHaveAttribute('aria-pressed', 'true');
+  await expect(cancel).toBeFocused();
+  await expect(detail.getByRole('slider')).toHaveAttribute('aria-valuenow', '30');
+  const gardenSticker = page.locator('.garden-display .equipped-item.sticker');
+  await expect(gardenSticker).toHaveAttribute('data-id', 'hello-bunny');
+  expect((await savedRewards(page)).equipped.sticker).toBe('hello-bunny');
+
+  await detail.getByRole('button', { name: '在收藏册查看', exact: true }).click();
+  const card = page.locator('[data-reward="hello-bunny"]');
+  await expect(card.getByRole('button', { name: '取消展示', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await card.getByRole('button', { name: '放大查看出发小兔' }).click();
+  await expect(cancel).toHaveAttribute('aria-pressed', 'true');
+  await detail.getByRole('button', { name: '关闭弹窗', exact: true }).click();
+  await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
+  await gardenSticker.click();
+  await cancel.click();
+  await expect(place).toHaveAttribute('aria-pressed', 'false');
+  await expect(gardenSticker).toHaveCount(0);
+  expect((await savedRewards(page)).equipped.sticker).toBeNull();
+  await detail.getByRole('button', { name: '在收藏册查看', exact: true }).click();
+  await expect(card.getByRole('button', { name: '摆进花园', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(gardenSticker).toHaveCount(0);
 });
 
 test('小兔、风车、飞行物品与金牌使用各自动效，预览不发奖且返回保留分类和位置', async ({ page }) => {

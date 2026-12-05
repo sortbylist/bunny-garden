@@ -49,7 +49,7 @@ export function mountRewardHover(root, selector, { enabled, defaultId = '' }) {
   return () => controller.abort();
 }
 
-export function rewardViewer(reward) {
+export function rewardViewer(reward, { gardenAction = '' } = {}) {
   const effect = effectFor(reward);
   return `<div class="reward-viewer" data-effect="${effect}">
     <div class="reward-viewer-scene">
@@ -61,6 +61,7 @@ export function rewardViewer(reward) {
       </div>
     </div>
     <p id="reward-viewer-hint" class="reward-viewer-hint">拖动转一转，也可用左右方向键</p>
+    ${gardenAction ? `<div class="reward-viewer-actions">${gardenAction}</div>` : ''}
     <div class="reward-viewer-controls" role="group" aria-label="物品展示控制">
       <button type="button" data-viewer-action="left" aria-label="向左旋转">↶</button>
       <button type="button" data-viewer-action="reset">回正</button>

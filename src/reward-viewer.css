@@ -22,6 +22,7 @@
 .reward-viewer-character .reward-art>g{transform-box:view-box;transform-origin:60px 104px}
 .reward-viewer-character::after{content:"";position:absolute;inset:7%;border-radius:26%;background:linear-gradient(115deg,transparent 30%,#fff9 48%,transparent 66%);opacity:0;pointer-events:none}
 .reward-viewer-hint{margin-top:10px!important;font-size:12px!important;line-height:1.8;color:#927b8c!important}
+.reward-viewer-actions{margin-top:10px}
 .reward-viewer-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px}
 .reward-viewer-controls button{min-width:44px;min-height:44px;border:1px solid #dfd1dc;border-radius:12px;padding:8px 12px;background:#fffcfa;color:#81667a;font-size:13px;touch-action:manipulation}
 .reward-viewer-controls button:hover{background:#f5ebf2}
