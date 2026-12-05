@@ -57,6 +57,7 @@
 .viewer-motion[data-effect=gold] .reward-viewer-character,.viewer-motion[data-effect=silver] .reward-viewer-character,.viewer-motion[data-effect=bronze] .reward-viewer-character{animation:gold-arrive .9s cubic-bezier(.2,1.3,.4,1) both}
 .viewer-once.viewer-motion :is(.reward-viewer-rays,.reward-viewer-sparkles i){animation:none}
 .viewer-once.viewer-motion .reward-viewer-scene *,.viewer-once.viewer-motion .reward-viewer-character::after{animation-iteration-count:1}
+.reward-motion-art.viewer-once.viewer-motion :is(.reward-viewer-character,.reward-viewer-character *){animation-iteration-count:1}
 .viewer-once.viewer-motion[data-effect=rocket] .reward-rocket-flame{animation-iteration-count:6}
 .viewer-paused *,.viewer-paused *::after{animation-play-state:paused!important}
 @keyframes viewer-hop{0%,15%,60%,100%{transform:translateY(0) scale(1)}22%{transform:scale(1.04,.94)}37%{transform:translateY(-18px) rotate(-4deg) scale(.98,1.03)}50%{transform:translateY(0) scale(1.05,.94)}75%{transform:translateY(-7px) rotate(3deg)}}

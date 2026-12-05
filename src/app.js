@@ -82,7 +82,7 @@ let pinyinLearningMode = 'sequence';
 const studyModes = ['sequence', 'random', 'favorites'];
 let rewardFilter = 'all';
 let worldFilter = 'animals';
-let defaultRewardMotion = '';
+let highlightedRewardId = '';
 let rewardHelpReturn = null;
 let rewardHelpHistory = [];
 let activeRewardHelp = null;
@@ -899,7 +899,7 @@ function closeDialog(returnFromPreview = true) {
   disposeCollectionMotion();
   disposeCollectionMotion = () => {};
   rewardDetailReturn = null;
-  defaultRewardMotion = '';
+  highlightedRewardId = '';
   clearRewardNotice();
   if (dialog.classList.contains('farm-book-dialog')) farmView.closeGuide();
   dialog.close();
@@ -913,6 +913,7 @@ function dismissDialog() {
     || dialog.classList.contains('reward-rules-dialog') || dialog.classList.contains('collection-dialog');
   if (libraryDetail && returningToReview) {
     rewardDetailReturn = null;
+    highlightedRewardId = '';
     showLibraryDetail();
     dialog.scrollTop = libraryDetail.rewardReturnScroll;
     const resume = dialog.querySelector('[data-action="library-next"]') || dialog.querySelector('[data-action="close-dialog"]');
@@ -1114,7 +1115,6 @@ function showRewardCollection(rewardId = '', { category, fromNotice = false, foc
   if (rewardId) {
     rewardFilter = category || 'all';
     rewardDetailReturn = null;
-    defaultRewardMotion = fromNotice ? rewardId : '';
   }
   const stats = rewardStats(state.rewards);
   const claims = rewardCatalog.filter(reward => state.rewards.claims.includes(reward.id));
@@ -1155,19 +1155,19 @@ function showRewardCollection(rewardId = '', { category, fromNotice = false, foc
     const claim = `<div class="reward-card-actions">${button('claim-reward', '领取', '', 'solid-button reward-claim-button', `data-id="${reward.id}" aria-label="领取${name}"`)}</div>`;
     const progressBar = `<progress value="${value}" max="${condition.target}" aria-label="${name}解锁进度"></progress>`;
     const status = unlocked ? `${date}${equip}` : series ? (next ? `<span class="reward-progress-text">下一个${reward.series === 'weapons' ? ` · ${value} / ${condition.target}` : ''}</span>` : '') : `${progressText}${claimable ? claim : progressBar}`;
-    return `<article class="reward-card ${unlocked ? 'unlocked' : 'locked'} ${equipped ? 'equipped' : ''}" data-reward="${reward.id}">${unlocked ? rewardStamp() : ''}<span class="reward-kind">${series ? series.name : collectionNames[reward.type]}${equipped ? ' · 展示中' : ''}</span>${button('reward-detail', art, '', 'reward-preview-trigger', `data-id="${reward.id}" aria-label="放大查看${name}"`)}<h3><span>${name}</span>${reward.help ? rewardHelpButton(reward.help, reward.id) : ''}</h3>${series ? '' : `<p>${reward.rule}</p>`}${status}</article>`;
+    return `<article class="reward-card ${unlocked ? 'unlocked' : 'locked'} ${reward.id === highlightedRewardId ? 'highlighted' : ''}" data-reward="${reward.id}">${unlocked ? rewardStamp() : ''}<span class="reward-kind">${series ? series.name : collectionNames[reward.type]}${equipped ? ' · 展示中' : ''}</span>${button('reward-detail', art, '', 'reward-preview-trigger', `data-id="${reward.id}" aria-label="放大查看${name}"`)}<h3><span>${name}</span>${reward.help ? rewardHelpButton(reward.help, reward.id) : ''}</h3>${series ? '' : `<p>${reward.rule}</p>`}${status}</article>`;
   }).join('')}</div><p class="personal-footnote">已获得的奖励一直属于你。收藏门槛看累计成长星，更换展示免费。</p></div>`, 'collection-dialog');
-  disposeCollectionMotion = mountRewardHover(dialog, '.reward-preview-trigger', { enabled: rewardMotionEnabled, defaultId: defaultRewardMotion });
   if (rewardId) {
     const preview = dialog.querySelector(`[data-reward="${CSS.escape(rewardId)}"] ${focusClaim ? '.reward-claim-button' : '.reward-preview-trigger'}`);
     preview?.scrollIntoView({ behavior: 'instant', block: 'center' });
     preview?.focus({ preventScroll: true });
   }
+  disposeCollectionMotion = mountRewardHover(dialog, '.reward-preview-trigger', { enabled: rewardMotionEnabled, initialId: fromNotice ? rewardId : '' });
 }
 
 function viewClaimNotice() {
   celebrations.dismiss();
-  defaultRewardMotion = '';
+  highlightedRewardId = '';
   const claims = rewardCatalog.filter(reward => state.rewards.claims.includes(reward.id));
   const categories = new Set(claims.map(collectionCategory));
   rewardFilter = categories.size === 1 ? collectionCategory(claims[0]) : 'all';
@@ -1604,12 +1604,13 @@ function handleAction(event) {
   }
   if (action === 'reward-collection') {
     const fromNotice = rewardDetailReturn?.origin === 'notice' && rewardDetailReturn.id === target.dataset.id;
-    if (!fromNotice) defaultRewardMotion = '';
+    highlightedRewardId = target.dataset.id || '';
     showRewardCollection(target.dataset.id, { fromNotice });
     return;
   }
   if (action === 'reward-filter' || action === 'reward-series') {
     const id = target.dataset.id;
+    if (target.getAttribute('aria-pressed') === 'false') highlightedRewardId = '';
     if (action === 'reward-filter' && Object.hasOwn(collectionNames, id)) rewardFilter = id;
     if (action === 'reward-series' && Object.hasOwn(rewardSeries, id)) worldFilter = id;
     showRewardCollection();

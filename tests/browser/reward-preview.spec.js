@@ -376,23 +376,41 @@ test('动物、怪物、武器和普通摆件可同时展示，刷新后保留�
   await expect(garden.locator('.equipped-item')).toHaveCount(3);
 });
 
-test('从获奖详情打开收藏册后播放该物品，悬停切换，普通入口默认静止', async ({ page }) => {
-  await seed(page, { obtained: ['hello-bunny'], pending: ['hello-bunny'] });
+test('获奖定位只高亮目标卡，鼠标移动后悬停动效独立切换', async ({ page }) => {
+  await seed(page, {
+    obtained: ['hello-bunny', 'little-sprout'],
+    equipped: { sticker: 'little-sprout' },
+    pending: ['hello-bunny'],
+  });
   await page.goto('/');
   await page.locator('.reward-notice-view').click();
   await page.getByRole('button', { name: '在收藏册查看', exact: true }).click();
-  await page.mouse.move(0, 0);
   const collection = page.locator('.collection-dialog');
-  const bunny = collection.locator('[data-reward="hello-bunny"] .reward-motion-art');
-  const sprout = collection.locator('[data-reward="little-sprout"] .reward-preview-trigger');
-  await expect(bunny).toHaveClass(/viewer-motion/);
-  await sprout.hover();
+  const bunny = collection.locator('[data-reward="hello-bunny"]');
+  const sprout = collection.locator('[data-reward="little-sprout"]');
+  const bunnyArt = bunny.locator('.reward-motion-art');
+  const sproutPreview = sprout.locator('.reward-preview-trigger');
+  await expect(bunny).toHaveCSS('background-color', 'rgb(242, 246, 233)');
+  await expect(bunny).toHaveCSS('border-top-color', 'rgb(185, 202, 157)');
+  await expect(sprout).toHaveCSS('background-color', 'rgb(255, 250, 241)');
+  await expect(sprout.locator('.reward-kind')).toContainText('展示中');
+  await expect(sprout.getByRole('button', { name: '取消展示' })).toHaveAttribute('aria-pressed', 'true');
+
+  await sproutPreview.dispatchEvent('pointerover', { pointerType: 'mouse', bubbles: true });
+  await expect(bunnyArt).toHaveClass(/viewer-motion/);
+  await expect(bunnyArt.locator('.reward-art > g')).toHaveCSS('animation-iteration-count', '1');
+  await sproutPreview.hover();
   await expect(collection.locator('.viewer-motion')).toHaveCount(1);
-  await expect(sprout.locator('.reward-motion-art')).toHaveClass(/viewer-motion/);
+  await expect(sproutPreview.locator('.reward-motion-art')).toHaveClass(/viewer-motion/);
+  await expect(bunny).toHaveClass(/highlighted/);
   await page.mouse.move(0, 0);
-  await expect(bunny).toHaveClass(/viewer-motion/);
+  await expect(collection.locator('.viewer-motion')).toHaveCount(0);
+  await expect(bunny).toHaveClass(/highlighted/);
+  await collection.getByRole('button', { name: '贴纸', exact: true }).click();
+  await expect(collection.locator('.reward-card.highlighted')).toHaveCount(0);
   await collection.getByRole('button', { name: '关闭弹窗', exact: true }).click();
   await openMyMenu(page, '[data-action="reward-collection"]');
+  await expect(collection.locator('.reward-card.highlighted')).toHaveCount(0);
   await expect(collection.locator('.viewer-motion')).toHaveCount(0);
 });
 
@@ -424,10 +442,16 @@ test('获奖详情可更换花园展示，从花园打开详情可取消展示',
 
   await detail.getByRole('button', { name: '在收藏册查看', exact: true }).click();
   const card = page.locator('[data-reward="hello-bunny"]');
+  await expect(card).toHaveClass(/highlighted/);
   await expect(card.getByRole('button', { name: '取消展示', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await card.getByRole('button', { name: '放大查看出发小兔' }).click();
   await expect(cancel).toHaveAttribute('aria-pressed', 'true');
   await detail.getByRole('button', { name: '关闭弹窗', exact: true }).click();
+  await expect(card).toHaveClass(/highlighted/);
+  await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
+  await openMyMenu(page, '[data-action="reward-collection"]');
+  await expect(card).not.toHaveClass(/highlighted/);
+  await expect(card.getByRole('button', { name: '取消展示', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
   await gardenSticker.click();
   await cancel.click();
@@ -647,6 +671,7 @@ test('主题徽章共用学习图标，从花园和分类详情定位到收藏�
   expect(await notice.locator('.reward-topic-icon').innerHTML()).toEqual(expected);
   await notice.getByRole('button', { name: '知道了', exact: true }).click();
   const before = await savedRewards(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const collection = page.getByRole('dialog', { name: '我的奖励收藏册' });
   const preview = collection.locator(`[data-action="reward-detail"][data-id="${id}"]`);
   const all = collection.getByRole('button', { name: '全部', exact: true });
@@ -658,6 +683,8 @@ test('主题徽章共用学习图标，从花园和分类详情定位到收藏�
     await expect(all).toHaveAttribute('aria-pressed', 'true');
     await expect(preview).toBeFocused();
     await expect(preview).toBeInViewport({ ratio: 1 });
+    await expect(collection.locator('.reward-card.highlighted')).toHaveAttribute('data-reward', id);
+    await expect(collection.locator('.viewer-motion')).toHaveCount(0);
     expect(await collection.locator('.collection-body').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
     expect(await preview.locator('.reward-topic-icon').innerHTML()).toEqual(expected);
     if (source === '花园') {

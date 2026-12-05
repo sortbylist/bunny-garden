@@ -189,12 +189,15 @@ test('错题复习底部奖励可收起和定位到收藏册，同一题只奖�
   await expect(item).toBeFocused();
   await expect(item).toBeInViewport({ ratio: 1 });
   await expect(item.locator('.viewer-motion')).toHaveCount(1);
+  const highlighted = collection.locator('.reward-card.highlighted');
+  await expect(highlighted).toHaveAttribute('data-reward', 'garden-sprout');
   const other = collection.getByRole('button', { name: '放大查看晴天花盆', exact: true });
   await other.hover();
   await expect(other.locator('.viewer-motion')).toHaveCount(1);
   await expect(item.locator('.viewer-motion')).toHaveCount(0);
   await page.mouse.move(0, 0);
-  await expect(item.locator('.viewer-motion')).toHaveCount(1);
+  await expect(collection.locator('.viewer-motion')).toHaveCount(0);
+  await expect(highlighted).toHaveAttribute('data-reward', 'garden-sprout');
   expect(await collection.locator('.collection-body').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await collection.getByRole('button', { name: '关闭弹窗' }).click();
   await expect(complete).toBeVisible();

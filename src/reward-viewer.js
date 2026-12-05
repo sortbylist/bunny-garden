@@ -26,26 +26,38 @@ export function rewardMotionArt(reward, { animated, className = '' }) {
   return `<span class="reward-motion-art ${className}${animated ? ' viewer-motion' : ''}" data-effect="${effectFor(reward)}" aria-hidden="true">${rewardCharacter(reward)}</span>`;
 }
 
-export function mountRewardHover(root, selector, { enabled, defaultId = '' }) {
+export function mountRewardHover(root, selector, { enabled, initialId = '' }) {
   const controller = new AbortController();
   const options = { signal: controller.signal };
   const target = element => element instanceof Element ? element.closest(selector) : null;
-  const fallback = defaultId && root.querySelector(`${selector}[data-id="${CSS.escape(defaultId)}"]`);
+  const initialButton = initialId ? root.querySelector(`${selector}[data-id="${CSS.escape(initialId)}"]`) : null;
+  const initialArt = initialButton?.querySelector('.reward-motion-art');
+  let waitingForMovement = Boolean(initialArt);
   let active;
   const activate = button => {
-    const art = enabled() ? (button || fallback)?.querySelector?.('.reward-motion-art') : null;
+    const art = enabled() ? button?.querySelector('.reward-motion-art') : null;
     if (art === active) return;
     active?.classList.remove('viewer-motion');
     active = art;
     active?.classList.add('viewer-motion');
   };
   root.addEventListener('pointerover', event => {
-    if (event.pointerType !== 'touch' && target(event.target)) activate(target(event.target));
+    if (!waitingForMovement && event.pointerType !== 'touch' && target(event.target)) activate(target(event.target));
   }, options);
   root.addEventListener('pointerout', event => {
-    if (event.pointerType !== 'touch' && target(event.target) !== target(event.relatedTarget)) activate(target(event.relatedTarget));
+    if (!waitingForMovement && event.pointerType !== 'touch' && target(event.target) !== target(event.relatedTarget)) activate(target(event.relatedTarget));
   }, options);
-  activate(null);
+  if (initialArt) {
+    initialArt.classList.add('viewer-once');
+    root.addEventListener('pointermove', function resumeHover(event) {
+      if (event.pointerType === 'touch' || (!event.movementX && !event.movementY)) return;
+      root.removeEventListener('pointermove', resumeHover);
+      waitingForMovement = false;
+      initialArt.classList.remove('viewer-once');
+      activate(target(event.target));
+    }, options);
+  }
+  activate(initialButton);
   return () => controller.abort();
 }
 
