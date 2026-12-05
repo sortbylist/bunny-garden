@@ -52,6 +52,10 @@ farm-tadpole canvas {
 [data-idle="sway"] { --farm-idle-animation: farm-sway 5s ease-in-out infinite; }
 .farm-frog-pose { --farm-idle-animation: farm-hop-poses 8s step-end infinite var(--farm-hop-delay, 0s); }
 .farm-float-body { --farm-idle-animation: farm-float 3.2s ease-in-out infinite; }
+.farm-float-body image { clip-path: inset(0) view-box; }
+.farm-panorama .farm-float-body {
+  mask-image: linear-gradient(#000 76%, #0009 83%);
+}
 .farm-float-ripple {
   --farm-idle-animation: farm-water 4s ease-out infinite;
   fill: none;

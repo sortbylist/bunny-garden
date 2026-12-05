@@ -6,7 +6,7 @@ export const mallardArt = publicAsset('/farm/mallard-gait.webp');
 export function ducklingPose() {
   return `<svg class="farm-sprite" viewBox="0 0 396 402" aria-hidden="true">
     <ellipse class="farm-float-ripple" cx="190" cy="304" rx="91" ry="11"/>
-    <svg class="farm-float-body" x="10" y="10" width="376" height="294" viewBox="0 0 376 294">
+    <svg class="farm-float-body" x="10" y="10" width="376" height="380" viewBox="0 0 376 380">
       <image href="${ducklingArt}" width="958" height="380"/>
     </svg>
     <ellipse class="farm-float-ripple" cx="190" cy="309" rx="100" ry="12"/>

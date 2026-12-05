@@ -114,8 +114,11 @@ test('池塘三种伙伴从领养到最终形态，自动播放完整画面并�
   const duckRow = entry(page, 'mallard');
   const duckPreview = byAction(duckRow, 'farm-stage-info').first();
   await duckPreview.click();
-  await expect(duckPreview.locator('.farm-float-body')).toHaveCSS('animation-name', 'farm-float');
-  await expect(duckPreview.locator('.farm-float-body image')).toHaveAttribute('href', /\/farm\/duckling\.webp$/);
+  const duckPreviewBody = duckPreview.locator('.farm-float-body');
+  await expect(duckPreviewBody).toHaveCSS('animation-name', 'farm-float');
+  await expect(duckPreviewBody).toHaveAttribute('viewBox', '0 0 376 380');
+  await expect(duckPreviewBody).toHaveCSS('mask-image', 'none');
+  await expect(duckPreviewBody.locator('image')).toHaveAttribute('href', /\/farm\/duckling\.webp$/);
   await duckRow.getByText('花费说明').click();
   await expect(duckRow.getByText('本次领养：4 星')).toBeVisible();
   await byAction(frogRow, 'farm-locate').click();
@@ -213,7 +216,7 @@ test('池塘三种伙伴从领养到最终形态，自动播放完整画面并�
   expect(finalPosition - initialPosition).toBeLessThan(panoramaWidth * .15);
   const liveSize = await liveScene.boundingBox();
   await residentBody(page, frog).click({ force: true });
-  await expect(tip.getByRole('status')).toHaveText('已完全长大');
+  await expect(tip.getByRole('status')).toHaveText('已完全长大：黑斑蛙（小青蛙）');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(tip).toBeHidden({ timeout: 2800 });
   await guideMark.click({ force: true });
@@ -243,7 +246,10 @@ test('池塘三种伙伴从领养到最终形态，自动播放完整画面并�
   const duck = resident(page, 'mallard');
   const duckling = duck.locator('.farm-float-body');
   await expect(duckling).toHaveCSS('animation-name', 'farm-float');
+  await expect(duckling).toHaveAttribute('viewBox', '0 0 376 380');
+  await expect(duckling).toHaveCSS('mask-image', /^linear-gradient\(/);
   await expect(duckling.locator('image')).toHaveAttribute('href', /\/farm\/duckling\.webp$/);
+  await expect(duckling.locator('image')).toHaveCSS('clip-path', 'inset(0px) view-box');
   await expect(duck.locator('.farm-float-ripple').first()).toHaveCSS('animation-name', 'farm-water');
   expect(await sampleTransforms(duckling, [0, .5, 1])).toEqual([
     'matrix(1, 0, 0, 1, 0, 0)', 'matrix(1, 0, 0, 1, 0, 5)', 'matrix(1, 0, 0, 1, 0, 0)',
@@ -265,6 +271,9 @@ test('池塘三种伙伴从领养到最终形态，自动播放完整画面并�
   }
   await expect(duck.locator('.farm-figure')).toHaveCSS('transform', 'none');
   await expect(duck.locator('.farm-actor')).toHaveCSS('transform', 'none');
+  await expect(residentName(page, 'mallard')).toHaveText('绿头鸭');
+  await residentBody(page, 'mallard').click({ force: true });
+  await expect(duck.locator('.farm-care').getByRole('status')).toHaveText('已完全长大：绿头鸭（成年绿头鸭）');
   await guide(page);
   await expect(page.locator('.star-counter b')).toHaveText('0');
   const adultPreview = byAction(duckRow, 'farm-stage-info').last();

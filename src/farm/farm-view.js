@@ -351,7 +351,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   }
 
   function showBodyFeedback(species) {
-    const { adoption, next } = farmGrowth(account().farm, species);
+    const { adoption, stage, next } = farmGrowth(account().farm, species);
     const hintDuration = 800;
     if (adoption && next) {
       const selected = sceneCreature(species.id);
@@ -379,7 +379,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       return;
     }
     const displayTime = 2000;
-    controls.innerHTML = '<p class="farm-care-status" role="status">已完全长大</p>';
+    controls.innerHTML = `<p class="farm-care-status" role="status">已完全长大：${escape(creatureName(species, stage))}</p>`;
     if (canAnimate()) {
       controls.firstElementChild.animate([{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], displayTime);
     }
