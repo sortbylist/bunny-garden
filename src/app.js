@@ -1945,7 +1945,7 @@ document.addEventListener('keydown', event => {
   if (!farmPage && navigation.keydown(event)) return;
   if (event.key === 'Escape' && app.querySelector('.my-menu[open]')) { app.querySelector('.my-menu').removeAttribute('open'); app.querySelector('.my-menu-toggle').focus(); return; }
   if (event.key === 'Escape' && mobileMenu && !dialog.open) { mobileMenu = false; render(); }
-  if (farmPage) return;
+  if (farmPage) { farmView.keydown(event); return; }
   if (bookTabs.keydown(event)) return;
   if (dialog.open || libraryPage || event.target.closest('input, select, textarea, button, a, summary')) return;
   if (state.subject === 'chinese' && state.features.chinese !== 'hanzi-structure' && !topicById(state.features.chinese) && studyModes.includes(state.mode) && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {

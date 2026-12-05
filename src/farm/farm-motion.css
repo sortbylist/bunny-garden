@@ -84,9 +84,16 @@ farm-tadpole canvas {
 .farm-form-picture .farm-mallard-shadow { visibility: hidden; }
 .farm-form-picture :is([data-form="duckling"], [data-form="mallard"]) { width: 83%; margin-inline: auto; }
 
-[data-motion="on"] :is(.farm-creature:not([data-unadopted]), .farm-form-button:is(:hover, :focus-visible, [data-previewing]))
+[data-motion="on"] :is(.farm-creature:not([data-unadopted]), .farm-stage .farm-form-picture:hover)
   :is(.farm-figure, .farm-frog-pose, .farm-float-body, .farm-float-ripple, .farm-step-foot, .farm-step-body) {
   animation: var(--farm-idle-animation);
+}
+
+@media (any-hover: hover) {
+  [data-motion="on"] .farm-species-card:hover
+    :is(.farm-figure, .farm-frog-pose, .farm-float-body, .farm-float-ripple, .farm-step-foot, .farm-step-body) {
+    animation: var(--farm-idle-animation);
+  }
 }
 
 @keyframes farm-tail {

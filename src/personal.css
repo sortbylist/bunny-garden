@@ -86,11 +86,11 @@
 .reward-ledger li small{display:block;font-size:12px;line-height:1.7;color:#af98a8;margin-top:7px}
 .reward-ledger li b{color:#b59a53;font-size:18px;white-space:nowrap}
 .reward-ledger li .star-spent{color:#8f5757}
-.collection-dialog{--collection-padding:27px;width:min(880px,calc(100% - 32px));padding:0;overflow:hidden}
-.collection-dialog[open]{display:flex;flex-direction:column}
-.collection-dialog>.dialog-heading{flex:none;margin:0;padding:12px var(--collection-padding);border-bottom:1px solid #eadfe6}
+:is(.collection-dialog,.farm-book-dialog){--collection-padding:27px;width:min(880px,calc(100% - 32px));padding:0;overflow:hidden}
+:is(.collection-dialog,.farm-book-dialog)[open]{display:flex;flex-direction:column}
+:is(.collection-dialog,.farm-book-dialog)>.dialog-heading{flex:none;margin:0;padding:12px var(--collection-padding);border-bottom:1px solid #eadfe6}
 .collection-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px var(--collection-padding) var(--collection-padding)}
-@media(max-width:760px){.collection-dialog{--collection-padding:22px}}
+@media(max-width:760px){:is(.collection-dialog,.farm-book-dialog){--collection-padding:22px}}
 .collection-intro{display:flex;align-items:center;gap:15px;justify-content:space-between;flex-wrap:wrap}
 .collection-intro p{font-size:16px;line-height:1.8}
 .collection-intro>div>span{display:block;color:#a48b9b;font-size:13px;line-height:1.8;margin-top:7px}
@@ -100,7 +100,7 @@
 .collection-filter{min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid #e3d2dd;background:#fcf7fa;font-size:14px;color:#9b7e90}
 .collection-filter.active{background:#eedde9;border-color:#bf97b1;color:#8b5c78}
 .collection-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.reward-card{position:relative;display:flex;flex-direction:column;align-items:center;padding:16px 12px;background:#fffaf1;border:1px solid #e7dbc3;border-radius:17px;min-width:0;text-align:center;cursor:pointer;overflow:hidden}
+:is(.reward-card,.farm-species-card){position:relative;display:flex;flex-direction:column;align-items:center;padding:16px 12px;background:#fffaf1;border:1px solid #e7dbc3;border-radius:17px;min-width:0;text-align:center;cursor:pointer;overflow:hidden}
 .reward-card.highlighted{border:2px solid #b9ca9d;background:#f2f6e9}
 .reward-kind{font-size:11px;color:#a38e6d;min-height:20px}
 .reward-card .reward-motion-art{margin:8px 0 12px;width:115px;height:115px}

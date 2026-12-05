@@ -18,6 +18,7 @@ const mapPreviews = [
   { name: '花田与菜地', art: 'flower-field' },
   { name: '林地', art: 'woodland' },
 ];
+const guideStatuses = { all: '全部', available: '可领养', adopted: '已领养' };
 const poseSheets = {
   'young-frog': { source: frogPoseArt, render: frogPoses },
   duckling: { source: ducklingArt, render: ducklingPose },
@@ -83,7 +84,10 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   let selectedId;
   let guideScope;
   let guideFilter;
+  let guideScroll;
   let cancelGrowth;
+  let hoveredResident;
+  let hoverTimeout;
   let careTimeout;
   let careMotionTimeout;
   let actionHintTimeout;
@@ -103,6 +107,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   const guideIsOpen = () => dialog.open && dialog.classList.contains('farm-book-dialog');
   const sceneCreature = id => root.querySelector(`.farm-creature[data-id="${id}"]`);
   const careControls = () => sceneCreature(selectedId)?.querySelector('.farm-care');
+  const careHasKeyboardFocus = () => document.activeElement?.matches(':focus-visible') && careControls()?.contains(document.activeElement);
   const resize = new ResizeObserver(() => { if (selectedId) placeCare(); });
 
   function figure(stage) {
@@ -116,8 +121,10 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
 
   function dispose() {
     cancelGrowth?.();
+    resetResidentHover();
     clearTimeout(careTimeout);
     clearTimeout(careMotionTimeout);
+    clearTimeout(actionHintTimeout);
     clearTimeout(noticeTimeout);
     selectedId = null;
     resize.disconnect();
@@ -137,12 +144,6 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     root.className = 'farm-page farm-view';
     main.append(root);
     resize.observe(root);
-    root.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || dialog.open || !selectedId || cancelGrowth) return;
-      const body = sceneCreature(selectedId)?.querySelector('.farm-resident-body');
-      clearCare();
-      body?.focus({ preventScroll: true });
-    });
     habitatId = farmHabitats[0].id;
     selectedId = null;
     showMap();
@@ -179,6 +180,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
 
   function showMap(focusId) {
     page = 'map';
+    resetResidentHover();
     clearCare();
     const cover = entry => `<img src="${art(entry.art)}" alt="" draggable="false"><span>${entry.name}</span>`;
     show(`<div class="farm-map farm-strip" tabindex="0" aria-label="农场地图，可左右浏览">
@@ -199,15 +201,23 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
 
   function showHabitat({ hint = false } = {}) {
     page = 'habitat';
+    resetResidentHover();
     clearCare();
     show(habitatScene(habitat()));
     const viewport = strip();
     viewport.scrollLeft = habitatPositions.get(habitatId) ?? 0;
+    bindResidentHover(viewport);
+    let lastPosition = viewport.scrollLeft;
     viewport.addEventListener('scroll', () => {
+      if (lastPosition === viewport.scrollLeft) return;
+      lastPosition = viewport.scrollLeft;
+      resetResidentHover();
       if (selectedId && !cancelGrowth && viewport.scrollLeft !== carePosition) clearCare();
     });
     viewport.addEventListener('click', event => {
-      if (selectedId && !cancelGrowth && !event.target.closest('button')) clearCare();
+      if (cancelGrowth || event.target.closest('button')) return;
+      resetResidentHover();
+      clearCare();
     });
     if (hint && viewport.scrollWidth > viewport.clientWidth) showPanHint(viewport);
   }
@@ -248,7 +258,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     const bodyLabel = unadopted ? `查看${name}的领养提示` : mature ? `查看${name}的成长状态` : `照料${name}`;
     const body = action('select-body', figure(stage), '', 'farm-resident-body',
       `data-id="${species.id}" aria-label="${bodyLabel}" ${canCare ? 'aria-expanded="false"' : ''} ${replay ? 'tabindex="-1"' : ''}`);
-    return `<div class="farm-creature" data-id="${species.id}" data-stage="${stage.id}" ${unadopted ? 'data-unadopted' : ''} style="${creaturePosition(stage, entry)}">
+    return `<div class="farm-creature" data-id="${species.id}" data-stage="${stage.id}" ${unadopted ? 'data-unadopted' : ''} ${mature ? 'data-mature' : ''} style="${creaturePosition(stage, entry)}">
       <div class="farm-actor">
         ${body}
         ${replay ? '' : `${action('guide-species', `${name}${guideMark}`, '', 'farm-resident-name farm-scene-label', `data-id="${species.id}" aria-haspopup="dialog" ${guideLabel}`)}
@@ -270,7 +280,53 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   }
 
   function updateResidents() {
+    resetResidentHover();
     root.querySelector('.farm-panorama').innerHTML = residents(habitat());
+  }
+
+  function resetResidentHover() {
+    clearTimeout(hoverTimeout);
+    hoveredResident?.removeAttribute('data-hovered');
+    hoveredResident = null;
+  }
+
+  function scheduleHoverCare() {
+    clearTimeout(hoverTimeout);
+    const resident = hoveredResident;
+    if (!resident?.querySelector('.farm-resident-body[aria-expanded]')) return;
+    if (resident.dataset.id === selectedId) {
+      keepCareOpen();
+      return;
+    }
+    hoverTimeout = setTimeout(() => {
+      if (resident.dataset.id === selectedId || dialog.open || cancelGrowth || !resident.isConnected || careHasKeyboardFocus()) return;
+      showCare(farmSpeciesById.get(resident.dataset.id), '', { focus: false });
+    }, 200);
+  }
+
+  function bindResidentHover(viewport) {
+    const onHover = event => {
+      if (event.pointerType !== 'mouse' || event.buttons || dialog.open || cancelGrowth || viewport.hasAttribute('data-dragging')) return;
+      const target = event.type === 'pointerover' ? event.target : event.relatedTarget;
+      const resident = target instanceof Element && viewport.contains(target) ? target.closest('.farm-creature') : null;
+      if (resident === hoveredResident) return;
+      const previous = hoveredResident;
+      resetResidentHover();
+      if (previous?.dataset.id === selectedId && careControls()?.querySelector('.farm-care-row')) keepCareOpen(450);
+      if (!resident) return;
+      hoveredResident = resident;
+      resident.dataset.hovered = '';
+      scheduleHoverCare();
+    };
+    viewport.addEventListener('pointerover', onHover);
+    viewport.addEventListener('pointerout', onHover);
+    viewport.addEventListener('pointerdown', () => clearTimeout(hoverTimeout));
+    viewport.addEventListener('focusout', event => {
+      const controls = careControls();
+      if (cancelGrowth || !controls?.querySelector('.farm-care-row') || !controls.contains(event.target) || controls.contains(event.relatedTarget)) return;
+      if (hoveredResident?.dataset.id !== selectedId) keepCareOpen(450);
+      scheduleHoverCare();
+    });
   }
 
   function selectCreature(id) {
@@ -320,10 +376,13 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   function keepCareOpen(milliseconds = 6000) {
     clearTimeout(careTimeout);
     carePosition = position();
-    careTimeout = setTimeout(clearCare, milliseconds);
+    careTimeout = setTimeout(() => {
+      if (careControls()?.querySelector('.farm-care-row') && (hoveredResident?.dataset.id === selectedId || careHasKeyboardFocus())) return;
+      clearCare();
+    }, milliseconds);
   }
 
-  function showCare(species, message = '') {
+  function showCare(species, message = '', { focus = true } = {}) {
     const selected = selectCreature(species.id);
     selected.removeAttribute('data-action-hint');
     const { adoption, stage, next, progress } = farmGrowth(account().farm, species);
@@ -346,8 +405,15 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       ${canCare || message ? `<p class="farm-care-status" role="status">${escape(message)}</p>` : ''}`;
     keepCareOpen();
     placeCare();
+    if (!focus) return;
     const focusTarget = canCare ? body : selected.querySelector(adoption ? '.farm-resident-name' : '.farm-adopt');
     focusTarget?.focus({ preventScroll: true });
+  }
+
+  function keydown(event) {
+    if (event.key !== 'Escape' || dialog.open || cancelGrowth) return;
+    resetResidentHover();
+    clearCare();
   }
 
   function showBodyFeedback(species) {
@@ -406,28 +472,60 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     else resident.querySelector(adoption ? '.farm-resident-name' : '.farm-adopt').focus({ preventScroll: true });
   }
 
-  function guideRow(species, farm) {
-    const { adoption, index, progress } = farmGrowth(farm, species);
+  function guideCard(species, farm) {
+    const { adoption, next } = farmGrowth(farm, species);
+    const status = adoption ? (next ? '已领养' : '已完全长大') : '可领养';
+    return action('species-info', `<span class="farm-form-picture">${figure(species.stages.at(-1))}</span>
+      <strong>${escape(species.name)}</strong><span class="farm-card-status">${status}</span>`, '', 'farm-species-card',
+    `data-id="${species.id}" aria-label="${escape(species.name)}，${status}"`);
+  }
+
+  function guideDetails(species) {
+    const growth = farmGrowth(account().farm, species);
+    const entry = farmHabitatById.get(species.habitat);
     const care = farmCareLabel(species);
-    return `<article class="farm-guide-row" data-species="${species.id}">
-      <header><h4>${go('species-info', species.id, species.name, 'info', 'farm-species-name')}</h4>
-      <div class="farm-guide-actions">
-        ${adoption ? '' : `<details class="farm-cost"><summary>花费说明</summary><div><p>本次领养：${species.price} 星</p><p>养到最后：${care} ${farmTotalCare(species)} 次，共 ${farmTotalCare(species) * farmCareCost} 星</p></div></details>`}
-        ${go('locate', species.id, '去看看', 'chevron', 'farm-primary')}
-      </div></header>
-      <div class="farm-route" role="group" aria-label="${species.name}的成长路线" tabindex="0">
-        ${species.stages.map((stage, stageIndex) => {
-          const acquired = adoption && stageIndex <= index;
-          const current = adoption && stageIndex === index + 1;
-          const label = current ? progressLabel(species, stage, progress) : `${care} ${stage.care} 次`;
-          return `${stageIndex ? `<div class="farm-link"><span>${label}</span>${current ? progressBar(label, progress, stage.care) : '<i></i>'}</div>` : ''}
-            <div class="farm-form">${action('stage-info', `<span class="farm-form-picture">${figure(stage)}</span><b>${stage.name}</b>`, '', 'farm-form-button', `data-id="${species.id}" data-stage="${stage.id}"`)}
-              ${acquired ? '<span class="farm-acquired">已获取</span>' : ''}
-              ${acquired && stageIndex ? action('replay', '重看成长动画', '', 'farm-button farm-replay', `data-id="${species.id}" data-stage="${stage.id}"`) : ''}</div>`;
-        }).join('')}
+    const totalCare = farmTotalCare(species);
+    return `${action('guide-back', '返回图鉴列表', 'chevron', 'outline-button previous farm-guide-back')}
+      <header class="farm-guide-intro">
+        <div>
+          <p class="farm-guide-meta">${escape(entry.name)} · ${growth.adoption ? '已领养' : '可领养'}</p>
+          <h3 id="farm-species-title" tabindex="-1">${escape(species.name)}</h3>
+        </div>
+        ${go('locate', species.id, '去看看', 'chevron', 'outline-button next')}
+        <p class="farm-guide-description">${escape(species.description)}</p>
+        ${growth.adoption ? '' : `<p class="farm-guide-cost">领养 ${species.price} 星 · 养到最后需${care} ${totalCare} 次，花费 ${totalCare * farmCareCost} 星</p>`}
+      </header>
+      <h4 id="farm-route-title">成长过程</h4>
+      <ol class="farm-route" aria-labelledby="farm-route-title" role="list">
+        ${species.stages.map((stage, stageIndex) => guideStage(species, stage, stageIndex, growth)).join('')}
+      </ol>`;
+  }
+
+  function guideStage(species, stage, stageIndex, { adoption, index, progress }) {
+    const acquired = adoption && stageIndex <= index;
+    const upcoming = adoption && stageIndex === index + 1;
+    const label = upcoming ? progressLabel(species, stage, progress) : `${farmCareLabel(species)} ${stage.care} 次`;
+    return `<li class="farm-stage" data-stage="${stage.id}">
+      <div class="farm-form-picture">
+        ${stageIndex > 0 ? `<span class="farm-stage-arrival">${icon('down')}</span>` : ''}
+        ${figure(stage)}
       </div>
-      <section class="farm-intro" tabindex="-1" hidden></section>
-    </article>`;
+      <div class="farm-stage-content">
+        <div class="farm-stage-heading"><h5>${escape(stage.name)}</h5>${acquired ? '<span class="farm-acquired">已获取</span>' : ''}</div>
+        <p>${escape(stage.description)}</p>
+        ${stageIndex > 0 ? `<div class="farm-stage-progress"><p>${label}</p>${upcoming ? progressBar(label, progress, stage.care) : ''}</div>` : ''}
+        ${acquired && stageIndex > 0 ? action('replay', '重看成长动画', '', 'outline-button farm-replay', `data-id="${species.id}" data-stage="${stage.id}" aria-label="重看成长动画：${escape(stage.name)}"`) : ''}
+      </div>
+    </li>`;
+  }
+
+  function guideButtons(name, label, options, selected) {
+    return `<div class="farm-filter-row" role="group" aria-label="${label}">
+      <span class="farm-filter-label" aria-hidden="true">${label}</span>
+      <div class="collection-filters">${options.map(([id, title]) =>
+        action(name, escape(title), '', `collection-filter${id === selected ? ' active' : ''}`, `data-id="${id}" aria-pressed="${id === selected}"`)
+      ).join('')}</div>
+    </div>`;
   }
 
   function updateGuide() {
@@ -441,46 +539,58 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     const list = dialog.querySelector('.farm-guide-list');
     list.innerHTML = farmHabitats.map(entry => {
       const group = entries.filter(species => species.habitat === entry.id);
-      return group.length ? `<section><h3 class="farm-guide-habitat">${entry.name}</h3>${group.map(species => guideRow(species, farm)).join('')}</section>` : '';
+      return group.length ? `<section class="farm-guide-group"><h3>${escape(entry.name)}</h3>
+        <div class="collection-grid">${group.map(species => guideCard(species, farm)).join('')}</div></section>` : '';
     }).join('') || '<p class="farm-empty">没有找到符合条件的生物。</p>';
   }
 
   function showGuide(species) {
     guideScope = page === 'habitat' ? habitatId : '';
     guideFilter = !species && guideScope && !speciesHere().some(entry => farmGrowth(account().farm, entry).adoption) ? 'available' : 'all';
-    openDialog('成长图鉴', `<div class="farm-book"><aside class="farm-filters" aria-label="筛选图鉴">
-        <label>搜索生物 <input type="search" data-farm-search placeholder="输入名称"></label>
-        <label>栖息地 <select data-farm-scope><option value="">全部</option>${farmHabitats.map(entry => `<option value="${entry.id}" ${entry.id === guideScope ? 'selected' : ''}>${entry.name}</option>`).join('')}</select></label>
-        <label>领养状态 <select data-farm-filter><option value="all">全部</option><option value="available" ${guideFilter === 'available' ? 'selected' : ''}>可领养</option><option value="adopted">已领养</option></select></label>
-      </aside><div class="farm-guide-list"></div></div>`, 'farm-book-dialog');
+    openDialog('成长图鉴', `<div class="farm-book collection-body">
+      <div class="farm-catalog">
+        <div class="farm-filters">
+          <label class="nav-search">${icon('search')}<input type="search" data-farm-search placeholder="搜索动植物名称" aria-label="搜索动植物名称" autocomplete="off"></label>
+          ${guideButtons('guide-scope', '栖息地', [['', '全部'], ...farmHabitats.map(entry => [entry.id, entry.name])], guideScope)}
+          ${guideButtons('guide-filter', '领养状态', Object.entries(guideStatuses), guideFilter)}
+        </div>
+        <div class="farm-guide-list"></div>
+      </div>
+      <section class="farm-species-detail" aria-labelledby="farm-species-title" hidden></section>
+    </div>`, 'farm-book-dialog');
     dialog.dataset.motion = motionEnabled() ? 'on' : 'off';
     dialog.querySelector('[data-farm-search]').addEventListener('input', updateGuide);
-    dialog.querySelector('[data-farm-scope]').addEventListener('change', event => { guideScope = event.target.value; updateGuide(); });
-    dialog.querySelector('[data-farm-filter]').addEventListener('change', event => { guideFilter = event.target.value; updateGuide(); });
-    if (species) dialog.querySelector('[data-farm-search]').value = species.name;
     updateGuide();
-    if (species) introduction(dialog.querySelector(`[data-species="${species.id}"]`), species);
+    if (species) showGuideSpecies(species);
+  }
+
+  function showGuideSpecies(species, card) {
+    const book = dialog.querySelector('.farm-book');
+    const detail = book.querySelector('.farm-species-detail');
+    guideScroll = card ? book.scrollTop : undefined;
+    detail.dataset.species = species.id;
+    detail.innerHTML = guideDetails(species);
+    book.querySelector('.farm-catalog').hidden = true;
+    detail.hidden = false;
+    book.scrollTop = 0;
+    detail.querySelector('#farm-species-title').focus({ preventScroll: true });
+  }
+
+  function returnToGuide() {
+    const book = dialog.querySelector('.farm-book');
+    const detail = book.querySelector('.farm-species-detail');
+    const speciesId = detail.dataset.species;
+    detail.hidden = true;
+    detail.replaceChildren();
+    book.querySelector('.farm-catalog').hidden = false;
+    book.scrollTop = guideScroll ?? 0;
+    book.querySelector(`.farm-species-card[data-id="${speciesId}"]`)?.focus({ preventScroll: guideScroll !== undefined });
   }
 
   function closeGuide() {
     if (dialog.hasAttribute('data-farm-replay')) cancelGrowth?.(false);
     delete dialog.dataset.motion;
     dialog.querySelector('.farm-book')?.remove();
-  }
-
-  function introduction(target, species, stage) {
-    const intro = target.closest('.farm-guide-row').querySelector('.farm-intro');
-    intro.hidden = false;
-    intro.innerHTML = `<h5>${stage ? stage.name : species.name}</h5><p>${escape(stage ? stage.description : species.description)}</p>`;
-    intro.focus();
-  }
-
-  function observeForm(target) {
-    const previous = dialog.querySelector('.farm-form-button[data-previewing]');
-    if (previous !== target) {
-      previous?.removeAttribute('data-previewing');
-      target.dataset.previewing = '';
-    }
   }
 
   function careGlow(creature) {
@@ -578,19 +688,13 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   }
 
   function replayGrowth(transition, target) {
-    if (!canAnimate()) {
-      introduction(target, transition.species, transition.to);
-      return;
-    }
+    if (!canAnimate()) return;
     const entry = farmHabitatById.get(transition.species.habitat);
     const overlay = document.createElement('div');
     overlay.className = 'farm-replay-scene';
     overlay.innerHTML = `${habitatScene(entry, transition)}${action('stop-replay', '', 'close', 'farm-button farm-replay-close', 'aria-label="返回成长图鉴"')}`;
     const book = dialog.querySelector('.farm-book');
-    const list = book.querySelector('.farm-guide-list');
-    const bookScroll = list.scrollTop;
-    const route = target.closest('.farm-route');
-    const routeScroll = route.scrollLeft;
+    const bookScroll = book.scrollTop;
     const fitScene = () => {
       const { x, y, width, height } = root.getBoundingClientRect();
       overlay.style.setProperty('--replay-x', `${x}px`);
@@ -612,8 +716,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       overlay.remove();
       delete dialog.dataset.farmReplay;
       dialog.setAttribute('aria-labelledby', 'dialog-title');
-      list.scrollTop = bookScroll;
-      route.scrollLeft = routeScroll;
+      book.scrollTop = bookScroll;
       cancelGrowth = null;
       if (focus) target.focus({ preventScroll: true });
     };
@@ -663,13 +766,27 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       strip().focus({ preventScroll: true });
       return;
     }
-    if (name === 'farm-guide') { showGuide(); return; }
+    if (name === 'farm-guide') { resetResidentHover(); clearCare(); showGuide(); return; }
+    if (fromGuide && name === 'farm-guide-back') { returnToGuide(); return; }
+    if (fromGuide && (name === 'farm-guide-scope' || name === 'farm-guide-filter')) {
+      if (name === 'farm-guide-scope') guideScope = id;
+      else guideFilter = id;
+      for (const option of target.parentElement.children) {
+        const selected = option === target;
+        option.classList.toggle('active', selected);
+        option.setAttribute('aria-pressed', selected);
+      }
+      updateGuide();
+      return;
+    }
     if (farmDebugEnabled && name === 'farm-reset' && page === 'habitat') {
       const { farm } = account();
       if (!speciesHere().some(species => farm?.adopted[species.id])) {
         notice('这里还没有领养的动植物。');
         return;
       }
+      resetResidentHover();
+      clearCare();
       openDialog('重置栖息地', `<p class="dialog-intro">清除「${habitat().name}」的领养和照料进度。已花费的成长星不会退回。</p>
         <div class="dialog-actions">${button('close-dialog', '取消', '', 'outline-button', 'autofocus')}${action('reset-confirm', '确认重置', '', 'solid-button')}</div>
         <p role="status" data-farm-reset-status></p>`, 'farm-reset-dialog');
@@ -677,17 +794,13 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     }
     if (!species) return;
     if (name === 'farm-locate' && fromGuide) { locate(species); return; }
-    if (name === 'farm-guide-species') { clearCare(); showGuide(species); return; }
+    if (name === 'farm-guide-species') { resetResidentHover(); clearCare(); showGuide(species); return; }
     if (name === 'farm-select-body') {
       showBodyFeedback(species);
       return;
     }
-    if (name === 'farm-species-info' || name === 'farm-stage-info') {
-      if (name === 'farm-stage-info') observeForm(target);
-      introduction(target, species, species.stages.find(form => form.id === stage));
-      return;
-    }
-    if (name === 'farm-replay') {
+    if (name === 'farm-species-info' && fromGuide) { showGuideSpecies(species, target); return; }
+    if (name === 'farm-replay' && fromGuide) {
       const growth = farmGrowth(account().farm, species);
       const index = species.stages.findIndex(form => form.id === stage);
       if (growth.adoption && index > 0 && index <= growth.index) {
@@ -710,12 +823,14 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     const feedback = `${adopting ? '领养成功' : '成长+1'}，成长星${result.starChange}`;
     notice(feedback);
     if (adopting) {
+      resetResidentHover();
       clearCare();
       sceneCreature(id).outerHTML = creature(species, species.stages[0], habitat());
       const resident = sceneCreature(id);
       resident.querySelector('.farm-resident-name').focus({ preventScroll: true });
       careGlow(resident);
     } else if (result.transition) {
+      resetResidentHover();
       clearTimeout(careTimeout);
       const acquired = `${result.transition.to.name} · 已获取`;
       const finish = (text = acquired) => {
@@ -757,5 +872,5 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     }
   }
 
-  return { mount, dispose, handle, position, closeGuide };
+  return { mount, dispose, handle, keydown, position, closeGuide };
 }

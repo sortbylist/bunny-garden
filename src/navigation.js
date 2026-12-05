@@ -142,7 +142,7 @@ export function createNavigation(select) {
   }
 
   function input(event) {
-    if (!event.target.matches('.nav-search input')) return false;
+    if (!event.target.matches('.nav-panel .nav-search input')) return false;
     const query = event.target.value.trim().toLocaleLowerCase();
     const panel = event.target.closest('.nav-panel');
     let count = 0;
