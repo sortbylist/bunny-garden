@@ -2,17 +2,14 @@ import { rewardCatalog } from './rewards.js';
 import { rewardMotionArt } from './reward-viewer.js';
 import { rewardSeries } from './reward-series.js';
 
-const starsNoticeDuration = 3_000;
 const rewardNoticeDuration = 5_000;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
-export function createRewardCelebration({ getState, persist, mainDialog, myTarget, playSound, viewNotice, viewClaims }) {
+export function createRewardCelebration({ getState, persist, mainDialog, myTarget, playSound, viewNotice, viewClaims, pauseWhen = () => false }) {
   let notice = null;
   let timer = null;
   let closing = false;
-  let starsOnly = null;
-  const starAmounts = new Map();
-  const paused = () => document.hidden || mainDialog.open && ['collection-dialog', 'reward-help-dialog', 'reward-rules-dialog', 'reward-detail-dialog'].some(name => mainDialog.classList.contains(name));
+  const paused = () => pauseWhen() || document.hidden || mainDialog.open && ['collection-dialog', 'reward-help-dialog', 'reward-rules-dialog', 'reward-detail-dialog'].some(name => mainDialog.classList.contains(name));
   const motion = () => getState().settings.animations && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function clear() {
@@ -55,20 +52,19 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
     const pending = state.rewards.pending;
     const identifier = pending[0];
     const reward = rewardCatalog.find(item => item.id === identifier);
-    if (!reward && !starsOnly) return;
-    const gold = reward?.tier === 'gold';
+    if (!reward) return;
+    const gold = reward.tier === 'gold';
     const animated = motion();
-    const art = reward ? rewardMotionArt(reward, { animated, className: gold ? 'gold-prize' : '' }) : '<span class="reward-star-symbol" aria-hidden="true">★</span>';
+    const art = rewardMotionArt(reward, { animated, className: gold ? 'gold-prize' : '' });
     notice = document.createElement(gold ? 'dialog' : 'aside');
     notice.addEventListener('click', handleNoticeClick);
-    notice.dataset.rewardNotice = identifier || 'stars';
-    const extra = reward ? starAmounts.get(identifier) || 0 : starsOnly;
-    const retroactive = reward && state.rewards.unlockDetails[identifier]?.retroactive;
+    notice.dataset.rewardNotice = identifier;
+    const retroactive = state.rewards.unlockDetails[identifier]?.retroactive;
     const count = pending.length > 1 ? `还有 ${pending.length - 1} 件收获等着你` : '每一步成长，都值得庆祝';
     if (gold) {
       notice.className = `gold-celebration ${animated ? 'gold-motion' : ''}`;
       notice.setAttribute('aria-labelledby', 'gold-title');
-      notice.innerHTML = `<div class="gold-rays" aria-hidden="true"></div><div class="gold-sparkles" aria-hidden="true">${Array.from({ length: 18 }, (_, index) => `<i style="--i:${index}">✦</i>`).join('')}</div><button type="button" data-action="dismiss-reward" class="gold-close" aria-label="收下金牌并关闭">×</button><div class="gold-heading">属于你的闪亮时刻</div>${art}<h2 id="gold-title">${escape(reward.name)}</h2><p>${escape(reward.description)}</p><p class="gold-rule">${escape(reward.rule)}</p>${retroactive ? '<small>根据历史学习记录补发</small>' : ''}${extra ? `<p>同时收获 ${extra} 颗成长星</p>` : ''}<div class="gold-actions"><button type="button" data-action="reward-notice-view" data-id="${reward.id}" class="outline-button">查看</button><button type="button" data-action="dismiss-reward" class="gold-accept">太棒啦，收下金牌</button></div><small>${count}</small>`;
+      notice.innerHTML = `<div class="gold-rays" aria-hidden="true"></div><div class="gold-sparkles" aria-hidden="true">${Array.from({ length: 18 }, (_, index) => `<i style="--i:${index}">✦</i>`).join('')}</div><button type="button" data-action="dismiss-reward" class="gold-close" aria-label="收下金牌并关闭">×</button><div class="gold-heading">属于你的闪亮时刻</div>${art}<h2 id="gold-title">${escape(reward.name)}</h2><p>${escape(reward.description)}</p><p class="gold-rule">${escape(reward.rule)}</p>${retroactive ? '<small>根据历史学习记录补发</small>' : ''}<div class="gold-actions"><button type="button" data-action="reward-notice-view" data-id="${reward.id}" class="outline-button">查看</button><button type="button" data-action="dismiss-reward" class="gold-accept">太棒啦，收下金牌</button></div><small>${count}</small>`;
       document.body.append(notice);
       notice.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
       notice.showModal();
@@ -78,14 +74,13 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
       notice.className = `reward-notice ${animated ? 'animate-reward' : ''}`;
       notice.setAttribute('role', 'status');
       notice.setAttribute('aria-live', 'polite');
-      const viewReward = reward ? ` data-id="${reward.id}"` : '';
-      notice.innerHTML = `<div class="reward-confetti" aria-hidden="true">${Array.from({ length: 9 }, (_, index) => `<i style="--i:${index}"></i>`).join('')}</div>${art}<div class="reward-notice-copy"><strong>${reward ? `解锁了${escape(reward.name)}` : `收获 ${extra} 颗成长星`}</strong><p>${extra && reward ? `+${extra} 星 · ` : ''}${reward ? escape(reward.rule || rewardSeries[reward.series].rule) : '认真尝试，值得庆祝'}</p><small>${retroactive ? '根据历史学习记录补发 · ' : ''}${reward ? count : ''}</small></div><button type="button" data-action="dismiss-reward" class="reward-notice-ack">知道了</button><button type="button" data-action="reward-notice-view"${viewReward} class="reward-notice-view">查看</button><button type="button" data-action="dismiss-reward" class="reward-notice-close" aria-label="收起奖励提示">×</button>`;
+      notice.innerHTML = `<div class="reward-confetti" aria-hidden="true">${Array.from({ length: 9 }, (_, index) => `<i style="--i:${index}"></i>`).join('')}</div>${art}<div class="reward-notice-copy"><strong>解锁了${escape(reward.name)}</strong><p>${escape(reward.rule || rewardSeries[reward.series].rule)}</p><small>${retroactive ? '根据历史学习记录补发 · ' : ''}${count}</small></div><button type="button" data-action="dismiss-reward" class="reward-notice-ack">知道了</button><button type="button" data-action="reward-notice-view" data-id="${reward.id}" class="reward-notice-view">查看</button><button type="button" data-action="dismiss-reward" class="reward-notice-close" aria-label="收起奖励提示">×</button>`;
       const overlay = mainDialog.open && !mainDialog.classList.contains('review-card-dialog');
       if (overlay) notice.setAttribute('popover', 'manual');
       (mainDialog.open ? mainDialog : document.body).append(notice);
       if (overlay) notice.showPopover();
     }
-    timer = setTimeout(() => dismiss({ animate: false }), reward ? rewardNoticeDuration : starsNoticeDuration);
+    timer = setTimeout(() => dismiss({ animate: false }), rewardNoticeDuration);
   }
 
   async function dismiss({ animate = true } = {}) {
@@ -108,11 +103,9 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
     if (identifier === 'claims') {
       getState().rewards.claimNotice = false;
       persist();
-    } else if (identifier === 'stars') starsOnly = null;
-    else {
+    } else {
       const rewards = getState().rewards;
       rewards.pending = rewards.pending.filter(id => id !== identifier);
-      starAmounts.delete(identifier);
       persist();
     }
     if (current.tagName === 'DIALOG') current.close();
@@ -124,19 +117,9 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
 
   function celebrate(result) {
     if (!result || !result.stars && !result.unlocked?.length) return;
-    if (result.unlocked?.length) {
-      starAmounts.set(result.unlocked[0], result.stars || 0);
-      starsOnly = null;
-    } else if (!getState().rewards.pending.length && !notice) starsOnly = result.stars;
     persist();
     pump();
   }
 
-  function reset() {
-    clear();
-    starsOnly = null;
-    starAmounts.clear();
-  }
-
-  return { clear, resume, celebrate, dismiss, reset };
+  return { clear, resume, celebrate, dismiss };
 }

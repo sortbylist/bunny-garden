@@ -203,28 +203,41 @@ test('已有 24 颗星时启动即提示领取草方块，刷新后仍可领取�
   expect(saved.totals.stars).toBe(24);
 });
 
-test('星星提示的查看打开星星明细', async ({ page }) => {
+test('新获得的成长星在右上角余额左侧短暂显示，点击余额打开明细', async ({ page }) => {
   const state = fresh();
   state.rewards.unlocks['hello-bunny'] = Date.now();
   await seed(page, state);
   await pauseRewardClock(page);
   await page.goto('/');
   await page.locator('[data-action="known"]').click();
-  const notice = page.locator('[data-reward-notice="stars"]');
-  await expect(notice).toContainText('收获 1 颗成长星');
-  await notice.getByRole('button', { name: '查看', exact: true }).click();
+  const counter = page.locator('.star-counter');
+  const delta = page.locator('.star-counter-wrap > [data-star-delta]');
+  await expect(delta).toHaveText('+1');
+  await expect(counter.locator('b')).toHaveText('1');
+  const deltaBounds = await delta.boundingBox();
+  expect(deltaBounds.x + deltaBounds.width).toBeLessThan((await counter.boundingBox()).x);
+  await expect(counter.locator('.icon').first()).toBeVisible();
+  const rise = await delta.evaluate(element => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    animation.currentTime = 0;
+    const start = element.getBoundingClientRect().y;
+    animation.currentTime = 1700;
+    return { movedUp: element.getBoundingClientRect().y < start, fading: Number(getComputedStyle(element).opacity) < 1 };
+  });
+  expect(rise).toEqual({ movedUp: true, fading: true });
+  await expect(page.locator('.reward-notice')).toHaveCount(0);
+  await counter.click();
   const ledger = page.getByRole('dialog', { name: '每颗星星，都有来处' });
-  await expect(notice).toHaveCount(0);
-  await page.clock.runFor(4_000);
   await expect(ledger.locator('.reward-ledger')).toContainText('认识学习项目：a');
   await ledger.getByRole('button', { name: '关闭弹窗' }).click();
-  await expect(notice).toHaveCount(0);
   await page.locator('[data-action="known"]').click();
-  await expect(notice).toContainText('收获 1 颗成长星');
-  await page.clock.runFor(2_000);
-  await expect(notice).toBeVisible();
-  await page.clock.runFor(1_100);
-  await expect(notice).toHaveCount(0);
+  await expect(delta).toHaveText('+1');
+  await expect(counter.locator('b')).toHaveText('2');
+  await page.clock.runFor(1_000);
+  await expect(delta).toBeVisible();
+  await page.clock.runFor(900);
+  await expect(delta).toBeHidden();
 });
 
 test('普通收藏奖励悬停和聚焦时仍在 5 秒自动收起并继续下一件', async ({ page }) => {

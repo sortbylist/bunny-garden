@@ -11,6 +11,7 @@ import { rewardTopics } from './reward-curriculum.js';
 import { emptyRewards, rewardDisplaySlots, rewardTypes } from './rewards.js';
 import { defaultState } from './engine.js';
 import { recoverPracticeCorrect } from './chinese-practice.js';
+import { farmSpeciesById } from './farm/farm.js';
 
 export const dataVersion = 2;
 export const invalidData = () => { throw new Error('学习数据不完整或格式有误，本机记录未修改。'); };
@@ -54,7 +55,7 @@ function createVersionTwoDocument(state) {
     .filter(([key]) => key.startsWith('pinyin-modes:')));
   const data = {
     version: 2,
-    profile: { nickname: state.nickname, rewards },
+    profile: { nickname: state.nickname, rewards, ...(state.farm && { farm: state.farm }) },
     settings: state.settings,
     navigation: { subject: state.subject, collapsed: state.collapsed, pinyinModes },
     subjects: {},
@@ -439,10 +440,11 @@ export function readLearningDocument(data, version, readRewards) {
   record(data, ['version', 'profile', 'settings', 'navigation', 'subjects']);
   validate(data.version === version);
   const state = defaultState();
-  record(data.profile, ['nickname', 'rewards']);
+  record(data.profile, ['nickname', 'rewards'], version === 2 ? ['farm'] : []);
   validate(isString(data.profile.nickname));
   state.nickname = data.profile.nickname;
   state.rewards = { ...readRewards(data.profile.rewards), mastery: {} };
+  if (Object.hasOwn(data.profile, 'farm')) state.farm = readFarm(data.profile.farm, state.rewards.totals.stars);
   record(data.settings, [], Object.keys(state.settings));
   validate(Object.values(data.settings).every(value => typeof value === 'boolean'));
   Object.assign(state.settings, data.settings);
@@ -466,6 +468,29 @@ export function readLearningDocument(data, version, readRewards) {
   if (nodes.has(phonicsTopic.id)) restorePhonics(state, nodes.get(phonicsTopic.id));
   state.history.sort((first, second) => first.time - second.time);
   return state;
+}
+
+export function readFarm(farm, stars) {
+  record(farm, ['spent', 'adopted'], ['spending']);
+  validate(Number.isSafeInteger(farm.spent) && farm.spent >= 0 && farm.spent <= stars && isRecord(farm.adopted));
+  const spending = readList(farm, 'spending', entry => {
+    record(entry, ['type', 'speciesId', 'stars', 'time']);
+    return ['adopt', 'care'].includes(entry.type) && farmSpeciesById.has(entry.speciesId) &&
+      Number.isSafeInteger(entry.stars) && entry.stars > 0 &&
+      Number.isSafeInteger(entry.time) && Number.isFinite(new Date(entry.time).getTime());
+  });
+  validate(spending.reduce((sum, entry) => sum + entry.stars, 0) <= farm.spent);
+  let careSpent = 0;
+  for (const [id, adoption] of Object.entries(farm.adopted)) {
+    record(adoption, ['stage', 'progress']);
+    const species = farmSpeciesById.get(id);
+    const stageIndex = species?.stages.findIndex(stage => stage.id === adoption.stage) ?? -1;
+    validate(stageIndex >= 0 && Number.isSafeInteger(adoption.progress) && adoption.progress >= 0 &&
+      adoption.progress < (species.stages[stageIndex + 1]?.care ?? 1));
+    careSpent += adoption.progress + species.stages.slice(0, stageIndex + 1).reduce((sum, stage) => sum + stage.care, 0);
+  }
+  validate(farm.spent >= careSpent);
+  return farm;
 }
 
 function readVersionTwoRewards(rewards) {

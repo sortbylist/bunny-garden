@@ -18,6 +18,14 @@
 .star-counter:hover{background:#f9efc9;border-color:#d2b767}
 .star-counter>.icon:last-child{height:14px;width:14px;stroke:#bca165;fill:none}
 .star-counter b{font-size:17px}
+.star-counter-wrap{position:relative;flex:none}
+.star-delta{display:inline-block;color:#8b521a;font-size:12px;font-weight:800;white-space:nowrap}
+.star-delta:empty{display:none}
+.star-delta:not(:empty) + b{margin-inline-start:5px}
+.star-counter-wrap > .star-delta{position:absolute;z-index:1;top:50%;right:calc(100% + 5px);translate:0 -50%;padding:2px 4px;border-radius:5px;background:#fff6de;pointer-events:none}
+@media(max-width:440px){.star-counter-wrap > .star-delta{top:23%}}
+.review-star-feedback{display:flex;align-items:center;margin-left:auto;padding:4px 8px;border-radius:999px;background:#fff4d4;white-space:nowrap}
+.review-star-feedback:not(:has(.star-delta:not(:empty))){display:none}
 .my-menu{position:relative;z-index:35}
 .my-menu-toggle{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:44px;border-radius:12px;padding:4px}
 .my-menu-toggle::-webkit-details-marker{display:none}
@@ -78,6 +86,7 @@
 .reward-ledger li strong{font-size:14px;font-weight:500;overflow-wrap:anywhere}
 .reward-ledger li small{display:block;font-size:12px;line-height:1.7;color:#af98a8;margin-top:7px}
 .reward-ledger li b{color:#b59a53;font-size:18px;white-space:nowrap}
+.reward-ledger li .star-spent{color:#8f5757}
 .collection-dialog{--collection-padding:27px;width:min(880px,calc(100% - 32px));padding:0;overflow:hidden}
 .collection-dialog[open]{display:flex;flex-direction:column}
 .collection-dialog>.dialog-heading{flex:none;margin:0;padding:12px var(--collection-padding);border-bottom:1px solid #eadfe6}

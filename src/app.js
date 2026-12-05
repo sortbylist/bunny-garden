@@ -7,7 +7,7 @@ import { shuffle, studyPool, learningGroups, nextStudyGroup, visitQuestion, crea
 import { icon, bunny } from './icons.js';
 import { playAudio, preloadAudio, stopAudio, onAudioStatus, chime, hasAudio } from './audio.js';
 import { createPoetryAudio } from './poetry-audio.js';
-import { initializeRewards, grantRewards, rewardStats, rewardCatalog, rewardProgress, equipReward, rewardDisplaySlot, normalizeNickname, claimReward, nextStarGoal, pruneRewardDetails } from './rewards.js';
+import { initializeRewards, grantRewards, grantFarmTestStars, rewardStats, rewardCatalog, rewardProgress, equipReward, rewardDisplaySlot, normalizeNickname, claimReward, nextStarGoal, pruneRewardDetails } from './rewards.js';
 import { rewardSeries } from './reward-series.js';
 import { rewardArt, rewardStamp } from './reward-art.js';
 import { rewardStages, curriculumProgress } from './reward-curriculum.js';
@@ -35,13 +35,16 @@ import { practiceLengths, practiceResults, rememberPracticeAnswer, selectPractic
 import './ui-theme.css';
 import './book-tabs.css';
 import { backupFilename, createBackup, parseBackup, restoreBackup, maxBackupBytes } from './backup.js';
-import { loadState, saveState, clearMigrationSource } from './storage.js';
+import { loadState, saveState, clearMigrationSource, readFarmAccount, saveFarmAction } from './storage.js';
+import { availableFarmStars, farmCareLabel, farmSpeciesById } from './farm/farm.js';
+import { createFarmView } from './farm/farm-view.js';
 import { pinyinPracticeCategory } from './learning-data.js';
 import { publicAsset } from './public-asset.js';
 import { pinyinBlendAudio, pinyinCardAudio, pinyinOptionAudio, pinyinQuestionAudio } from './pinyin-audio-data.js';
 import { pinyinCardContent } from './pinyin-card.js';
 
 const bunnyImage = publicAsset('/bunny.svg');
+const starDeltaDuration = 1800;
 const app = document.querySelector('#app');
 const bookTabs = createBookTabs(app);
 const dialog = document.querySelector('#dialog');
@@ -55,6 +58,9 @@ let storageAvailable = loaded.available;
 let storageReadFailed = !loaded.available;
 let mobileMenu = false;
 let toastTimer;
+let starDelta = 0;
+let starDeltaStarted;
+let starDeltaTimer;
 let pinyinAudioStatus = 'idle';
 let pendingBackup = null;
 let backupReadRequest = 0;
@@ -68,6 +74,8 @@ const pageFromHash = () => {
 };
 const defaultLibraryFilters = () => ({ subject: 'all', feature: 'all', section: 'all', type: 'all' });
 let libraryPage = pageFromHash();
+let farmPage = location.hash === '#farm';
+let farmReturnFocus;
 let libraryFilters = defaultLibraryFilters();
 let libraryDetail = null;
 let pinyinLearningMode = 'sequence';
@@ -109,6 +117,11 @@ const phonics = createPhonicsView({
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const button = (action, label, symbol, className = '', attributes = '') => `<button type="button" class="${className}" data-action="${action}" ${attributes}>${symbol ? icon(symbol) : ''}${label}</button>`;
+const starDeltaLabel = '<span class="star-delta" data-star-delta role="status"></span>';
+const farmView = createFarmView({
+  button, escape, account: farmAccount, commit: commitFarmAction,
+  motionEnabled: () => state.settings.animations, dialog, openDialog, closeDialog,
+});
 const currentMode = () => modes.find(mode => mode.id === state.mode);
 const groupName = id => groups.find(group => group.id === id)?.name || '全部拼音';
 const key = () => `${state.mode === 'tones' && state.tonePractice ? 'tonequiz' : state.mode}:${state.group}:${state.wordScope}:${state.confusion}:${state.length}`;
@@ -123,7 +136,7 @@ const navigation = createNavigation((action, id) => {
 
 function persist() {
   if (backupCommitted || storageReadFailed) return false;
-  try { saveState(localStorage, state); return true; }
+  try { saveState(localStorage, state, { preserveFarm: true }); return true; }
   catch {
     if (storageAvailable) toast('暂时无法保存进度，你仍然可以继续练习。');
     storageAvailable = false;
@@ -131,8 +144,61 @@ function persist() {
   }
 }
 
+function farmAccount() {
+  try { return readFarmAccount(localStorage, state); }
+  catch { return { farm: state.farm, stars: state.rewards.totals.stars }; }
+}
+
+function commitFarmAction(action) {
+  if (!backupCommitted && !storageReadFailed) {
+    try {
+      const result = saveFarmAction(localStorage, state, action);
+      state.farm = result.farm;
+      state.rewards.totals.stars = Math.max(state.rewards.totals.stars, result.stars);
+      if (result.starChange) showStarChange(result.starChange);
+      else refreshStarFeedback();
+      return result;
+    } catch {
+      storageAvailable = false;
+    }
+  }
+  return { error: '暂时无法保存农场进度，请稍后再试。' };
+}
+
+function refreshStarFeedback(restart = false) {
+  const balance = availableFarmStars(state.rewards.totals.stars, state.farm);
+  const change = starDelta > 0 ? `+${starDelta}` : starDelta < 0 ? String(starDelta) : '';
+  for (const counter of document.querySelectorAll('[data-star-balance]')) counter.textContent = balance;
+  for (const label of document.querySelectorAll('[data-star-delta]')) {
+    if (!restart && label.textContent === change) continue;
+    label.textContent = change;
+    for (const animation of label.getAnimations()) animation.cancel();
+    if (change && state.settings.animations && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const animation = label.animate([
+        { opacity: 1, transform: 'translateY(0)', offset: 0 },
+        { opacity: 1, transform: 'translateY(0)', offset: .62 },
+        { opacity: 0, transform: 'translateY(-12px)' },
+      ], { duration: starDeltaDuration, easing: 'ease-out', fill: 'both' });
+      animation.currentTime = performance.now() - starDeltaStarted;
+    }
+  }
+}
+
+function showStarChange(change) {
+  if (!change) return;
+  starDelta = change;
+  starDeltaStarted = performance.now();
+  clearTimeout(starDeltaTimer);
+  refreshStarFeedback(true);
+  starDeltaTimer = setTimeout(() => {
+    starDelta = 0;
+    refreshStarFeedback();
+  }, starDeltaDuration);
+}
+
 const celebrations = createRewardCelebration({
   getState: () => state, persist, mainDialog: dialog,
+  pauseWhen: () => farmPage,
   myTarget: () => app.querySelector('.my-menu-toggle'),
   playSound: () => chime(state.settings.effects),
   viewNotice: viewRewardNotice,
@@ -225,9 +291,11 @@ function render() {
   const topic = activeTopic();
   const topicState = topic && state.topics[topic.id];
   const claimDot = rewardClaimDot(state.rewards.claims.length);
-  document.title = `${libraryTitles[libraryPage] || (topic ? topic.name : isHanzi ? '汉字笔画与结构' : subject.name === '语文' ? currentMode().name + ' · 拼音学习' : subject.name)} · 小兔学习乐园`;
+  document.title = `${farmPage ? '我的农场' : libraryTitles[libraryPage] || (topic ? topic.name : isHanzi ? '汉字笔画与结构' : subject.name === '语文' ? currentMode().name + ' · 拼音学习' : subject.name)} · 小兔学习乐园`;
   app.className = `${state.collapsed ? 'sidebar-collapsed' : ''} ${mobileMenu ? 'mobile-open' : ''}`;
   app.classList.toggle('no-reward-motion', !state.settings.animations);
+  app.classList.toggle('farm-active', farmPage);
+  const farmPosition = farmPage ? farmView.position() : 0;
   app.innerHTML = `
     <a class="skip-link" href="#main-content">跳到学习内容</a>
     ${mobileMenu ? '<button class="drawer-backdrop" data-action="mobile-menu" aria-label="关闭学科导航"></button>' : ''}
@@ -242,13 +310,14 @@ function render() {
     <div class="workspace">
       <header class="topbar">
         ${button('mobile-menu', '', 'menu', 'icon-button mobile-toggle', 'aria-label="切换学科导航"')}
-        <div class="breadcrumb">学习乐园 ${icon('chevron')} <span>${libraryPage ? '我的' : subject.name}</span></div>
-        <div class="topbar-right"><button class="star-counter" data-action="reward-rules" aria-label="查看星星收获与获取规则">${icon('star')}<b>${rewardStats(state.rewards).stars}</b><span>颗成长星</span>${icon('info')}</button><details class="my-menu"><summary class="my-menu-toggle" aria-label="打开我的菜单${claimDot ? '，有奖品待领取' : ''}"><img src="${bunnyImage}" alt="" width="38" height="38"><span>${escape(state.nickname)}<small><span>我的${claimDot}</span>${icon('down')}</small></span></summary><div class="my-menu-content"><strong>你好，${escape(state.nickname)}</strong>${button('profile', '我的成长空间', 'sprout')}${personalButtons()}${button('reward-collection', `奖励收藏册${claimDot}`, 'star')}${button('menu-settings', '学习设置', 'settings')}</div></details></div>
+        <div class="breadcrumb">${farmPage ? `${button('farm-exit', '学习乐园', '', 'farm-crumb')}${icon('chevron')}${button('farm-map', '农场', '', 'farm-crumb', 'aria-label="农场地图"')}` : `学习乐园 ${icon('chevron')} <span>${libraryPage ? '我的' : subject.name}</span>`}</div>
+        <div class="topbar-right"><div class="star-counter-wrap">${starDeltaLabel}<button class="star-counter" data-action="reward-rules" aria-label="查看星星收获与获取规则">${icon('star')}<b data-star-balance></b><span>颗成长星</span>${icon('info')}</button></div><details class="my-menu"><summary class="my-menu-toggle" aria-label="打开我的菜单${claimDot ? '，有奖品待领取' : ''}"><img src="${bunnyImage}" alt="" width="38" height="38"><span>${escape(state.nickname)}<small><span>我的${claimDot}</span>${icon('down')}</small></span></summary><div class="my-menu-content"><strong>你好，${escape(state.nickname)}</strong>${button('profile', '我的成长空间', 'sprout')}${personalButtons()}${button('reward-collection', `奖励收藏册${claimDot}`, 'star')}${button('farm-open', '我的农场', 'leaf')}${button('menu-settings', '学习设置', 'settings')}</div></details></div>
       </header>
-      ${libraryPage ? '' : navigation.render({ id: `features-${subject.id}`, label: `${subject.name}主题`, groupLabel: `${subject.name}阶段`, groups: featureGroups(subject), selected: state.features[subject.id], memories: state.navigationSelections, action: 'feature', className: 'feature-navigation' })}
-      <main id="main-content" tabindex="-1">${libraryPage ? renderLibrary(libraryPage, libraryFilters, state, learningTopics, topicById, expandedReviewGroups) : topic ? renderTopic(topic, { ...topicState, cardFavorite, heard: englishAudio.heard(topicState.round), showPinyin: topicState.showPinyin && state.settings.showPinyin }, progressCard(), navigation) : isHanzi ? renderHanzi({ ...state.hanzi, cardFavorite, showPinyin: state.settings.showPinyin }, progressCard(), navigation) : state.subject === 'chinese' ? learningPage() : state.subject === 'english' ? phonics.render() : comingSoon(subject)}</main>
-      <footer>用一点好奇心，收获一点新知识。${icon('heart')}<span>小兔陪你慢慢学</span></footer>
+      ${farmPage || libraryPage ? '' : navigation.render({ id: `features-${subject.id}`, label: `${subject.name}主题`, groupLabel: `${subject.name}阶段`, groups: featureGroups(subject), selected: state.features[subject.id], memories: state.navigationSelections, action: 'feature', className: 'feature-navigation' })}
+      <main id="main-content" tabindex="-1">${farmPage ? '' : libraryPage ? renderLibrary(libraryPage, libraryFilters, state, learningTopics, topicById, expandedReviewGroups) : topic ? renderTopic(topic, { ...topicState, cardFavorite, heard: englishAudio.heard(topicState.round), showPinyin: topicState.showPinyin && state.settings.showPinyin }, progressCard(), navigation) : isHanzi ? renderHanzi({ ...state.hanzi, cardFavorite, showPinyin: state.settings.showPinyin }, progressCard(), navigation) : state.subject === 'chinese' ? learningPage() : state.subject === 'english' ? phonics.render() : comingSoon(subject)}</main>
+      ${farmPage ? '' : `<footer>用一点好奇心，收获一点新知识。${icon('heart')}<span>小兔陪你慢慢学</span></footer>`}
     </div>`;
+  if (farmPage) farmView.mount(app.querySelector('#main-content'), farmPosition);
   disposeReadingRows = observeReadingRows(app);
   if (focusData && !dialog.open) {
     const candidates = [...app.querySelectorAll('[data-action]')];
@@ -265,6 +334,7 @@ function render() {
     void preloadAudio(item ? pinyinCardAudio(item) : null);
   }
   persist();
+  refreshStarFeedback();
   celebrations.resume();
 }
 
@@ -353,7 +423,11 @@ function setLibraryPage(page, feature = 'all', section = 'all') {
   halt();
   state.settings.continuous = false;
   if (dialog.open) closeDialog(false);
-  if (libraryPage !== page) history.pushState(null, '', page ? `#my-${page}` : `${location.pathname}${location.search}`);
+  if (farmPage || libraryPage !== page) history.pushState(null, '', page ? `#my-${page}` : `${location.pathname}${location.search}`);
+  if (farmPage) {
+    farmPage = false;
+    farmView.dispose();
+  }
   libraryPage = page;
   libraryFilters = { ...defaultLibraryFilters(), feature, section };
   render();
@@ -802,9 +876,11 @@ function openDialog(title, content, className = '', subtitle = '') {
   if (!dialog.open) dialogReturnFocus = document.activeElement;
   dialog.className = className;
   const heading = `<h2 id="dialog-title">${title}</h2>`;
-  dialog.innerHTML = `<div class="dialog-heading">${subtitle ? `<div>${heading}${subtitle}</div>` : heading}${button('close-dialog', '', 'close', 'icon-button', 'aria-label="关闭弹窗"')}</div>${content}`;
+  const stars = className === 'review-card-dialog' ? `<span class="review-star-feedback" aria-label="可用成长星">${starDeltaLabel}<b data-star-balance></b></span>` : '';
+  dialog.innerHTML = `<div class="dialog-heading">${subtitle ? `<div>${heading}${subtitle}</div>` : heading}${stars}${button('close-dialog', '', 'close', 'icon-button', 'aria-label="关闭弹窗"')}</div>${content}`;
   dialog.setAttribute('aria-labelledby', 'dialog-title');
   if (!dialog.open) dialog.showModal();
+  refreshStarFeedback();
   bindRewardHelp();
   celebrations.resume();
 }
@@ -825,6 +901,7 @@ function closeDialog(returnFromPreview = true) {
   rewardDetailReturn = null;
   defaultRewardMotion = '';
   clearRewardNotice();
+  if (dialog.classList.contains('farm-book-dialog')) farmView.closeGuide();
   dialog.close();
   if (libraryDetail) returnToLibrary(libraryDetail);
   else restoreDialogFocus();
@@ -849,8 +926,8 @@ function dismissDialog() {
 }
 
 function restoreDialogFocus() {
-  if (dialogReturnFocus?.isConnected && dialogReturnFocus.checkVisibility()) dialogReturnFocus.focus();
-  else app.querySelector('.my-menu-toggle')?.focus();
+  if (dialogReturnFocus?.isConnected && dialogReturnFocus.checkVisibility()) dialogReturnFocus.focus({ preventScroll: true });
+  else app.querySelector('.my-menu-toggle')?.focus({ preventScroll: true });
 }
 
 function settingsToggle(field, label, description) {
@@ -869,10 +946,10 @@ function showSettings() {
     ${settingsToggle('slow', '慢速读音', '关闭为标准语速，开启为 0.8 倍速。适用于拼音、古诗朗读和英语点读、听题。')}
     ${settingsToggle('showPinyin', '拼音辅助', '在有注音的语文学习卡和练习中显示辅助拼音，不改变题目本身。')}
     ${settingsToggle('effects', '答对时的小音效', '关闭后仍可点读拼音')}
-    ${settingsToggle('animations', '奖励庆祝动效', '关闭后仍显示奖励文字，也支持系统减少动态效果')}
+    ${settingsToggle('animations', '奖励庆祝动效', '用于奖励庆祝和农场成长。关闭后仍显示获取结果，也支持系统减少动态效果')}
   </section>
   <section class="settings-group" aria-labelledby="backup-heading"><h3 id="backup-heading">数据备份</h3>
-    <p>备份包含全部配置、昵称、各科学习记录、错题、收藏、草稿和奖励。文件仅在本机处理，不会上传。</p>
+    <p>备份包含全部配置、昵称、各科学习记录、错题、收藏、草稿、奖励和农场进度。文件仅在本机处理，不会上传。</p>
     ${settingsAction('export-backup', '导出全部数据')}
     ${settingsAction('choose-backup', '导入备份文件')}
     <input id="backup-file" type="file" accept=".json,application/json" hidden><p id="backup-error" class="storage-warning" role="alert"></p>
@@ -886,7 +963,7 @@ function showSettings() {
 
 function showResetConfirmation() {
   settingsScrollBeforeReset = dialog.scrollTop;
-  openDialog('确定清空本机记录吗？', `<p>这会清空学习进度、错题、收藏、昵称、星星、贴纸、徽章、奖牌、花园摆件、「我的世界」奖励和设置，清空后无法恢复。</p><div class="dialog-actions">${button('close-dialog', '取消', '', 'outline-button')}${button('reset-all', '确认清空', '', 'danger-button')}</div>`, 'reset-confirm-dialog');
+  openDialog('确定清空本机记录吗？', `<p>这会清空学习进度、错题、收藏、昵称、星星、贴纸、徽章、奖牌、花园摆件、「我的世界」奖励、农场和设置，清空后无法恢复。</p><div class="dialog-actions">${button('close-dialog', '取消', '', 'outline-button')}${button('reset-all', '确认清空', '', 'danger-button')}</div>`, 'reset-confirm-dialog');
   dialog.querySelector('.dialog-actions [data-action="close-dialog"]').focus();
 }
 
@@ -894,7 +971,9 @@ function exportBackup() {
   let downloadUrl;
   try {
     const date = new Date();
-    const text = createBackup(state, date);
+    const { farm, stars } = farmAccount();
+    const rewards = { ...state.rewards, totals: { ...state.rewards.totals, stars } };
+    const text = createBackup({ ...state, farm, rewards }, date);
     downloadUrl = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = downloadUrl;
@@ -923,7 +1002,7 @@ async function readBackupFile(input) {
     const text = await file.text();
     if (request !== backupReadRequest || !input.isConnected || !dialog.open) return;
     const backup = parseBackup(text);
-    openDialog('导入并替换本机数据？', `<p class="dialog-intro">将导入语文、数学、英语的全部学习记录、配置、昵称和奖励，并替换当前数据，不会合并。建议先取消并导出当前数据，保留恢复机会。</p><p>备份昵称：<b>${escape(backup.data.profile.nickname)}</b></p><div class="dialog-actions">${button('settings', '取消，返回设置', '', 'outline-button')}${button('confirm-import', '确认导入并替换', '', 'danger-button')}</div><p id="backup-error" class="storage-warning" role="alert"></p>`);
+    openDialog('导入并替换本机数据？', `<p class="dialog-intro">将导入语文、数学、英语的全部学习记录、配置、昵称、奖励和农场进度，并替换当前数据，不会合并。建议先取消并导出当前数据，保留恢复机会。</p><p>备份昵称：<b>${escape(backup.data.profile.nickname)}</b></p><div class="dialog-actions">${button('settings', '取消，返回设置', '', 'outline-button')}${button('confirm-import', '确认导入并替换', '', 'danger-button')}</div><p id="backup-error" class="storage-warning" role="alert"></p>`);
     pendingBackup = backup;
   } catch (error) {
     if (request === backupReadRequest) showBackupError(error.message || '无法读取备份文件，请重新选择。');
@@ -941,14 +1020,14 @@ function importBackup() {
   }
   backupCommitted = true;
   pendingBackup = null;
-  celebrations.reset();
+  celebrations.clear();
   window.location.reload();
 }
 
 function showProfile() {
   const stats = rewardStats(state.rewards);
   const badge = rewardCatalog.find(reward => reward.id === state.rewards.equipped.badge);
-  openDialog('我的成长空间', `<div class="profile-heading"><img src="${bunnyImage}" alt="" width="76" height="76"><div><h3>${escape(state.nickname)}</h3><p>${badge ? badge.name : '每一天，都可以有新的发现'}</p>${button('edit-nickname', '修改昵称', 'pen', 'text-button')}</div></div><div class="profile-totals"><div><b>${stats.stars}</b><span>成长星星</span></div><div><b>${Object.keys(state.rewards.unlocks).length}</b><span>已解锁奖励</span></div><div><b>${stats.days}</b><span>累计练习天数</span></div></div><div class="profile-display">${equippedRewards() || '<p>在奖励收藏册选择「摆进花园」，就能在这里看到喜欢的奖励。</p>'}</div>${button('reward-rules', '星星从哪里来？查看规则与明细', 'info', 'reward-rules-link')}<p class="personal-footnote">按自己的节奏长大，不比较、不扣星；休息几天也不会失去收获。</p>`, 'profile-dialog');
+  openDialog('我的成长空间', `<div class="profile-heading"><img src="${bunnyImage}" alt="" width="76" height="76"><div><h3>${escape(state.nickname)}</h3><p>${badge ? badge.name : '每一天，都可以有新的发现'}</p>${button('edit-nickname', '修改昵称', 'pen', 'text-button')}</div></div><div class="profile-totals"><div><b>${stats.stars}</b><span>累计获得成长星</span></div><div><b>${Object.keys(state.rewards.unlocks).length}</b><span>已解锁奖励</span></div><div><b>${stats.days}</b><span>累计练习天数</span></div></div><div class="profile-display">${equippedRewards() || '<p>在奖励收藏册选择「摆进花园」，就能在这里看到喜欢的奖励。</p>'}</div>${button('reward-rules', '星星从哪里来？查看规则与明细', 'info', 'reward-rules-link')}<p class="personal-footnote">按自己的节奏学习，答错也会保留已经获得的星星。</p>`, 'profile-dialog');
 }
 
 function showNickname() {
@@ -965,11 +1044,49 @@ function returnFromNickname() {
   dialog.querySelector('[data-action="edit-nickname"]').focus();
 }
 
-function showRewardRules() {
+function recentStarLedger(farm) {
+  const earned = state.rewards.events.filter(event => event.stars > 0);
+  const spending = farm?.spending ?? [];
+  const events = [...earned, ...spending.map(entry => {
+    const species = farmSpeciesById.get(entry.speciesId);
+    const label = entry.type === 'adopt' ? `领养${species.name}` : `给${species.name}${farmCareLabel(species)}`;
+    return { label, time: entry.time, stars: -entry.stars };
+  })].reverse().sort((first, second) => second.time - first.time);
+  if (!events.length) return '<p class="personal-footnote">近期还没有新的成长星记录。</p>';
+  const summary = [
+    earned.length && `近期获得 ${earned.reduce((sum, event) => sum + event.stars, 0)} 星`,
+    spending.length && `近期使用 ${spending.reduce((sum, entry) => sum + entry.stars, 0)} 星`,
+  ].filter(Boolean).join(' · ');
+  return `<details class="reward-ledger" open><summary>${summary}</summary><ul>${events.map(event => {
+    const amount = event.stars > 0 ? `+${event.stars}` : event.stars;
+    return `<li><div><strong>${escape(event.label)}</strong><small>${new Date(event.time).toLocaleDateString('zh-CN')}</small></div><b${event.stars < 0 ? ' class="star-spent"' : ''}>${amount}</b></li>`;
+  }).join('')}</ul></details>`;
+}
+
+function showRewardRules(testMessage = '') {
   pruneRewardDetails(state);
-  const stats = rewardStats(state.rewards);
-  const events = state.rewards.events.filter(event => event.stars > 0).slice().reverse();
-  openDialog('每颗星星，都有来处', `<div class="stars-total">${icon('star')}<strong>${stats.stars}</strong><span>颗成长星</span></div><p class="dialog-intro">成长星只累计，展示和更换奖励不花星。</p><div class="reward-rule-list"><div><b>+1</b><span><strong>认识新朋友</strong>标记认识一个学习项目。</span></div><div><b>+1</b><span><strong>答对新题目</strong>答对一道符合条件的题，重试答对也算。</span></div><div><b>+2</b><span><strong>独立改正错题</strong>在错题本中，本轮第一次作答就答对。</span></div><div><b>+3</b><span><strong>今天认真练习啦</strong>完成一轮且至少实际作答 5 题，或完成 4 对配对。每天奖励一次。</span></div></div><p class="personal-footnote">同一次答题可以同时获得答对和独立改错的星星。重复计入的判断见「收藏规则」。</p>${button('reward-collection', '打开奖励收藏册', 'star', 'outline-button')}<h3 class="personal-section-title">近期星星明细</h3>${events.length ? `<details class="reward-ledger" open><summary>近期获得 ${events.reduce((sum, event) => sum + event.stars, 0)} 星</summary><ul>${events.map(event => `<li><div><strong>${escape(event.label)}</strong><small>${new Date(event.time).toLocaleDateString('zh-CN')}</small></div><b>+${event.stars}</b></li>`).join('')}</ul></details>` : '<p class="personal-footnote">近期还没有新的成长星记录。</p>'}`, 'reward-rules-dialog');
+  const { farm, stars } = farmAccount();
+  const testControls = `<div class="farm-test-stars">${button('claim-farm-test-stars', '测试领 100 颗成长星', 'star', 'outline-button')}<span role="status">${testMessage}</span></div>`;
+  const destinations = `<div class="farm-star-links">${button('reward-collection', '打开奖励收藏册', 'star', 'outline-button')}${button('farm-open', '去农场', 'leaf', 'outline-button')}</div>`;
+  openDialog('每颗星星，都有来处', `<div class="stars-total">${icon('star')}<strong>${availableFarmStars(stars, farm)}</strong><span>颗成长星</span></div><p class="dialog-intro">展示和更换奖励不花星。</p><div class="reward-rule-list"><div><b>+1</b><span><strong>认识新朋友</strong>标记认识一个学习项目。</span></div><div><b>+1</b><span><strong>答对新题目</strong>答对一道符合条件的题，重试答对也算。</span></div><div><b>+2</b><span><strong>独立改正错题</strong>在错题本中，本轮第一次作答就答对。</span></div><div><b>+3</b><span><strong>今天认真练习啦</strong>完成一轮且至少实际作答 5 题，或完成 4 对配对。每天奖励一次。</span></div></div><p class="personal-footnote">同一次答题可以同时获得答对和独立改错的星星。重复计入的判断见「收藏规则」。</p>${destinations}<h3 class="personal-section-title">近期星星明细</h3>${recentStarLedger(farm)}${testControls}`, 'reward-rules-dialog');
+}
+
+function claimFarmStars(target) {
+  const previousRewards = state.rewards;
+  state.rewards = structuredClone(previousRewards);
+  state.rewards.totals.stars = farmAccount().stars;
+  const gained = grantFarmTestStars(state);
+  if (!persist()) {
+    state.rewards = previousRewards;
+    target.parentElement.querySelector('[role="status"]').textContent = '暂时无法保存，请稍后再试。';
+    return;
+  }
+  const fromTopbar = dialogReturnFocus?.classList.contains('star-counter');
+  render();
+  if (fromTopbar) dialogReturnFocus = app.querySelector('.star-counter');
+  showRewardRules('已领取 100 颗成长星。');
+  showStarChange(gained);
+  dialog.querySelector('[data-action="claim-farm-test-stars"]').focus();
 }
 
 function rewardScrollContainer() {
@@ -1034,7 +1151,7 @@ function showRewardCollection(rewardId = '', { category, fromNotice = false, foc
     const progressBar = `<progress value="${value}" max="${condition.target}" aria-label="${name}解锁进度"></progress>`;
     const status = unlocked ? `${date}${equip}` : series ? (next ? `<span class="reward-progress-text">下一个${reward.series === 'weapons' ? ` · ${value} / ${condition.target}` : ''}</span>` : '') : `${progressText}${claimable ? claim : progressBar}`;
     return `<article class="reward-card ${unlocked ? 'unlocked' : 'locked'} ${equipped ? 'equipped' : ''}" data-reward="${reward.id}">${unlocked ? rewardStamp() : ''}<span class="reward-kind">${series ? series.name : collectionNames[reward.type]}${equipped ? ' · 展示中' : ''}</span>${button('reward-detail', art, '', 'reward-preview-trigger', `data-id="${reward.id}" aria-label="放大查看${name}"`)}<h3><span>${name}</span>${reward.help ? rewardHelpButton(reward.help, reward.id) : ''}</h3>${series ? '' : `<p>${reward.rule}</p>`}${status}</article>`;
-  }).join('')}</div><p class="personal-footnote">已获得的奖励一直属于你。星星只累计，不消费；更换展示不花星星。</p></div>`, 'collection-dialog');
+  }).join('')}</div><p class="personal-footnote">已获得的奖励一直属于你。收藏门槛看累计成长星，更换展示免费。</p></div>`, 'collection-dialog');
   disposeCollectionMotion = mountRewardHover(dialog, '.reward-preview-trigger', { enabled: rewardMotionEnabled, defaultId: defaultRewardMotion });
   if (rewardId) {
     const preview = dialog.querySelector(`[data-reward="${CSS.escape(rewardId)}"] ${focusClaim ? '.reward-claim-button' : '.reward-preview-trigger'}`);
@@ -1055,8 +1172,7 @@ function viewClaimNotice() {
 function viewRewardNotice(id) {
   if (libraryDetail && dialog.classList.contains('review-card-dialog')) libraryDetail.rewardReturnScroll = dialog.scrollTop;
   celebrations.dismiss({ animate: false });
-  if (id) showRewardDetail(id, { fromNotice: true });
-  else showRewardRules();
+  showRewardDetail(id, { fromNotice: true });
 }
 
 function showRewardDetail(id, { fromNotice = false } = {}) {
@@ -1188,6 +1304,7 @@ function clearRewardNotice() {
 }
 
 function celebrateReward(result) {
+  showStarChange(result?.stars);
   celebrations.celebrate(result);
 }
 
@@ -1344,6 +1461,23 @@ function handleAction(event) {
   const target = event.target.closest('[data-action]') || event.target.closest('.reward-card')?.querySelector('[data-action="reward-detail"]');
   if (!target || target.disabled) return;
   const action = target.dataset.action;
+  if (action === 'farm-open') {
+    if (farmPage) { closeDialog(false); return; }
+    farmReturnFocus = dialog.contains(target) ? '.star-counter' : '.my-menu-toggle';
+    if (dialog.open) closeDialog(false);
+    history.pushState({ farmFromLearning: true }, '', '#farm');
+    syncPageFromLocation();
+    return;
+  }
+  if (action === 'farm-exit') {
+    if (history.state?.farmFromLearning) history.back();
+    else {
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+      syncPageFromLocation();
+    }
+    return;
+  }
+  if (action.startsWith('farm-')) { farmView.handle(target); return; }
   if (libraryDetail && dialog.classList.contains('review-card-dialog') && dialog.contains(target)) { handleLibraryCardAction(target); return; }
   if (action === 'review-round-errors') {
     const ids = JSON.parse(decodeURIComponent(target.dataset.ids));
@@ -1458,6 +1592,7 @@ function handleAction(event) {
   if (action === 'edit-nickname') { showNickname(); return; }
   if (action === 'nickname-back') { returnFromNickname(); return; }
   if (action === 'reward-rules') { showRewardRules(); return; }
+  if (action === 'claim-farm-test-stars') { claimFarmStars(target); return; }
   if (action === 'reward-collection') {
     const fromNotice = rewardDetailReturn?.origin === 'notice' && rewardDetailReturn.id === target.dataset.id;
     if (!fromNotice) defaultRewardMotion = '';
@@ -1531,7 +1666,7 @@ function handleAction(event) {
   if (action === 'shuffle-favorites') { halt(); const value = session(); value.ids = shuffle(value.ids); value.index = 0; render(); toast('顺序打乱啦，来看看还认识谁。'); return; }
   if (action === 'subject') {
     if (!subjects.some(subject => subject.id === target.dataset.id)) return;
-    if (libraryPage) setLibraryPage(null);
+    if (farmPage || libraryPage) setLibraryPage(null);
     halt(); state.subject = target.dataset.id; mobileMenu = false; state.settings.continuous = false; render(); window.scrollTo({ top: 0, behavior: 'instant' }); return;
   }
   if (action === 'collapse') {
@@ -1560,7 +1695,9 @@ function handleAction(event) {
       saveState(localStorage, cleared);
       clearMigrationSource(localStorage);
       halt();
-      celebrations.reset();
+      celebrations.clear();
+      clearTimeout(starDeltaTimer);
+      starDelta = 0;
       state = cleared;
       phonics.reset(state.phonics);
       state.features.english = 'phonics';
@@ -1667,6 +1804,7 @@ document.addEventListener('click', event => {
   }
   if (!event.target.closest('.my-menu')) app.querySelector('.my-menu')?.removeAttribute('open');
   else if (event.target.closest('[data-action]')) app.querySelector('.my-menu')?.removeAttribute('open');
+  if (farmPage) { handleAction(event); return; }
   const previous = event.target.closest('.learning-book');
   const tab = previous && event.target.closest('[role="tab"]');
   const action = event.target.closest('[data-action]');
@@ -1759,20 +1897,38 @@ document.addEventListener('input', event => {
   } else if (isPhonics()) phonics.input(event.target);
 });
 
-window.addEventListener('popstate', () => {
+function syncPageFromLocation() {
   const page = pageFromHash();
-  if (page === libraryPage) return;
+  const nextFarmPage = location.hash === '#farm';
+  if (nextFarmPage === farmPage && (nextFarmPage || page === libraryPage)) return;
   if (dialog.open) closeDialog(false);
   halt();
-  libraryPage = page;
-  libraryFilters = defaultLibraryFilters();
+  state.settings.continuous = false;
+  const leavingFarm = farmPage;
+  farmPage = nextFarmPage;
+  mobileMenu = false;
+  if (nextFarmPage) clearRewardNotice();
+  if (leavingFarm) farmView.dispose();
+  if (!farmPage && page !== libraryPage) {
+    libraryPage = page;
+    libraryFilters = defaultLibraryFilters();
+  }
   render();
-});
+  if (leavingFarm || nextFarmPage) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const returnTarget = leavingFarm && farmReturnFocus && app.querySelector(farmReturnFocus);
+    (returnTarget || app.querySelector('#main-content'))?.focus({ preventScroll: true });
+  }
+}
+
+window.addEventListener('popstate', syncPageFromLocation);
+window.addEventListener('hashchange', syncPageFromLocation);
 
 document.addEventListener('keydown', event => {
-  if (navigation.keydown(event)) return;
+  if (!farmPage && navigation.keydown(event)) return;
   if (event.key === 'Escape' && app.querySelector('.my-menu[open]')) { app.querySelector('.my-menu').removeAttribute('open'); app.querySelector('.my-menu-toggle').focus(); return; }
   if (event.key === 'Escape' && mobileMenu && !dialog.open) { mobileMenu = false; render(); }
+  if (farmPage) return;
   if (bookTabs.keydown(event)) return;
   if (dialog.open || libraryPage || event.target.closest('input, select, textarea, button, a, summary')) return;
   if (state.subject === 'chinese' && state.features.chinese !== 'hanzi-structure' && !topicById(state.features.chinese) && studyModes.includes(state.mode) && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {

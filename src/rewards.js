@@ -104,6 +104,7 @@ function measureReward(rewards, reward, progress, stats) {
 
 export const detailDays = 90;
 const detailCutoff = time => time - detailDays * 24 * 60 * 60 * 1000;
+const isRecentDetail = (entry, cutoff) => Number.isFinite(entry.time) && entry.time > cutoff;
 const isCourseReward = reward => ['topic', 'stage'].includes(reward.metric);
 const counterRewards = () => rewardCatalog.filter(reward => !reward.series && reward.metric !== 'stars' && !isCourseReward(reward));
 const isAchieved = condition => condition.target > 0 && condition.value >= condition.target;
@@ -156,9 +157,18 @@ export function claimReward(rewards, id, time = Date.now()) {
   return true;
 }
 
+export function pruneFarmSpending(farm, time = Date.now()) {
+  if (!farm?.spending) return farm;
+  const cutoff = detailCutoff(time);
+  const spending = farm.spending.filter(entry => isRecentDetail(entry, cutoff));
+  return spending.length === farm.spending.length ? farm : { ...farm, spending };
+}
+
 export function pruneRewardDetails(state, time = Date.now()) {
-  const recent = entry => Number.isFinite(entry.time) && entry.time > detailCutoff(time);
+  const cutoff = detailCutoff(time);
+  const recent = entry => isRecentDetail(entry, cutoff);
   const activeOrRecent = round => !round.finished || recent({ time: round.finishedAt });
+  if (state.farm) state.farm = pruneFarmSpending(state.farm, time);
   state.rewards.events = state.rewards.events.filter(recent);
   state.history = state.history.filter(recent);
   state.phonics.history = state.phonics.history.filter(recent);
@@ -190,6 +200,19 @@ export function initializeRewards(state, date = new Date()) {
     if (!rewardCatalog.some(reward => reward.id === id && rewardDisplaySlot(reward) === slot && rewards.unlocks[id])) rewards.equipped[slot] = null;
   }
   return rewards;
+}
+
+export function grantFarmTestStars(state, date = new Date()) {
+  const { rewards } = state;
+  const stars = 100;
+  const time = date.getTime();
+  rewards.totals.stars += stars;
+  rewards.events.push({
+    id: `farm-test:${time}:${rewards.totals.stars}`, kind: 'farm-test',
+    label: '农场测试领取', time, day: localDay(date), stars,
+  });
+  initializeRewards(state, date);
+  return stars;
 }
 
 export function recordMastery(rewards, topicId, questions, responses, time = Date.now(), sectionId = null) {

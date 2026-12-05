@@ -171,6 +171,6 @@ export const defaultState = () => ({
   group: 'all', wordScope: 'all', confusion: 'retroflex', length: 10,
   seen: [], known: [], favorites: [], savedContent: [], mistakes: [], practiceCorrect: [], history: [], sessions: {},
   settings: { slow: false, showPinyin: true, effects: true, continuous: false, animations: true },
-  nickname: '小小探索家', navigationSelections: {}, rewards: null,
+  nickname: '小小探索家', navigationSelections: {}, rewards: null, farm: null,
   tonePractice: false, modeGroups: {}, hanzi: null, topics: {}, phonics: phonicsDefaults(),
 });

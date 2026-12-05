@@ -1,0 +1,266 @@
+.farm-view[data-motion="on"] .farm-panorama {
+  isolation: isolate;
+}
+
+.farm-view[data-motion="on"] .farm-panorama::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 17%;
+  top: 56%;
+  width: 13%;
+  height: 12%;
+  border-top: 1px solid #ffffe790;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: farm-water 5s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .farm-view[data-motion="on"] .farm-adopt { transition: filter 160ms ease-out; }
+}
+
+.farm-sprite {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.farm-frog-pose { overflow: visible; }
+
+.farm-frog-frame[data-pose="crouch"] { visibility: var(--frog-crouch, visible); }
+.farm-frog-frame[data-pose="flight"] { visibility: var(--frog-flight, hidden); }
+
+farm-tadpole canvas {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+[data-motion="on"] farm-tadpole[data-ready] canvas { display: block; }
+[data-motion="on"] farm-tadpole[data-ready] img { visibility: hidden; }
+
+.farm-figure { --farm-idle-animation: none; }
+[data-idle="tail"] { --farm-idle-animation: farm-tail 560ms linear infinite; }
+[data-idle="hop"] { --farm-idle-animation: farm-hop 8s linear infinite var(--farm-hop-delay, 0s); }
+[data-idle="sway"] { --farm-idle-animation: farm-sway 5s ease-in-out infinite; }
+.farm-frog-pose { --farm-idle-animation: farm-hop-poses 8s step-end infinite var(--farm-hop-delay, 0s); }
+.farm-float-body { --farm-idle-animation: farm-float 3.2s ease-in-out infinite; }
+.farm-float-ripple {
+  --farm-idle-animation: farm-water 4s ease-out infinite;
+  fill: none;
+  stroke: #fff9dc;
+  stroke-width: 2px;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.farm-float-ripple:last-child { --farm-idle-animation: farm-water 4s ease-out infinite 1.5s; }
+[data-idle="step"] { --farm-step-cycle: 5.6s; }
+:is(.farm-step-foot, .farm-step-body) {
+  transform-origin: var(--farm-step-origin, bottom center);
+}
+.farm-step-foot {
+  --farm-idle-animation: farm-step var(--farm-step-cycle) ease-in-out infinite var(--farm-step-delay, 0s);
+}
+.farm-step-foot[data-step-side="far"] {
+  --farm-step-delay: calc(var(--farm-step-cycle) / 8);
+  opacity: .84;
+}
+.farm-step-body {
+  --farm-idle-animation: farm-step-bob var(--farm-step-cycle) ease-in-out infinite;
+}
+.farm-mallard-shadow { fill: #2f331b; opacity: .16; }
+.farm-form-picture .farm-mallard-shadow { visibility: hidden; }
+.farm-form-picture :is([data-form="duckling"], [data-form="mallard"]) { width: 83%; margin-inline: auto; }
+
+[data-motion="on"] :is(.farm-creature:not([data-unadopted]), .farm-form-button:is(:hover, :focus-visible, [data-previewing]))
+  :is(.farm-figure, .farm-frog-pose, .farm-float-body, .farm-float-ripple, .farm-step-foot, .farm-step-body) {
+  animation: var(--farm-idle-animation);
+}
+
+@keyframes farm-tail {
+  from { --farm-tail-phase: 0; }
+  to { --farm-tail-phase: 1; }
+}
+
+@keyframes farm-hop {
+  0%, 16%, 38%, 100% { transform: translateY(0); }
+  23% { transform: translateY(-8%); }
+  27% { transform: translateY(-12%); }
+  32% { transform: translateY(0); }
+}
+
+@keyframes farm-hop-poses {
+  0%, 32%, 100% { --frog-crouch: visible; --frog-flight: hidden; }
+  21% { --frog-crouch: hidden; --frog-flight: visible; }
+}
+
+@keyframes farm-sway {
+  0%, 100% { transform: rotate(0); transform-origin: bottom center; }
+  40% { transform: rotate(-4deg); transform-origin: bottom center; }
+  70% { transform: rotate(2deg); transform-origin: bottom center; }
+}
+
+@keyframes farm-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(5px); }
+}
+
+@keyframes farm-step {
+  0%, 12.5%, 25%, 37.5%, 100% { transform: none; }
+  3%, 28% { transform: translate(-3px, -3px) rotate(8deg); }
+  7%, 32% { transform: translate(7px, -11px) rotate(-10deg); }
+  10%, 35% { transform: translate(4px, -2px) rotate(-3deg); }
+}
+
+@keyframes farm-step-bob {
+  0%, 12.5%, 25%, 37.5%, 50%, 100% { transform: none; }
+  7%, 32% { transform: translateY(-3px) rotate(1.5deg); }
+  19.5%, 44.5% { transform: translateY(-2px) rotate(-1.5deg); }
+}
+
+@keyframes farm-water {
+  0%, 100% { opacity: 0; transform: scale(.65); }
+  45% { opacity: .7; }
+  85% { opacity: 0; transform: scale(1.4); }
+}
+
+.farm-care-glow {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, transparent 27%, #ffe39078 48%, transparent 70%);
+  animation: farm-care-light 500ms ease-out both;
+}
+farm-tadpole .farm-care-glow {
+  top: 50%;
+  bottom: auto;
+  height: calc(var(--farm-tadpole-height) + 30px);
+  translate: 0 -50%;
+}
+.farm-care-glow i {
+  position: absolute;
+  top: 30%;
+  left: 13%;
+  width: 9px;
+  aspect-ratio: 1;
+  background: #fff0a9;
+  box-shadow: 0 0 8px #ffe177;
+  rotate: 45deg;
+  border-radius: 3px;
+}
+.farm-care-glow i:nth-child(2) { top: 16%; left: 68%; width: 7px; }
+.farm-care-glow i:nth-child(3) { top: 61%; left: 83%; width: 6px; }
+@keyframes farm-care-light {
+  0% { opacity: 0; transform: translateY(3px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-12px); }
+}
+
+.farm-animation {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  text-align: center;
+}
+
+.farm-animation h2 {
+  position: absolute;
+  inset: calc(var(--farm-control-inset, 16px) + 51px) 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #fffdf5eb;
+  font-size: clamp(16px, 3.7vw, 24px);
+}
+
+dialog.farm-book-dialog[data-farm-replay] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+dialog.farm-book-dialog[data-farm-replay]::backdrop { background: transparent; backdrop-filter: none; }
+[data-farm-replay] > :is(.dialog-heading, .farm-book) { display: none; }
+.farm-replay-scene {
+  position: fixed;
+  left: var(--replay-x);
+  top: var(--replay-y);
+  width: var(--replay-width);
+  height: var(--replay-height);
+  background: var(--farm-paper);
+}
+
+.farm-replay-close { position: absolute; z-index: 2; top: 16px; right: 16px; }
+.farm-scene[data-growing] { overflow-x: hidden; pointer-events: none; }
+.farm-scene[data-growing] :is(.farm-resident-name, .farm-resident-actions) { visibility: hidden; }
+.farm-growth-to { opacity: 0; }
+.farm-growth-effect {
+  position: absolute;
+  width: var(--farm-figure-width);
+  height: calc(var(--farm-figure-height) * .3);
+  transform: translate(-50%, 20%);
+  pointer-events: none;
+}
+
+.farm-growth-effect i {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fffee5ad;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.farm-growth-effect[data-active] i { animation: farm-growth-ripple 1.4s ease-out both; }
+.farm-growth-effect[data-active] i:nth-child(2) { animation-delay: .2s; }
+.farm-growth-effect[data-active] i:nth-child(3) { animation-delay: .4s; }
+.farm-growth-petals { transform: translate(-50%, -125%); }
+.farm-growth-petals i {
+  inset: 0 auto auto 43%;
+  width: 8px;
+  height: 12px;
+  border: 0;
+  background: #edacc0;
+  border-radius: 90% 80% 50% 45%;
+}
+
+.farm-growth-petals[data-active] i { animation: farm-growth-petal 1.6s ease-in both; }
+.farm-growth-petals i:nth-child(2) { left: 56%; --petal-x: 58px; }
+.farm-growth-petals i:nth-child(3) { left: 51%; --petal-x: -20px; }
+
+@keyframes farm-growth-ripple {
+  0% { opacity: 0; transform: scale(.35); }
+  24% { opacity: .9; }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+
+@keyframes farm-growth-petal {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+  25% { opacity: .9; }
+  85% { opacity: .7; }
+  100% { opacity: 0; transform: translate(var(--petal-x, -75px), 16dvh) rotate(220deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.farm-view, .farm-book-dialog) *, :is(.farm-view, .farm-book-dialog) *::before { animation: none !important; }
+  [data-motion="on"] farm-tadpole[data-ready] canvas { display: none; }
+  [data-motion="on"] farm-tadpole[data-ready] img { visibility: visible; }
+}
