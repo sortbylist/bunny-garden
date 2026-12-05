@@ -240,6 +240,35 @@ test('新获得的成长星在右上角余额左侧短暂显示，点击余额�
   await expect(delta).toBeHidden();
 });
 
+test('花掉部分成长星后，仍按累计星数解锁并说明达标原因', async ({ page }) => {
+  const state = fresh();
+  state.rewards.totals.stars = 99;
+  for (const id of ['hello-bunny', 'garden-sprout', 'garden-grass', 'garden-flower', 'garden-chest', 'garden-pinwheel']) {
+    state.rewards.unlocks[id] = Date.now();
+  }
+  state.farm = { spent: 90, adopted: {} };
+  await seed(page, state);
+  await pauseRewardClock(page);
+  await page.goto('/');
+  const counter = page.locator('.star-counter');
+  await expect(counter).toHaveText('9');
+  await page.locator('[data-action="known"]').click();
+  await expect(counter).toHaveText('10');
+  await expect(counter).toHaveAccessibleName('可用成长星 10');
+  const notice = page.locator('[data-reward-notice="garden-house"]');
+  await expect(notice).toContainText('解锁了小兔阅读屋');
+  await expect(notice).toContainText('你一共攒到过 100 颗成长星！');
+  await notice.getByRole('button', { name: '查看', exact: true }).click();
+  await page.getByRole('button', { name: '在收藏册查看' }).click();
+  await expect(page.locator('.stars-small')).toHaveText('累计获得 100 颗成长星');
+  await page.getByRole('button', { name: '关闭弹窗' }).click();
+  await counter.click();
+  await expect(page.locator('.stars-total')).toHaveText('可用 10 颗成长星');
+  const profile = await stored(page);
+  expect(profile.rewards.totals.stars).toBe(100);
+  expect(profile.farm.spent).toBe(90);
+});
+
 test('普通收藏奖励悬停和聚焦时仍在 5 秒自动收起并继续下一件', async ({ page }) => {
   const state = fresh();
   for (let index = 0; index < 10; index++) grantRewards(state, { type: 'answer', question: { id: `automatic-${index}` } });

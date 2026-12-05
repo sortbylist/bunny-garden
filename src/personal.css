@@ -16,7 +16,6 @@
 .play-mode:hover{background:#f7e8ee}
 .star-counter{min-height:44px;font-size:13px;padding:8px 13px;gap:7px}
 .star-counter:hover{background:#f9efc9;border-color:#d2b767}
-.star-counter>.icon:last-child{height:14px;width:14px;stroke:#bca165;fill:none}
 .star-counter b{font-size:17px}
 .star-counter-wrap{position:relative;flex:none}
 .star-delta{display:inline-block;color:#8b521a;font-size:12px;font-weight:800;white-space:nowrap}

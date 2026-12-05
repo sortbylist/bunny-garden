@@ -151,7 +151,8 @@ test('池塘三种伙伴从领养到最终形态，自动播放完整画面并�
   await adoption(page, 'mallard').click();
   await guide(page);
   await expect(frogRow.locator('.farm-acquired')).toHaveCount(1);
-  await expect(page.locator('[data-farm-balance]')).toHaveText('15');
+  await expect(page.getByRole('dialog')).not.toContainText('可用成长星');
+  await expect(page.locator('.star-counter b')).toHaveText('15');
   await byAction(frogRow, 'farm-locate').click();
   const tadpole = page.locator('.farm-creature[data-stage="tadpole"]');
   const tail = tadpole.locator('canvas');
@@ -265,7 +266,7 @@ test('池塘三种伙伴从领养到最终形态，自动播放完整画面并�
   await expect(duck.locator('.farm-figure')).toHaveCSS('transform', 'none');
   await expect(duck.locator('.farm-actor')).toHaveCSS('transform', 'none');
   await guide(page);
-  await expect(page.locator('[data-farm-balance]')).toHaveText('0');
+  await expect(page.locator('.star-counter b')).toHaveText('0');
   const adultPreview = byAction(duckRow, 'farm-stage-info').last();
   await adultPreview.click();
   await expect(adultPreview.locator('[data-step-side="near"]')).toHaveCSS('animation-name', 'farm-step');
@@ -275,7 +276,7 @@ test('池塘三种伙伴从领养到最终形态，自动播放完整画面并�
   await page.goBack();
   await expect(page.locator('.farm-page')).toHaveCount(0);
   await byAction(page, 'reward-rules').first().click();
-  await expect(page.locator('.stars-total')).toHaveText('0颗成长星');
+  await expect(page.locator('.stars-total')).toHaveText('可用 0 颗成长星');
   expect((await storedDocument(page)).profile.rewards.totals.stars).toBe(24);
 });
 
@@ -537,17 +538,20 @@ test('地图展示三个栖息地，测试成长星可以重复领取并在池�
   const links = page.locator('.farm-star-links');
   const farmLink = byAction(links, 'farm-open');
   const collectionLink = byAction(links, 'reward-collection');
+  const stars = byAction(links.locator('.farm-star-actions'), 'claim-farm-test-stars');
   await expect(farmLink).toBeVisible();
+  await expect(stars).toBeVisible();
   expect((await collectionLink.boundingBox()).x).toBeLessThan((await farmLink.boundingBox()).x);
+  expect((await stars.boundingBox()).x).toBeGreaterThan((await farmLink.boundingBox()).x);
+  expect((await stars.boundingBox()).y).toBe((await farmLink.boundingBox()).y);
   expect((await page.locator('.reward-rule-list').boundingBox()).y).toBeLessThan((await links.boundingBox()).y);
-  await expect(page.getByRole('dialog')).not.toContainText(/累计获得|可用成长星/);
+  await expect(page.locator('.stars-total')).toHaveText('可用 0 颗成长星');
   await byAction(links, 'reward-collection').click();
   await expect(page.getByRole('dialog', { name: '我的奖励收藏册' })).toBeVisible();
   await closeGuide(page);
   await counter.click();
-  const stars = byAction(page, 'claim-farm-test-stars');
   await stars.click();
-  await expect(page.locator('.farm-test-stars [role="status"]')).toHaveText('已领取 100 颗成长星。');
+  await expect(page.locator('.farm-test-stars-status')).toHaveText('已领取 100 颗成长星。');
   await expect(page.locator('.stars-total strong')).toHaveText('100');
   await expect(page.locator('.star-counter-wrap > [data-star-delta]')).toHaveText('+100');
   await stars.click();

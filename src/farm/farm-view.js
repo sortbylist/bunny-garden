@@ -3,9 +3,11 @@ import './farm-motion.css';
 import './farm-tadpole.js';
 import { publicAsset } from '../public-asset.js';
 import { icon } from '../icons.js';
-import { farmHabitats, farmHabitatById, farmSpecies, farmSpeciesById, farmCareLabel, farmCareCost, farmGrowth, farmTotalCare, availableFarmStars } from './farm.js';
+import { farmHabitats, farmHabitatById, farmSpecies, farmSpeciesById, farmCareLabel, farmCareCost, farmGrowth, farmTotalCare } from './farm.js';
 import { frogPoses, frogPoseArt } from './frog-poses.js';
 import { ducklingArt, ducklingPose, mallardArt, mallardPose } from './duck-motion.js';
+
+export const farmDebugEnabled = import.meta.env.DEV;
 
 const art = id => publicAsset(`/farm/${id}.webp`);
 const portrait = stage => `<img src="${art(stage.id)}" alt="" draggable="false">`;
@@ -146,12 +148,6 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     showMap();
   }
 
-  function updateBalance() {
-    const { farm, stars } = account();
-    const balance = dialog.querySelector('[data-farm-balance]');
-    if (balance) balance.textContent = availableFarmStars(stars, farm);
-  }
-
   function notice(text) {
     const status = root.querySelector('.farm-status');
     clearTimeout(noticeTimeout);
@@ -174,7 +170,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     root.innerHTML = `<div class="farm-content">${content}
       ${page === 'habitat' ? action('map', '返回', 'chevron', 'farm-button farm-scene-back', 'aria-label="返回农场地图"') : ''}
       <div class="farm-scene-actions">
-        ${page === 'habitat' ? action('reset', '重置', '', 'farm-button', 'aria-label="重置栖息地"') : ''}
+        ${farmDebugEnabled && page === 'habitat' ? action('reset', '重置', '', 'farm-button', 'aria-label="重置栖息地"') : ''}
         ${action('guide', '图鉴', 'book', 'farm-guide-button')}
       </div>
       <p class="farm-status" role="status"></p></div>`;
@@ -453,7 +449,6 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     guideScope = page === 'habitat' ? habitatId : '';
     guideFilter = !species && guideScope && !speciesHere().some(entry => farmGrowth(account().farm, entry).adoption) ? 'available' : 'all';
     openDialog('成长图鉴', `<div class="farm-book"><aside class="farm-filters" aria-label="筛选图鉴">
-        <p class="farm-balance">可用成长星 <span class="star-delta" data-star-delta role="status"></span><b data-farm-balance></b></p>
         <label>搜索生物 <input type="search" data-farm-search placeholder="输入名称"></label>
         <label>栖息地 <select data-farm-scope><option value="">全部</option>${farmHabitats.map(entry => `<option value="${entry.id}" ${entry.id === guideScope ? 'selected' : ''}>${entry.name}</option>`).join('')}</select></label>
         <label>领养状态 <select data-farm-filter><option value="all">全部</option><option value="available" ${guideFilter === 'available' ? 'selected' : ''}>可领养</option><option value="adopted">已领养</option></select></label>
@@ -464,7 +459,6 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     dialog.querySelector('[data-farm-filter]').addEventListener('change', event => { guideFilter = event.target.value; updateGuide(); });
     if (species) dialog.querySelector('[data-farm-search]').value = species.name;
     updateGuide();
-    updateBalance();
     if (species) introduction(dialog.querySelector(`[data-species="${species.id}"]`), species);
   }
 
@@ -640,7 +634,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       return;
     }
     const fromGuide = guideIsOpen() && dialog.contains(target);
-    if (name === 'farm-reset-confirm' && dialog.open && dialog.classList.contains('farm-reset-dialog') && dialog.contains(target)) {
+    if (farmDebugEnabled && name === 'farm-reset-confirm' && dialog.open && dialog.classList.contains('farm-reset-dialog') && dialog.contains(target)) {
       const result = commit({ type: 'reset', id: habitatId });
       if (result.error) {
         dialog.querySelector('[data-farm-reset-status]').textContent = result.error;
@@ -670,7 +664,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       return;
     }
     if (name === 'farm-guide') { showGuide(); return; }
-    if (name === 'farm-reset' && page === 'habitat') {
+    if (farmDebugEnabled && name === 'farm-reset' && page === 'habitat') {
       const { farm } = account();
       if (!speciesHere().some(species => farm?.adopted[species.id])) {
         notice('这里还没有领养的动植物。');

@@ -37,7 +37,7 @@ import './book-tabs.css';
 import { backupFilename, createBackup, parseBackup, restoreBackup, maxBackupBytes } from './backup.js';
 import { loadState, saveState, clearMigrationSource, readFarmAccount, saveFarmAction } from './storage.js';
 import { availableFarmStars, farmCareLabel, farmSpeciesById } from './farm/farm.js';
-import { createFarmView } from './farm/farm-view.js';
+import { createFarmView, farmDebugEnabled } from './farm/farm-view.js';
 import { pinyinPracticeCategory } from './learning-data.js';
 import { publicAsset } from './public-asset.js';
 import { pinyinBlendAudio, pinyinCardAudio, pinyinOptionAudio, pinyinQuestionAudio } from './pinyin-audio-data.js';
@@ -311,7 +311,7 @@ function render() {
       <header class="topbar">
         ${button('mobile-menu', '', 'menu', 'icon-button mobile-toggle', 'aria-label="切换学科导航"')}
         <div class="breadcrumb">${farmPage ? `${button('farm-exit', '学习乐园', '', 'farm-crumb')}${icon('chevron')}${button('farm-map', '农场', '', 'farm-crumb', 'aria-label="农场地图"')}` : `学习乐园 ${icon('chevron')} <span>${libraryPage ? '我的' : subject.name}</span>`}</div>
-        <div class="topbar-right"><div class="star-counter-wrap">${starDeltaLabel}<button class="star-counter" data-action="reward-rules" aria-label="查看星星收获与获取规则">${icon('star')}<b data-star-balance></b><span>颗成长星</span>${icon('info')}</button></div><details class="my-menu"><summary class="my-menu-toggle" aria-label="打开我的菜单${claimDot ? '，有奖品待领取' : ''}"><img src="${bunnyImage}" alt="" width="38" height="38"><span>${escape(state.nickname)}<small><span>我的${claimDot}</span>${icon('down')}</small></span></summary><div class="my-menu-content"><strong>你好，${escape(state.nickname)}</strong>${button('profile', '我的成长空间', 'sprout')}${personalButtons()}${button('reward-collection', `奖励收藏册${claimDot}`, 'star')}${button('farm-open', '我的农场', 'leaf')}${button('menu-settings', '学习设置', 'settings')}</div></details></div>
+        <div class="topbar-right"><div class="star-counter-wrap">${starDeltaLabel}<span class="sr-only" id="star-balance-label">可用成长星</span><button class="star-counter" data-action="reward-rules" aria-labelledby="star-balance-label star-balance-count">${icon('star')}<b id="star-balance-count" data-star-balance></b></button></div><details class="my-menu"><summary class="my-menu-toggle" aria-label="打开我的菜单${claimDot ? '，有奖品待领取' : ''}"><img src="${bunnyImage}" alt="" width="38" height="38"><span>${escape(state.nickname)}<small><span>我的${claimDot}</span>${icon('down')}</small></span></summary><div class="my-menu-content"><strong>你好，${escape(state.nickname)}</strong>${button('profile', '我的成长空间', 'sprout')}${personalButtons()}${button('reward-collection', `奖励收藏册${claimDot}`, 'star')}${button('farm-open', '我的农场', 'leaf')}${button('menu-settings', '学习设置', 'settings')}</div></details></div>
       </header>
       ${farmPage || libraryPage ? '' : navigation.render({ id: `features-${subject.id}`, label: `${subject.name}主题`, groupLabel: `${subject.name}阶段`, groups: featureGroups(subject), selected: state.features[subject.id], memories: state.navigationSelections, action: 'feature', className: 'feature-navigation' })}
       <main id="main-content" tabindex="-1">${farmPage ? '' : libraryPage ? renderLibrary(libraryPage, libraryFilters, state, learningTopics, topicById, expandedReviewGroups) : topic ? renderTopic(topic, { ...topicState, cardFavorite, heard: englishAudio.heard(topicState.round), showPinyin: topicState.showPinyin && state.settings.showPinyin }, progressCard(), navigation) : isHanzi ? renderHanzi({ ...state.hanzi, cardFavorite, showPinyin: state.settings.showPinyin }, progressCard(), navigation) : state.subject === 'chinese' ? learningPage() : state.subject === 'english' ? phonics.render() : comingSoon(subject)}</main>
@@ -1066,19 +1066,20 @@ function recentStarLedger(farm) {
 function showRewardRules(testMessage = '') {
   pruneRewardDetails(state);
   const { farm, stars } = farmAccount();
-  const testControls = `<div class="farm-test-stars">${button('claim-farm-test-stars', '测试领 100 颗成长星', 'star', 'outline-button')}<span role="status">${testMessage}</span></div>`;
-  const destinations = `<div class="farm-star-links">${button('reward-collection', '打开奖励收藏册', 'star', 'outline-button')}${button('farm-open', '去农场', 'leaf', 'outline-button')}</div>`;
-  openDialog('每颗星星，都有来处', `<div class="stars-total">${icon('star')}<strong>${availableFarmStars(stars, farm)}</strong><span>颗成长星</span></div><p class="dialog-intro">展示和更换奖励不花星。</p><div class="reward-rule-list"><div><b>+1</b><span><strong>认识新朋友</strong>标记认识一个学习项目。</span></div><div><b>+1</b><span><strong>答对新题目</strong>答对一道符合条件的题，重试答对也算。</span></div><div><b>+2</b><span><strong>独立改正错题</strong>在错题本中，本轮第一次作答就答对。</span></div><div><b>+3</b><span><strong>今天认真练习啦</strong>完成一轮且至少实际作答 5 题，或完成 4 对配对。每天奖励一次。</span></div></div><p class="personal-footnote">同一次答题可以同时获得答对和独立改错的星星。重复计入的判断见「收藏规则」。</p>${destinations}<h3 class="personal-section-title">近期星星明细</h3>${recentStarLedger(farm)}${testControls}`, 'reward-rules-dialog');
+  const testButton = farmDebugEnabled ? button('claim-farm-test-stars', '测试领 100 颗成长星', 'star', 'outline-button') : '';
+  const testStatus = farmDebugEnabled ? `<p class="farm-test-stars-status" role="status">${testMessage}</p>` : '';
+  const destinations = `<div class="farm-star-links">${button('reward-collection', '打开奖励收藏册', 'star', 'outline-button')}<div class="farm-star-actions">${button('farm-open', '去农场', 'leaf', 'outline-button')}${testButton}</div></div>${testStatus}`;
+  openDialog('每颗星星，都有来处', `<div class="stars-total">${icon('star')}<span>可用</span> <strong>${availableFarmStars(stars, farm)}</strong> <span>颗成长星</span></div><p class="dialog-intro">农场领养和照料使用可用成长星。收藏奖励按累计获得的星数解锁，展示和更换奖励免费。</p><div class="reward-rule-list"><div><b>+1</b><span><strong>认识新朋友</strong>标记认识一个学习项目。</span></div><div><b>+1</b><span><strong>答对新题目</strong>答对一道符合条件的题，重试答对也算。</span></div><div><b>+2</b><span><strong>独立改正错题</strong>在错题本中，本轮第一次作答就答对。</span></div><div><b>+3</b><span><strong>今天认真练习啦</strong>完成一轮且至少实际作答 5 题，或完成 4 对配对。每天奖励一次。</span></div></div><p class="personal-footnote">同一次答题可以同时获得答对和独立改错的星星。重复计入的判断见「收藏规则」。</p>${destinations}<h3 class="personal-section-title">近期星星明细</h3>${recentStarLedger(farm)}`, 'reward-rules-dialog');
 }
 
-function claimFarmStars(target) {
+function claimFarmStars() {
   const previousRewards = state.rewards;
   state.rewards = structuredClone(previousRewards);
   state.rewards.totals.stars = farmAccount().stars;
   const gained = grantFarmTestStars(state);
   if (!persist()) {
     state.rewards = previousRewards;
-    target.parentElement.querySelector('[role="status"]').textContent = '暂时无法保存，请稍后再试。';
+    dialog.querySelector('.farm-test-stars-status').textContent = '暂时无法保存，请稍后再试。';
     return;
   }
   const fromTopbar = dialogReturnFocus?.classList.contains('star-counter');
@@ -1134,7 +1135,7 @@ function showRewardCollection(rewardId = '', { category, fromNotice = false, foc
   const heading = world ? `<div class="collection-filters collection-series" role="group" aria-label="我的世界系列">${seriesFilters}</div><p class="collection-category-help">${rewardSeries[worldFilter].rule}</p>`
     : rewardFilter !== 'all' ? `<div class="collection-category-help">${collectionNames[rewardFilter]}规则 ${rewardHelpButton(rewardFilter)}</div>` : '';
   const waiting = visibleClaims.length ? `<p class="collection-claim-summary" role="status">${claimText(visibleClaims)}</p>` : '';
-  openDialog('我的奖励收藏册', `<div class="collection-body"><div class="collection-intro"><div><p>一共收获了 <b>${rewardCatalog.filter(reward => state.rewards.unlocks[reward.id]).length} / ${rewardCatalog.length}</b> 件奖励</p><div class="collection-rule-label">收藏规则 ${rewardHelpButton('all')}</div></div>${button('reward-rules', `${stats.stars} 颗成长星`, 'star', 'stars-small')}</div><div class="collection-filters" role="group" aria-label="奖励分类">${filters}</div>${heading}${waiting}${starGoal ? `<p class="collection-star-goal">再得 ${starGoal.target - stats.stars} 星，可获得${escape(starGoal.reward.name)}</p>` : ''}<div class="collection-grid">${items.map(reward => {
+  openDialog('我的奖励收藏册', `<div class="collection-body"><div class="collection-intro"><div><p>一共收获了 <b>${rewardCatalog.filter(reward => state.rewards.unlocks[reward.id]).length} / ${rewardCatalog.length}</b> 件奖励</p><div class="collection-rule-label">收藏规则 ${rewardHelpButton('all')}</div></div>${button('reward-rules', `累计获得 ${stats.stars} 颗成长星`, 'star', 'stars-small')}</div><div class="collection-filters" role="group" aria-label="奖励分类">${filters}</div>${heading}${waiting}${starGoal ? `<p class="collection-star-goal">再得 ${starGoal.target - stats.stars} 星，可获得${escape(starGoal.reward.name)}</p>` : ''}<div class="collection-grid">${items.map(reward => {
     const unlocked = Boolean(state.rewards.unlocks[reward.id]);
     const claimable = visibleClaims.includes(reward);
     const equipped = state.rewards.equipped[rewardDisplaySlot(reward)] === reward.id;
@@ -1592,7 +1593,10 @@ function handleAction(event) {
   if (action === 'edit-nickname') { showNickname(); return; }
   if (action === 'nickname-back') { returnFromNickname(); return; }
   if (action === 'reward-rules') { showRewardRules(); return; }
-  if (action === 'claim-farm-test-stars') { claimFarmStars(target); return; }
+  if (farmDebugEnabled && action === 'claim-farm-test-stars' && dialog.classList.contains('reward-rules-dialog') && dialog.contains(target)) {
+    claimFarmStars();
+    return;
+  }
   if (action === 'reward-collection') {
     const fromNotice = rewardDetailReturn?.origin === 'notice' && rewardDetailReturn.id === target.dataset.id;
     if (!fromNotice) defaultRewardMotion = '';

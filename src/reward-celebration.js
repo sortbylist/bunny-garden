@@ -36,6 +36,7 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
   function pump() {
     if (notice || closing || paused()) return;
     const state = getState();
+    const starMilestone = `你一共攒到过 ${state.rewards.totals.stars} 颗成长星！`;
     const claims = state.rewards.claimNotice && rewardCatalog.filter(reward => state.rewards.claims.includes(reward.id));
     if (claims?.length) {
       notice = document.createElement('aside');
@@ -43,7 +44,8 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
       notice.dataset.rewardNotice = 'claims';
       notice.setAttribute('role', 'status');
       const text = claims.length === 1 ? `${escape(claims[0].name)}待领取` : `有 ${claims.length} 件奖品待领取`;
-      notice.innerHTML = `<span class="reward-star-symbol" aria-hidden="true">★</span><div class="reward-notice-copy"><strong>${text}</strong></div><button type="button" data-action="dismiss-reward" class="reward-notice-ack">知道了</button><button type="button" data-action="reward-claim-view" class="reward-notice-view">去领取</button><button type="button" data-action="dismiss-reward" class="reward-notice-close" aria-label="收起奖励提示">×</button>`;
+      const reason = claims.every(reward => reward.metric === 'stars') ? `<p>${starMilestone}</p>` : '';
+      notice.innerHTML = `<span class="reward-star-symbol" aria-hidden="true">★</span><div class="reward-notice-copy"><strong>${text}</strong>${reason}</div><button type="button" data-action="dismiss-reward" class="reward-notice-ack">知道了</button><button type="button" data-action="reward-claim-view" class="reward-notice-view">去领取</button><button type="button" data-action="dismiss-reward" class="reward-notice-close" aria-label="收起奖励提示">×</button>`;
       notice.addEventListener('click', handleNoticeClick);
       document.body.append(notice);
       timer = setTimeout(() => dismiss({ animate: false }), rewardNoticeDuration);
@@ -74,7 +76,8 @@ export function createRewardCelebration({ getState, persist, mainDialog, myTarge
       notice.className = `reward-notice ${animated ? 'animate-reward' : ''}`;
       notice.setAttribute('role', 'status');
       notice.setAttribute('aria-live', 'polite');
-      notice.innerHTML = `<div class="reward-confetti" aria-hidden="true">${Array.from({ length: 9 }, (_, index) => `<i style="--i:${index}"></i>`).join('')}</div>${art}<div class="reward-notice-copy"><strong>解锁了${escape(reward.name)}</strong><p>${escape(reward.rule || rewardSeries[reward.series].rule)}</p><small>${retroactive ? '根据历史学习记录补发 · ' : ''}${count}</small></div><button type="button" data-action="dismiss-reward" class="reward-notice-ack">知道了</button><button type="button" data-action="reward-notice-view" data-id="${reward.id}" class="reward-notice-view">查看</button><button type="button" data-action="dismiss-reward" class="reward-notice-close" aria-label="收起奖励提示">×</button>`;
+      const reason = reward.metric === 'stars' ? starMilestone : escape(reward.rule || rewardSeries[reward.series].rule);
+      notice.innerHTML = `<div class="reward-confetti" aria-hidden="true">${Array.from({ length: 9 }, (_, index) => `<i style="--i:${index}"></i>`).join('')}</div>${art}<div class="reward-notice-copy"><strong>解锁了${escape(reward.name)}</strong><p>${reason}</p><small>${retroactive ? '根据历史学习记录补发 · ' : ''}${count}</small></div><button type="button" data-action="dismiss-reward" class="reward-notice-ack">知道了</button><button type="button" data-action="reward-notice-view" data-id="${reward.id}" class="reward-notice-view">查看</button><button type="button" data-action="dismiss-reward" class="reward-notice-close" aria-label="收起奖励提示">×</button>`;
       const overlay = mainDialog.open && !mainDialog.classList.contains('review-card-dialog');
       if (overlay) notice.setAttribute('popover', 'manual');
       (mainDialog.open ? mainDialog : document.body).append(notice);
