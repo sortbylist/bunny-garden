@@ -2,7 +2,7 @@
   isolation: isolate;
 }
 
-.farm-view[data-motion="on"] .farm-panorama::before {
+.farm-view[data-motion="on"] [data-habitat="pond"] .farm-panorama::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -50,6 +50,9 @@ farm-tadpole canvas {
 [data-idle="tail"] { --farm-idle-animation: farm-tail 560ms linear infinite; }
 [data-idle="hop"] { --farm-idle-animation: farm-hop 8s linear infinite var(--farm-hop-delay, 0s); }
 [data-idle="sway"] { --farm-idle-animation: farm-sway 5s ease-in-out infinite; }
+[data-idle="flutter"] { --farm-idle-animation: farm-flutter 4s ease-in-out infinite; }
+[data-idle="quiver"] { --farm-idle-animation: farm-quiver 6s ease-in-out infinite; }
+.farm-cutaway[data-idle="dig"] img { --farm-idle-animation: farm-dig 5s ease-in-out infinite; }
 .farm-frog-pose { --farm-idle-animation: farm-hop-poses 8s step-end infinite var(--farm-hop-delay, 0s); }
 .farm-float-body { --farm-idle-animation: farm-float 3.2s ease-in-out infinite; }
 .farm-float-body image { clip-path: inset(0) view-box; }
@@ -85,13 +88,13 @@ farm-tadpole canvas {
 .farm-form-picture :is([data-form="duckling"], [data-form="mallard"]) { width: 83%; margin-inline: auto; }
 
 [data-motion="on"] :is(.farm-creature:not([data-unadopted]), .farm-stage .farm-form-picture:hover)
-  :is(.farm-figure, .farm-frog-pose, .farm-float-body, .farm-float-ripple, .farm-step-foot, .farm-step-body) {
+  :is(.farm-figure, .farm-frog-pose, .farm-float-body, .farm-float-ripple, .farm-step-foot, .farm-step-body, .farm-cutaway img) {
   animation: var(--farm-idle-animation);
 }
 
 @media (any-hover: hover) {
   [data-motion="on"] .farm-species-card:hover
-    :is(.farm-figure, .farm-frog-pose, .farm-float-body, .farm-float-ripple, .farm-step-foot, .farm-step-body) {
+    :is(.farm-figure, .farm-frog-pose, .farm-float-body, .farm-float-ripple, .farm-step-foot, .farm-step-body, .farm-cutaway img) {
     animation: var(--farm-idle-animation);
   }
 }
@@ -117,6 +120,26 @@ farm-tadpole canvas {
   0%, 100% { transform: rotate(0); transform-origin: bottom center; }
   40% { transform: rotate(-4deg); transform-origin: bottom center; }
   70% { transform: rotate(2deg); transform-origin: bottom center; }
+}
+
+@keyframes farm-flutter {
+  0%, 46%, 100% { transform: none; }
+  14% { transform: translateY(-3px) scaleX(.84); }
+  24% { transform: translateY(-5px) scaleX(.68); }
+  35% { transform: translateY(-2px) scaleX(.91); }
+}
+
+@keyframes farm-quiver {
+  0%, 24%, 32%, 100% { rotate: 0deg; }
+  26%, 30% { rotate: 2deg; }
+  28% { rotate: -2deg; }
+}
+
+@keyframes farm-dig {
+  0%, 51%, 100% { translate: 0; rotate: 0deg; }
+  12% { translate: 3% 2%; rotate: 4deg; }
+  27% { translate: 5% 3%; rotate: 1deg; }
+  38% { translate: 2% 1%; rotate: -2deg; }
 }
 
 @keyframes farm-float {
@@ -222,7 +245,7 @@ dialog.farm-book-dialog[data-farm-replay]::backdrop { background: transparent; b
 
 .farm-replay-close { position: absolute; z-index: 2; top: 16px; right: 16px; }
 .farm-scene[data-growing] { overflow-x: hidden; pointer-events: none; }
-.farm-scene[data-growing] :is(.farm-resident-name, .farm-resident-actions) { visibility: hidden; }
+.farm-scene[data-growing] :is(.farm-resident-name, .farm-resident-actions, .farm-observe) { visibility: hidden; }
 .farm-growth-to { opacity: 0; }
 .farm-growth-effect {
   position: absolute;
@@ -256,6 +279,24 @@ dialog.farm-book-dialog[data-farm-replay]::backdrop { background: transparent; b
 .farm-growth-petals[data-active] i { animation: farm-growth-petal 1.6s ease-in both; }
 .farm-growth-petals i:nth-child(2) { left: 56%; --petal-x: 58px; }
 .farm-growth-petals i:nth-child(3) { left: 51%; --petal-x: -20px; }
+
+.farm-growth-land i {
+  inset: 0 auto auto 42%;
+  width: 6px;
+  aspect-ratio: 1;
+  border: 0;
+  background: #fff2ad;
+  box-shadow: 0 0 6px #fff3ce;
+}
+.farm-growth-land[data-active] i { animation: farm-growth-land 1.4s ease-out both; }
+.farm-growth-land i:nth-child(2) { left: 52%; --spark-x: 20px; }
+.farm-growth-land i:nth-child(3) { left: 63%; --spark-x: 30px; }
+
+@keyframes farm-growth-land {
+  0% { opacity: 0; transform: translate(0, 0) scale(.5); }
+  32% { opacity: .86; }
+  100% { opacity: 0; transform: translate(var(--spark-x, -25px), -24px) scale(.4); }
+}
 
 @keyframes farm-growth-ripple {
   0% { opacity: 0; transform: scale(.35); }

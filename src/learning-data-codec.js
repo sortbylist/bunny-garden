@@ -482,11 +482,17 @@ export function readFarm(farm, stars) {
   validate(spending.reduce((sum, entry) => sum + entry.stars, 0) <= farm.spent);
   let careSpent = 0;
   for (const [id, adoption] of Object.entries(farm.adopted)) {
-    record(adoption, ['stage', 'progress']);
+    record(adoption, ['stage', 'progress'], ['readyAt']);
     const species = farmSpeciesById.get(id);
     const stageIndex = species?.stages.findIndex(stage => stage.id === adoption.stage) ?? -1;
+    const next = species?.stages[stageIndex + 1];
     validate(stageIndex >= 0 && Number.isSafeInteger(adoption.progress) && adoption.progress >= 0 &&
-      adoption.progress < (species.stages[stageIndex + 1]?.care ?? 1));
+      adoption.progress < (next?.care || 1));
+    if (next?.automaticAfter) {
+      validate(Number.isSafeInteger(adoption.readyAt) && adoption.readyAt > 0 && Number.isFinite(new Date(adoption.readyAt).getTime()));
+    } else {
+      validate(!Object.hasOwn(adoption, 'readyAt'));
+    }
     careSpent += adoption.progress + species.stages.slice(0, stageIndex + 1).reduce((sum, stage) => sum + stage.care, 0);
   }
   validate(farm.spent >= careSpent);

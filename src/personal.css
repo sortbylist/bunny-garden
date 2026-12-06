@@ -86,11 +86,12 @@
 .reward-ledger li small{display:block;font-size:12px;line-height:1.7;color:#af98a8;margin-top:7px}
 .reward-ledger li b{color:#b59a53;font-size:18px;white-space:nowrap}
 .reward-ledger li .star-spent{color:#8f5757}
-:is(.collection-dialog,.farm-book-dialog){--collection-padding:27px;width:min(880px,calc(100% - 32px));padding:0;overflow:hidden}
-:is(.collection-dialog,.farm-book-dialog)[open]{display:flex;flex-direction:column}
-:is(.collection-dialog,.farm-book-dialog)>.dialog-heading{flex:none;margin:0;padding:12px var(--collection-padding);border-bottom:1px solid #eadfe6}
+:is(.collection-dialog,.farm-book-dialog,.farm-observation){--collection-padding:27px;width:min(var(--collection-width,880px),calc(100% - 32px));padding:0;overflow:hidden}
+:is(.collection-dialog,.farm-book-dialog,.farm-observation)[open]{display:flex;flex-direction:column}
+:is(.collection-dialog,.farm-book-dialog,.farm-observation)>.dialog-heading{flex:none;margin:0;padding:12px var(--collection-padding);border-bottom:1px solid #eadfe6}
+:is(.collection-dialog,.farm-book-dialog,.farm-observation)>.dialog-heading .icon-button{width:44px;height:44px;flex:none}
 .collection-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px var(--collection-padding) var(--collection-padding)}
-@media(max-width:760px){:is(.collection-dialog,.farm-book-dialog){--collection-padding:22px}}
+@media(max-width:760px){:is(.collection-dialog,.farm-book-dialog,.farm-observation){--collection-padding:22px}}
 .collection-intro{display:flex;align-items:center;gap:15px;justify-content:space-between;flex-wrap:wrap}
 .collection-intro p{font-size:16px;line-height:1.8}
 .collection-intro>div>span{display:block;color:#a48b9b;font-size:13px;line-height:1.8;margin-top:7px}

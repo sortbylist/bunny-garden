@@ -16,7 +16,7 @@ const residentName = (page, species) => resident(page, species).locator('.farm-r
 const residentBody = (page, species) => resident(page, species).locator('.farm-resident-body');
 const frog = 'black-spotted-frog';
 const exitFarm = page => byAction(page, 'farm-exit').click();
-const enter = page => byAction(page, 'farm-enter').click();
+const enter = (page, habitat = 'pond') => page.locator(`[data-action="farm-enter"][data-id="${habitat}"]`).click();
 const guide = page => byAction(page, 'farm-guide').click();
 const closeGuide = page => page.getByRole('button', { name: '关闭弹窗' }).click();
 const importFile = (page, text) => page.locator('#backup-file').setInputFiles({
@@ -580,7 +580,7 @@ test('池塘铺满公共导航下方，可连续拖动，关书后留在当前�
   expect(await scroll()).toBe(100);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
   await page.getByRole('button', { name: '返回农场地图' }).click();
-  await expect(byAction(page, 'farm-enter')).toBeFocused();
+  await expect(byAction(page, 'farm-enter').and(page.locator('[data-id="pond"]'))).toBeFocused();
   await enter(page);
   expect(await scroll()).toBe(100);
   await byAction(page, 'subject').filter({ hasText: '数学' }).click();
@@ -614,7 +614,7 @@ test('农场地图保留桌面和手机各自的卡片宽度，单卡居中，�
     { width: 390, height: 800, scrolls: true },
     { width: 320, height: 800, scrolls: true },
   ];
-  const previewCards = map.locator('button:disabled');
+  const laterCards = map.locator('button:not(:first-child)');
   for (const { width, height, scrolls } of viewports) {
     await page.setViewportSize({ width, height });
     const layout = await measure();
@@ -627,7 +627,7 @@ test('农场地图保留桌面和手机各自的卡片宽度，单卡居中，�
     expect(layout.overflow > 0).toBe(scrolls);
     expect(layout.pageWidth).toBe(width);
     if (width <= 760) {
-      const nextCard = await previewCards.first().boundingBox();
+      const nextCard = await laterCards.first().boundingBox();
       const mapBounds = await map.boundingBox();
       expect(nextCard.x).toBeLessThan(mapBounds.x + mapBounds.width);
     }
@@ -635,7 +635,7 @@ test('农场地图保留桌面和手机各自的卡片宽度，单卡居中，�
   await map.focus();
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => map.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
-  await previewCards.evaluateAll(cards => {
+  await laterCards.evaluateAll(cards => {
     for (const card of cards) card.hidden = true;
   });
   const singleCardLayout = await measure();
@@ -643,12 +643,287 @@ test('农场地图保留桌面和手机各自的卡片宽度，单卡居中，�
   expect(singleCardLayout.overflow).toBe(0);
 });
 
+test('总地图使用独立缩略图，三个栖息地使用等宽全景', async ({ page }) => {
+  await seed(page, 0);
+  await page.goto('/#farm');
+  const covers = page.locator('.farm-map-stop img');
+  await expect(covers).toHaveCount(3);
+  const coverAssets = await covers.evaluateAll(images => Promise.all(images.map(async image => {
+    await image.decode();
+    return { path: new URL(image.src).pathname, width: image.naturalWidth, height: image.naturalHeight };
+  })));
+  expect(coverAssets).toEqual(['pond', 'flower-field', 'woodland'].map(id => ({
+    path: `/farm/${id}-cover.webp`, width: 540, height: 720,
+  })));
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 780 }]) {
+    await page.setViewportSize(viewport);
+    const widths = [];
+    for (const habitat of ['pond', 'flower-field', 'woodland']) {
+      await enter(page, habitat);
+      const panorama = page.locator('.farm-panorama');
+      await expect(panorama).toHaveCSS('background-image', /^url\(/);
+      widths.push(await panorama.evaluate(async element => {
+        const background = getComputedStyle(element).backgroundImage;
+        const image = new Image();
+        image.src = background.slice(5, -2);
+        await image.decode();
+        return {
+          imageRatio: image.naturalWidth / image.naturalHeight,
+          width: element.offsetWidth,
+          viewportWidth: element.closest('.farm-scene').clientWidth,
+        };
+      }));
+      await page.getByRole('button', { name: '返回农场地图' }).click();
+    }
+    for (const { imageRatio, width, viewportWidth } of widths) {
+      expect(imageRatio).toBeCloseTo(3, 2);
+      expect(width).toBe(widths[0].width);
+      expect(width).toBeGreaterThan(viewportWidth);
+    }
+  }
+});
+
+test('慢网约一秒后显示实际画面下载比例，再次进入时直接使用已加载的画面', async ({ page }) => {
+  await seed(page, 0);
+  await page.goto('/#farm');
+  await expect.poll(() => page.locator('.farm-map-stop img').evaluateAll(images => images.every(image => image.complete))).toBe(true);
+  const network = await page.context().newCDPSession(page);
+  await network.send('Network.enable');
+  await network.send('Network.setCacheDisabled', { cacheDisabled: true });
+  await network.send('Network.emulateNetworkConditions', {
+    offline: false, latency: 100, downloadThroughput: 100 * 1024, uploadThroughput: -1,
+  });
+  await enter(page);
+  const progress = page.getByRole('progressbar', { name: '栖息地画面加载进度' });
+  await expect(progress).toBeHidden();
+  await expect(progress).toBeVisible();
+  const percent = await progress.evaluate(element => element.value);
+  expect(percent).toBeGreaterThan(0);
+  expect(percent).toBeLessThan(100);
+  await expect.poll(() => progress.evaluate(element => element.value)).toBeGreaterThan(percent);
+  await expect(page.locator('.farm-panorama')).toHaveCSS('background-image', /^url\(/, { timeout: 10000 });
+  await expect(progress).toHaveCount(0);
+  await page.getByRole('button', { name: '返回农场地图' }).click();
+  const requests = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/farm/pond.webp')) requests.push(request);
+  });
+  await enter(page);
+  await expect(page.locator('.farm-panorama')).toHaveCSS('background-image', /^url\(/);
+  await expect(page.locator('.farm-panorama-status')).toHaveCount(0);
+  expect(requests).toHaveLength(0);
+});
+
+test('栖息地画面加载失败后可在原地重试，快速成功时直接显示画面', async ({ page }) => {
+  await seed(page, 0);
+  await page.goto('/#farm');
+  await page.route('**/farm/flower-field-scene-wide.webp', route => route.abort(), { times: 1 });
+  await enter(page, 'flower-field');
+  const status = page.locator('.farm-panorama-status');
+  await expect(status).toContainText('栖息地画面加载失败');
+  await status.getByRole('button', { name: '重试' }).click();
+  await expect(status).toBeHidden();
+  await expect(page.locator('.farm-panorama')).toHaveCSS('background-image', /^url\(/);
+  await expect(status).toHaveCount(0);
+});
+
+test('窄屏可跨区定位花生和蝉，观察地下形态并继续照料', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, 21);
+  await page.goto('/#farm');
+  await enter(page, 'flower-field');
+  const scene = page.locator('.farm-scene');
+  await expect(scene).toHaveAttribute('data-habitat', 'flower-field');
+  await expect(resident(page, 'sunflower')).toHaveCount(1);
+  const scrollPosition = () => scene.evaluate(element => element.scrollLeft);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(scrollPosition).toBeGreaterThan(0);
+  await guide(page);
+  await page.locator('[data-farm-search]').fill('花生');
+  await openEntry(page, 'peanut');
+  await byAction(entry(page, 'peanut'), 'farm-locate').click();
+  const peanutPosition = await scrollPosition();
+  await expect(resident(page, 'peanut').locator('.farm-soil')).toBeInViewport();
+  await adoption(page, 'peanut').click();
+  await residentBody(page, 'peanut').click();
+  for (let count = 0; count < 6; count++) await byAction(resident(page, 'peanut'), 'farm-care').click();
+  await expect(resident(page, 'peanut')).toHaveAttribute('data-stage', 'peanut-pods');
+  const underground = resident(page, 'peanut').getByRole('button', { name: '看看地下：花生（地下结荚）' });
+  await underground.click();
+  await expect(page.getByRole('dialog', { name: '花生 · 地下结荚' }).locator('.farm-soil')).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('花生种子');
+  await page.getByRole('button', { name: '关闭观察' }).click();
+  await expect(underground).toBeFocused();
+
+  await guide(page);
+  await byAction(page, 'farm-guide-scope').filter({ hasText: '林地' }).click();
+  await openEntry(page, 'cicada');
+  await byAction(entry(page, 'cicada'), 'farm-locate').click();
+  await expect(scene).toHaveAttribute('data-habitat', 'woodland');
+  await expect(resident(page, 'cicada').locator('.farm-soil')).toBeInViewport();
+  await adoption(page, 'cicada').click();
+  await residentBody(page, 'cicada').click();
+  for (let count = 0; count < 3; count++) await byAction(resident(page, 'cicada'), 'farm-care').click();
+  await expect(resident(page, 'cicada')).toHaveAttribute('data-stage', 'cicada-adult');
+  await expect(resident(page, 'cicada').locator('.farm-soil')).toHaveCount(0);
+  await expect(page.locator('[data-star-balance]')).toHaveText('0');
+  await page.getByRole('button', { name: '返回农场地图' }).click();
+  await enter(page, 'flower-field');
+  await expect.poll(scrollPosition).toBe(peanutPosition);
+});
+
+test('场景和图鉴用同一放大观察卡，关闭后保留图鉴位置和焦点', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await seed(page, 0);
+  await page.goto('/#farm');
+  await enter(page, 'flower-field');
+  const balance = page.locator('[data-star-balance]');
+  const lens = resident(page, 'sunflower').getByRole('button', { name: '放大观察：向日葵（幼苗）' });
+  await lens.click();
+  const viewer = page.locator('dialog.farm-observation');
+  await expect(viewer).toBeVisible();
+  await expect(viewer.getByText('放大示意', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(lens).toBeFocused();
+  await expect(balance).toHaveText('0');
+
+  await guide(page);
+  await openEntry(page, 'lime-swallowtail');
+  const book = page.locator('.farm-book');
+  const guideDialog = page.locator('dialog.farm-book-dialog');
+  const dialogSkin = element => {
+    const surface = getComputedStyle(element);
+    const heading = getComputedStyle(element.querySelector('.dialog-heading'));
+    return [surface.backgroundColor, surface.borderColor, surface.borderRadius, surface.boxShadow, heading.padding, heading.borderBottom];
+  };
+  const sharedSkin = await guideDialog.evaluate(dialogSkin);
+  const chrysalis = entry(page, 'lime-swallowtail').locator('[data-stage="swallowtail-chrysalis"].farm-stage');
+  await expect(chrysalis.locator('img')).toHaveAttribute('src', /\/swallowtail-chrysalis\.webp$/);
+  const guideLens = chrysalis.getByRole('button', { name: '放大观察：柑橘凤蝶（蛹）' });
+  await guideLens.scrollIntoViewIfNeeded();
+  const position = await book.evaluate(element => element.scrollTop);
+  await guideLens.click();
+  await expect(viewer.getByRole('heading')).toHaveText('柑橘凤蝶 · 蛹');
+  await expect(viewer.locator('img')).toHaveAttribute('src', /\/swallowtail-chrysalis-close\.webp$/);
+  await expect.poll(() => viewer.locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  expect(await viewer.evaluate(dialogSkin)).toEqual(sharedSkin);
+  const shrink = viewer.getByRole('button', { name: '缩小图片' });
+  const enlarge = viewer.getByRole('button', { name: '放大图片' });
+  const zoom = viewer.locator('output');
+  const viewport = viewer.getByRole('region', { name: /观察图片/ });
+  const image = viewer.locator('img');
+  const fitted = await image.boundingBox();
+  const frame = await viewport.boundingBox();
+  const controls = await viewer.getByRole('group', { name: '图片缩放' }).boundingBox();
+  expect(fitted.y + fitted.height / 2).toBeCloseTo(frame.y + frame.height / 2, 0);
+  expect(fitted.x + fitted.width / 2).toBeCloseTo(frame.x + frame.width / 2, 0);
+  expect(controls.x + controls.width).toBeLessThan(frame.x + frame.width);
+  expect(controls.y + controls.height).toBeLessThan(frame.y + frame.height);
+  expect(controls.y).toBeGreaterThan(frame.y + frame.height / 2);
+  await expect(viewport).toHaveCSS('scrollbar-width', 'none');
+  await expect(shrink).toBeDisabled();
+  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  await page.mouse.wheel(0, -100);
+  await expect(zoom).toHaveText('125%');
+  const scrollPosition = () => viewport.evaluate(element => [element.scrollLeft, element.scrollTop]);
+  const [beforeX, beforeY] = await scrollPosition();
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width / 2 - 24, frame.y + frame.height / 2 - 32, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(scrollPosition).toEqual([beforeX + 24, beforeY + 32]);
+  await page.mouse.wheel(0, 100);
+  await expect(zoom).toHaveText('100%');
+  for (let step = 0; step < 6; step++) await enlarge.click();
+  await expect(zoom).toHaveText('250%');
+  await expect(enlarge).toBeDisabled();
+  await expect(enlarge).toBeFocused();
+  expect((await image.boundingBox()).height).toBeGreaterThan(fitted.height * 2);
+  const canScroll = await viewport.evaluate(element => {
+    element.scrollTo(element.scrollWidth, element.scrollHeight);
+    return element.scrollTop > 0 && element.scrollLeft > 0;
+  });
+  expect(canScroll).toBe(true);
+  for (let step = 0; step < 6; step++) await shrink.click();
+  await expect(zoom).toHaveText('100%');
+  await expect(shrink).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  await expect(book).toBeVisible();
+  await expect(guideLens).toBeFocused();
+  expect(await book.evaluate(element => element.scrollTop)).toBe(position);
+});
+
+test('凤蝶先展示蛹，再免费自动羽化，图鉴能重看两段成长', async ({ page }) => {
+  const species = 'lime-swallowtail';
+  await seed(page, 10);
+  await page.clock.install();
+  await page.goto('/#farm');
+  await enter(page, 'flower-field');
+  await adoption(page, species).click();
+  await residentBody(page, species).click();
+  for (let count = 0; count < 4; count++) await byAction(resident(page, species), 'farm-care').click();
+  const animation = page.locator('.farm-animation');
+  await page.clock.runFor(4200);
+  await expect(animation).toHaveCount(0);
+  await expect(resident(page, species)).toHaveAttribute('data-stage', 'swallowtail-chrysalis');
+  await expect(resident(page, species).locator('[data-action="farm-care"]')).toHaveCount(0);
+  await expect(page.locator('.farm-status')).toHaveText('蛹 · 已获取');
+  const pending = (await storedDocument(page)).profile.farm;
+  expect(pending.adopted[species]).toMatchObject({ stage: 'swallowtail-chrysalis', readyAt: expect.any(Number) });
+  const remaining = pending.adopted[species].readyAt - await page.evaluate(() => Date.now());
+  expect(remaining).toBeGreaterThan(3000);
+  await page.clock.runFor(remaining + 100);
+  await expect(animation).toHaveAttribute('data-transition', 'swallowtail-chrysalis-swallowtail-adult');
+  await page.clock.runFor(4200);
+  await expect(page.locator('.farm-status')).toHaveText('成蝶 · 已获取');
+  const mature = (await storedDocument(page)).profile.farm;
+  expect(mature).toEqual({ ...pending, adopted: { [species]: { stage: 'swallowtail-adult', progress: 0 } } });
+  await expect(page.locator('[data-star-balance]')).toHaveText('0');
+  await residentName(page, species).click();
+  const details = entry(page, species);
+  await expect(details.locator('.farm-acquired')).toHaveCount(3);
+  await expect(details.getByText('自动羽化 · 花费 0 星')).toBeVisible();
+  const replay = byAction(details, 'farm-replay');
+  for (const [index, transition] of ['swallowtail-caterpillar-swallowtail-chrysalis', 'swallowtail-chrysalis-swallowtail-adult'].entries()) {
+    await replay.nth(index).click();
+    await expect(animation).toHaveAttribute('data-transition', transition);
+    await page.clock.runFor(4200);
+    await expect(replay.nth(index)).toBeFocused();
+  }
+  expect((await storedDocument(page)).profile.farm).toEqual(mature);
+});
+
+test('凤蝶蛹期可刷新接续，切到其他栖息地时成熟记录照常保存', async ({ page }) => {
+  const species = 'lime-swallowtail';
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, 10);
+  await page.clock.install();
+  await page.goto('/#farm');
+  await enter(page, 'flower-field');
+  await adoption(page, species).click();
+  await residentBody(page, species).click();
+  for (let count = 0; count < 4; count++) await byAction(resident(page, species), 'farm-care').click();
+  const pending = (await storedDocument(page)).profile.farm;
+  expect(pending.adopted[species].stage).toBe('swallowtail-chrysalis');
+  await page.reload();
+  await page.clock.runFor(400);
+  expect((await storedDocument(page)).profile.farm).toEqual(pending);
+  await enter(page, 'woodland');
+  await page.clock.runFor(4000);
+  await expect(page.locator('.farm-scene')).toHaveAttribute('data-habitat', 'woodland');
+  expect((await storedDocument(page)).profile.farm).toEqual({
+    ...pending, adopted: { [species]: { stage: 'swallowtail-adult', progress: 0 } },
+  });
+});
+
 test('地图展示三个栖息地，测试成长星可以重复领取并在池塘使用', async ({ page }) => {
   await seed(page, 0);
   await page.goto('/#farm');
   await expect(page.getByRole('button', { name: '池塘与岸边' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: '花田与菜地' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: '林地' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '花田与菜地' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '林地' })).toBeEnabled();
   await expect(page.locator('.farm-map-stop:visible')).toHaveCount(3);
   for (const image of await page.locator('.farm-map-stop:visible img').all()) {
     await expect.poll(() => image.evaluate(element => element.naturalWidth)).toBeGreaterThan(0);
@@ -808,10 +1083,19 @@ test('栖息地按成长状态悬停提示，照料区延迟收起并支持键�
   await expect(duckAdoption).toHaveCSS('filter', /drop-shadow/);
   await expect(balance).toHaveText('9');
   const frogBook = residentName(page, frog).locator('.farm-guide-mark');
+  const maturity = resident(page, frog).locator('.farm-care-status');
+  await expect(maturity).toBeHidden();
   await residentBody(page, frog).hover();
   await expect(duckAdoption).toHaveCSS('filter', 'none');
   await expect(frogBook).toHaveCSS('filter', /255, 224, 115/);
-  await expect(resident(page, frog).locator('.farm-care')).toBeHidden();
+  await expect(maturity).toHaveText('已完全长大：黑斑蛙（小青蛙）');
+  await page.mouse.move(0, 0);
+  await expect(maturity).toBeHidden();
+  await residentBody(page, frog).focus();
+  await page.keyboard.press('Enter');
+  await expect(maturity).toHaveText('已完全长大：黑斑蛙（小青蛙）');
+  await page.keyboard.press('Escape');
+  await expect(maturity).toBeHidden();
   await duckAdoption.click();
   await expect(balance).toHaveText('5');
 

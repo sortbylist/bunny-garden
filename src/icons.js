@@ -85,6 +85,7 @@ const paths = {
   puzzle: '<path d="M4 4h6a3 3 0 1 1 4 0h6v6a3 3 0 1 0 0 4v6h-6a3 3 0 1 1-4 0H4v-6a3 3 0 1 0 0-4Z"/>',
   type: '<path d="M4 5h16M12 5v15M8 20h8M4 5v3m16-3v3"/>',
   search: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+  zoomIn: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>',
   compare: '<path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/>',
   pen: '<path d="m4 16 12-12a3 3 0 0 1 4 4L8 20l-5 1 1-5Zm9-9 4 4"/>',
   link: '<path d="m9 15 6-6m-5-3 2-2a5 5 0 0 1 7 7l-3 3m-2 4-2 2a5 5 0 0 1-7-7l3-3"/>',

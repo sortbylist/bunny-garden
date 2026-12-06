@@ -1,5 +1,10 @@
+import { flowerFieldSpecies } from './flower-field.js';
+import { woodlandSpecies } from './woodland.js';
+
 export const farmHabitats = [
-  { id: 'pond', name: '池塘与岸边', art: 'pond', areas: ['浅水', '水草', '岸边'] },
+  { id: 'pond', name: '池塘与岸边', cover: 'pond-cover', scene: 'pond', areas: ['浅水', '水草', '岸边'] },
+  { id: 'flower-field', name: '花田与菜地', cover: 'flower-field-cover', scene: 'flower-field-scene-wide', areas: ['草地', '花田', '菜地'] },
+  { id: 'woodland', name: '林地', cover: 'woodland-cover', scene: 'woodland-scene-wide', areas: ['林缘', '林间小径', '树根与树干'] },
 ];
 
 export const farmSpecies = [
@@ -28,6 +33,8 @@ export const farmSpecies = [
       { id: 'mallard', name: '成年绿头鸭', idle: 'step', care: 5, area: 2, x: 74, y: 65.7, growthDuration: 5600, description: '成年雄鸭有绿色的头、白色颈圈和橙色的脚，会在岸边用嘴整理羽毛。' },
     ],
   },
+  ...flowerFieldSpecies,
+  ...woodlandSpecies,
 ];
 
 export const farmSpeciesById = new Map(farmSpecies.map(species => [species.id, species]));
@@ -35,6 +42,8 @@ export const farmHabitatById = new Map(farmHabitats.map(habitat => [habitat.id, 
 export const emptyFarm = () => ({ spent: 0, adopted: {} });
 export const farmCareLabel = species => species.kind === 'animal' ? '喂食' : '浇水';
 export const farmCareCost = 1;
+export const farmCareAnimationLead = 500;
+export const farmGrowthDuration = stage => stage.growthDuration ?? 4400;
 export const farmTotalCare = species => species.stages.reduce((total, stage) => total + stage.care, 0);
 export const availableFarmStars = (stars, farm) => stars - (farm?.spent ?? 0);
 
@@ -54,11 +63,20 @@ export function applyFarmAction(farm, stars, action, time = Date.now()) {
   }
   const species = farmSpeciesById.get(action.id);
   if (!species) return { error: '图鉴里找不到这种生物。' };
-  const { adoption, stage, next, progress } = farmGrowth(farm, species);
+  const { adoption, index, stage, next, progress } = farmGrowth(farm, species);
+  if (action.type === 'advance') {
+    if (!next?.automaticAfter || adoption?.readyAt !== action.readyAt || !(time >= adoption?.readyAt)) {
+      return { error: '成长进度已更新。' };
+    }
+    return {
+      farm: { ...farm, adopted: { ...farm.adopted, [species.id]: { stage: next.id, progress: 0 } } },
+      transition: { species, from: stage, to: next },
+    };
+  }
   const isAdopting = action.type === 'adopt';
   if (isAdopting
     ? adoption
-    : action.type !== 'care' || !adoption || !next || stage.id !== action.stage) {
+    : action.type !== 'care' || !adoption || !next?.care || stage.id !== action.stage) {
     return { error: isAdopting ? '你已经领养过它啦。' : '照料进度已更新。' };
   }
   const price = isAdopting ? species.price : farmCareCost;
@@ -66,6 +84,12 @@ export function applyFarmAction(farm, stars, action, time = Date.now()) {
   if (price > remaining) return { error: `还差 ${price - remaining} 颗成长星。` };
 
   const advances = !isAdopting && progress + 1 >= next.care;
+  const automaticAfter = advances ? species.stages[index + 2]?.automaticAfter : undefined;
+  const record = { stage: advances ? next.id : stage.id, progress: isAdopting || advances ? 0 : progress + 1 };
+  if (automaticAfter) {
+    const animationTime = action.animate ? farmCareAnimationLead + farmGrowthDuration(next) : 0;
+    record.readyAt = time + animationTime + automaticAfter;
+  }
   return {
     starChange: -price,
     farm: {
@@ -73,7 +97,7 @@ export function applyFarmAction(farm, stars, action, time = Date.now()) {
       spending: [...(farm?.spending ?? []), { type: action.type, speciesId: species.id, stars: price, time }],
       adopted: {
         ...farm?.adopted,
-        [species.id]: { stage: advances ? next.id : stage.id, progress: isAdopting || advances ? 0 : progress + 1 },
+        [species.id]: record,
       },
     },
     transition: advances ? { species, from: stage, to: next } : null,

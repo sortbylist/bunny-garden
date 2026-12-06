@@ -3,28 +3,24 @@ import './farm-motion.css';
 import './farm-tadpole.js';
 import { publicAsset } from '../public-asset.js';
 import { icon } from '../icons.js';
-import { farmHabitats, farmHabitatById, farmSpecies, farmSpeciesById, farmCareLabel, farmCareCost, farmGrowth, farmTotalCare } from './farm.js';
+import { farmHabitats, farmHabitatById, farmSpecies, farmSpeciesById, farmCareLabel, farmCareCost, farmCareAnimationLead, farmGrowth, farmGrowthDuration, farmTotalCare } from './farm.js';
 import { frogPoses, frogPoseArt } from './frog-poses.js';
 import { ducklingArt, ducklingPose, mallardArt, mallardPose } from './duck-motion.js';
+import { createPanoramaLoader } from './farm-panorama.js';
 
 export const farmDebugEnabled = import.meta.env.DEV;
 
 const art = id => publicAsset(`/farm/${id}.webp`);
-const portrait = stage => `<img src="${art(stage.id)}" alt="" draggable="false">`;
+const portrait = (stage, closeArt) => `<img src="${art(closeArt ? stage.sceneArt ?? stage.id : stage.id)}" alt="" draggable="false">`;
 const progressBar = (label, value, max) => `<progress aria-label="${label}" value="${value}" max="${max}"></progress>`;
-const duration = 4400;
 const noticeDuration = 3000;
-const mapPreviews = [
-  { name: '花田与菜地', art: 'flower-field' },
-  { name: '林地', art: 'woodland' },
-];
 const guideStatuses = { all: '全部', available: '可领养', adopted: '已领养' };
 const poseSheets = {
   'young-frog': { source: frogPoseArt, render: frogPoses },
   duckling: { source: ducklingArt, render: ducklingPose },
   mallard: { source: mallardArt, render: mallardPose },
 };
-const stageArt = stage => poseSheets[stage.id]?.source ?? art(stage.id);
+const stageArt = stage => poseSheets[stage.id]?.source ?? art(stage.sceneArt ?? stage.id);
 const stageX = (stage, entry) => (stage.area * 100 + stage.x) / entry.areas.length;
 const interpolate = (from, to, progress) => from + (to - from) * progress;
 function easeProgress(progress, start, end) {
@@ -86,15 +82,19 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   let guideFilter;
   let guideScroll;
   let cancelGrowth;
+  let observation;
+  let automaticTimeout;
   let hoveredResident;
   let hoverTimeout;
   let careTimeout;
   let careMotionTimeout;
   let actionHintTimeout;
   let noticeTimeout;
+  let stopPanorama;
   let carePosition = 0;
   let mapPosition = 0;
   const habitatPositions = new Map();
+  const panoramas = createPanoramaLoader();
   const action = (name, label, symbol = '', className = 'farm-button', attributes = '') =>
     button(`farm-${name}`, label, symbol, className, attributes);
   const go = (name, id, label, symbol, className) =>
@@ -105,22 +105,29 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   const strip = () => root?.querySelector('.farm-strip');
   const position = () => strip()?.scrollLeft ?? 0;
   const guideIsOpen = () => dialog.open && dialog.classList.contains('farm-book-dialog');
-  const sceneCreature = id => root.querySelector(`.farm-creature[data-id="${id}"]`);
+  const sceneCreature = id => root?.querySelector(`.farm-creature[data-id="${id}"]`);
   const careControls = () => sceneCreature(selectedId)?.querySelector('.farm-care');
   const careHasKeyboardFocus = () => document.activeElement?.matches(':focus-visible') && careControls()?.contains(document.activeElement);
   const resize = new ResizeObserver(() => { if (selectedId) placeCare(); });
 
-  function figure(stage) {
-    const attributes = `class="farm-figure" data-form="${stage.id}"${stage.idle ? ` data-idle="${stage.idle}"` : ''}`;
+  function figure(stage, { closeArt = false } = {}) {
+    const cutaway = stage.soil !== undefined;
+    const sizing = stage.size || cutaway ? ` style="--form-size:${stage.size ?? 1};${cutaway ? `--soil-line:${stage.soil}%` : ''}"` : '';
+    const attributes = `class="farm-figure${cutaway ? ' farm-cutaway' : ''}" data-form="${stage.id}"${stage.idle ? ` data-idle="${stage.idle}"` : ''}${stage.grounded ? ' data-grounded' : ''}${sizing}`;
     if (stage.idle === 'tail') {
       return `<farm-tadpole ${attributes}>${portrait(stage)}<canvas aria-hidden="true"></canvas></farm-tadpole>`;
     }
     const sheet = poseSheets[stage.id];
-    return `<span ${attributes}>${sheet ? sheet.render() : portrait(stage)}</span>`;
+    return `<span ${attributes}>${cutaway ? '<span class="farm-soil" aria-hidden="true"></span>' : ''}${sheet ? sheet.render() : portrait(stage, closeArt)}</span>`;
   }
 
   function dispose() {
+    observation?.close();
     cancelGrowth?.();
+    stopPanorama?.();
+    stopPanorama = undefined;
+    panoramas.clear();
+    clearTimeout(automaticTimeout);
     resetResidentHover();
     clearTimeout(careTimeout);
     clearTimeout(careMotionTimeout);
@@ -138,6 +145,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       main.append(root);
       root.dataset.motion = motionEnabled() ? 'on' : 'off';
       strip().scrollLeft = left;
+      scheduleAutomaticGrowth();
       return;
     }
     root = document.createElement('div');
@@ -147,6 +155,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     habitatId = farmHabitats[0].id;
     selectedId = null;
     showMap();
+    scheduleAutomaticGrowth();
   }
 
   function notice(text) {
@@ -166,6 +175,8 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   }
 
   function show(content) {
+    stopPanorama?.();
+    stopPanorama = undefined;
     clearTimeout(noticeTimeout);
     root.dataset.motion = motionEnabled() ? 'on' : 'off';
     root.innerHTML = `<div class="farm-content">${content}
@@ -182,10 +193,9 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     page = 'map';
     resetResidentHover();
     clearCare();
-    const cover = entry => `<img src="${art(entry.art)}" alt="" draggable="false"><span>${entry.name}</span>`;
+    const cover = entry => `<img src="${art(entry.cover)}" alt="" draggable="false"><span>${entry.name}</span>`;
     show(`<div class="farm-map farm-strip" tabindex="0" aria-label="农场地图，可左右浏览">
       ${farmHabitats.map(entry => go('enter', entry.id, cover(entry), '', 'farm-map-stop')).join('')}
-      ${mapPreviews.map(entry => `<button type="button" class="farm-map-stop" disabled>${cover(entry)}</button>`).join('')}
     </div>`);
     strip().scrollLeft = mapPosition;
     if (focusId) strip().querySelector(`[data-id="${focusId}"]`)?.focus({ preventScroll: true });
@@ -194,7 +204,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   function habitatScene(entry, replay) {
     return `<div class="farm-scene farm-strip" data-habitat="${entry.id}" tabindex="0" aria-label="${entry.name}，可左右浏览">
         <div class="farm-world" style="--scene-ratio:${entry.areas.length}">
-          <div class="farm-panorama" style="--habitat-image:url('${art(entry.art)}')">${residents(entry, replay)}</div>
+          <div class="farm-panorama">${residents(entry, replay)}</div>
         </div>
       </div>`;
   }
@@ -205,6 +215,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     clearCare();
     show(habitatScene(habitat()));
     const viewport = strip();
+    stopPanorama = panoramas.show(viewport, art(habitat().scene));
     viewport.scrollLeft = habitatPositions.get(habitatId) ?? 0;
     bindResidentHover(viewport);
     let lastPosition = viewport.scrollLeft;
@@ -249,23 +260,33 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   const creatureName = (species, stage) => `${species.name}（${stage.name}）`;
   const careIcon = species => species.kind === 'plant' ? 'wateringCan' : 'paw';
 
+  function observeButton(species, stage, placement) {
+    const text = stage.soil === undefined ? '放大观察' : '看看地下';
+    const label = `${text}：${creatureName(species, stage)}`;
+    return action('observe', `<span class="farm-observe-tip" aria-hidden="true">${text}</span>`, 'zoomIn', `farm-observe farm-observe-${placement}`,
+      `data-id="${species.id}" data-stage="${stage.id}" aria-label="${escape(label)}" aria-haspopup="dialog"`);
+  }
+
   function creature(species, stage, entry, unadopted = false, replay = false) {
-    const mature = !unadopted && stage === species.stages.at(-1);
+    const next = species.stages[species.stages.indexOf(stage) + 1];
+    const mature = !unadopted && !next;
+    const waiting = !unadopted && next?.automaticAfter;
     const name = mature ? species.name : creatureName(species, stage);
     const guideMark = icon('book', 'farm-guide-mark');
     const guideLabel = mature ? `aria-label="${name}，已完全长大，打开图鉴"` : '';
-    const canCare = !unadopted && !mature && !replay;
-    const bodyLabel = unadopted ? `查看${name}的领养提示` : mature ? `查看${name}的成长状态` : `照料${name}`;
-    const body = action('select-body', figure(stage), '', 'farm-resident-body',
+    const canCare = !unadopted && next?.care && !replay;
+    const bodyLabel = unadopted ? `查看${name}的领养提示` : canCare ? `照料${name}` : `查看${name}的成长状态`;
+    const body = action('select-body', figure(stage, { closeArt: true }), '', 'farm-resident-body',
       `data-id="${species.id}" aria-label="${bodyLabel}" ${canCare ? 'aria-expanded="false"' : ''} ${replay ? 'tabindex="-1"' : ''}`);
-    return `<div class="farm-creature" data-id="${species.id}" data-stage="${stage.id}" ${unadopted ? 'data-unadopted' : ''} ${mature ? 'data-mature' : ''} style="${creaturePosition(stage, entry)}">
+    return `<div class="farm-creature" data-id="${species.id}" data-stage="${stage.id}" ${unadopted ? 'data-unadopted' : ''} ${mature ? 'data-mature' : ''} ${waiting ? 'data-waiting' : ''} style="${creaturePosition(stage, entry)}">
       <div class="farm-actor">
         ${body}
         ${replay ? '' : `${action('guide-species', `${name}${guideMark}`, '', 'farm-resident-name farm-scene-label', `data-id="${species.id}" aria-haspopup="dialog" ${guideLabel}`)}
           <div class="farm-resident-actions">
             ${unadopted ? go('adopt', species.id, `领养（${species.price} 星）`, 'sprout', 'farm-scene-label farm-adopt') : ''}
             <div class="farm-care"></div>
-          </div>`}
+          </div>
+          ${observeButton(species, stage, 'scene')}`}
       </div>
     </div>`;
   }
@@ -284,6 +305,81 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     root.querySelector('.farm-panorama').innerHTML = residents(habitat());
   }
 
+  function refreshGuideGrowth(species) {
+    if (!guideIsOpen()) return;
+    const book = dialog.querySelector('.farm-book');
+    const detail = book.querySelector('.farm-species-detail');
+    if (detail.hidden) {
+      const focusedId = document.activeElement.closest('.farm-species-card')?.dataset.id;
+      const scroll = book.scrollTop;
+      updateGuide();
+      book.scrollTop = scroll;
+      if (focusedId) book.querySelector(`.farm-species-card[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
+    } else if (detail.dataset.species === species.id) {
+      const scroll = book.scrollTop;
+      const focused = detail.contains(document.activeElement) ? document.activeElement : null;
+      const focusTarget = focused?.id ? `#${focused.id}` : focused?.dataset.action
+        ? `[data-action="${focused.dataset.action}"]${focused.dataset.stage ? `[data-stage="${focused.dataset.stage}"]` : ''}` : '';
+      detail.innerHTML = guideDetails(species);
+      book.scrollTop = scroll;
+      if (focusTarget) detail.querySelector(focusTarget)?.focus({ preventScroll: true });
+    }
+  }
+
+  function scheduleAutomaticGrowth(retryDelay = 0) {
+    clearTimeout(automaticTimeout);
+    if (!root || cancelGrowth) return;
+    const { farm } = account();
+    const pending = Object.entries(farm?.adopted ?? {})
+      .filter(([, adoption]) => adoption.readyAt !== undefined)
+      .sort(([, first], [, second]) => first.readyAt - second.readyAt)[0];
+    if (!pending) return;
+    const [id, { readyAt }] = pending;
+    const delay = Math.min(2_147_483_647, Math.max(retryDelay, readyAt - Date.now()));
+    automaticTimeout = setTimeout(() => {
+      if (Date.now() >= readyAt) advanceAutomaticGrowth(id, readyAt);
+      else scheduleAutomaticGrowth();
+    }, delay);
+  }
+
+  function advanceAutomaticGrowth(id, readyAt) {
+    if (cancelGrowth) return;
+    const species = farmSpeciesById.get(id);
+    const displayed = page === 'habitat' && species.habitat === habitatId ? sceneCreature(id) : null;
+    const result = commit({ type: 'advance', id, readyAt });
+    const { adoption, stage } = farmGrowth(result.error ? account().farm : result.farm, species);
+    if (result.error && adoption?.readyAt === readyAt) {
+      scheduleAutomaticGrowth(1500);
+      return;
+    }
+    const finish = () => {
+      if (displayed && !dialog.open && result.transition) notice(`${stage.name} · 已获取`);
+      refreshGuideGrowth(species);
+      scheduleAutomaticGrowth();
+    };
+    const viewport = strip();
+    const inView = displayed && displayed.offsetLeft >= viewport.scrollLeft && displayed.offsetLeft <= viewport.scrollLeft + viewport.clientWidth;
+    if (result.transition && inView && displayed.dataset.stage === result.transition.from.id && !dialog.open && !observation?.open && !document.hidden && canAnimate()) {
+      const focused = document.activeElement;
+      resetResidentHover();
+      clearCare();
+      play(viewport, result.transition, () => {
+        const returnTarget = focused.isConnected ? focused : sceneCreature(id).querySelector('.farm-resident-name');
+        returnTarget.focus({ preventScroll: true });
+        finish();
+      });
+      return;
+    }
+    if (displayed && (displayed.dataset.stage !== stage.id || displayed.hasAttribute('data-unadopted') === Boolean(adoption))) {
+      const focused = displayed.contains(document.activeElement);
+      if (hoveredResident === displayed) resetResidentHover();
+      if (selectedId === id) clearCare();
+      displayed.outerHTML = creature(species, stage, habitat(), !adoption);
+      if (focused && !dialog.open) sceneCreature(id).querySelector('.farm-resident-name').focus({ preventScroll: true });
+    }
+    finish();
+  }
+
   function resetResidentHover() {
     clearTimeout(hoverTimeout);
     hoveredResident?.removeAttribute('data-hovered');
@@ -293,26 +389,32 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   function scheduleHoverCare() {
     clearTimeout(hoverTimeout);
     const resident = hoveredResident;
-    if (!resident?.querySelector('.farm-resident-body[aria-expanded]')) return;
+    const mature = resident?.hasAttribute('data-mature');
+    if (!mature && !resident?.querySelector('.farm-resident-body[aria-expanded]')) return;
     if (resident.dataset.id === selectedId) {
-      keepCareOpen();
+      if (!mature) keepCareOpen();
       return;
     }
     hoverTimeout = setTimeout(() => {
-      if (resident.dataset.id === selectedId || dialog.open || cancelGrowth || !resident.isConnected || careHasKeyboardFocus()) return;
-      showCare(farmSpeciesById.get(resident.dataset.id), '', { focus: false });
+      if (resident.dataset.id === selectedId || dialog.open || observation?.open || cancelGrowth || !resident.isConnected || careHasKeyboardFocus()) return;
+      const species = farmSpeciesById.get(resident.dataset.id);
+      if (mature) showBodyFeedback(species, { hover: true });
+      else showCare(species, '', { focus: false });
     }, 200);
   }
 
   function bindResidentHover(viewport) {
     const onHover = event => {
-      if (event.pointerType !== 'mouse' || event.buttons || dialog.open || cancelGrowth || viewport.hasAttribute('data-dragging')) return;
+      if (event.pointerType !== 'mouse' || event.buttons || dialog.open || observation?.open || cancelGrowth || viewport.hasAttribute('data-dragging')) return;
       const target = event.type === 'pointerover' ? event.target : event.relatedTarget;
       const resident = target instanceof Element && viewport.contains(target) ? target.closest('.farm-creature') : null;
       if (resident === hoveredResident) return;
       const previous = hoveredResident;
       resetResidentHover();
-      if (previous?.dataset.id === selectedId && careControls()?.querySelector('.farm-care-row')) keepCareOpen(450);
+      if (previous?.dataset.id === selectedId) {
+        if (careControls()?.querySelector('.farm-mature-hover')) clearCare();
+        else if (careControls()?.querySelector('.farm-care-row')) keepCareOpen(450);
+      }
       if (!resident) return;
       hoveredResident = resident;
       resident.dataset.hovered = '';
@@ -388,7 +490,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     const { adoption, stage, next, progress } = farmGrowth(account().farm, species);
     const panel = careControls();
     const body = selected.querySelector('.farm-resident-body');
-    const canCare = adoption && next;
+    const canCare = adoption && next?.care;
     if (canCare) body.setAttribute('aria-expanded', 'true');
     if (adoption && next && panel.dataset.next !== next.id) {
       const image = new Image();
@@ -411,15 +513,15 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   }
 
   function keydown(event) {
-    if (event.key !== 'Escape' || dialog.open || cancelGrowth) return;
+    if (event.key !== 'Escape' || dialog.open || observation?.open || cancelGrowth) return;
     resetResidentHover();
     clearCare();
   }
 
-  function showBodyFeedback(species) {
+  function showBodyFeedback(species, { hover = false } = {}) {
     const { adoption, stage, next } = farmGrowth(account().farm, species);
     const hintDuration = 800;
-    if (adoption && next) {
+    if (adoption && next?.care) {
       const selected = sceneCreature(species.id);
       if (selectedId === species.id && careControls()?.querySelector('[data-action="farm-care"]')) {
         selected.dataset.actionHint = '';
@@ -445,12 +547,14 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       return;
     }
     const displayTime = 2000;
-    controls.innerHTML = `<p class="farm-care-status" role="status">已完全长大：${escape(creatureName(species, stage))}</p>`;
+    const status = next?.automaticAfter ? '蛹正在变化，稍后会自动羽化。' : `已完全长大：${creatureName(species, stage)}`;
+    controls.innerHTML = `<p class="farm-care-status${hover ? ' farm-mature-hover' : ''}"${hover ? '' : ' role="status"'}>${escape(status)}</p>`;
+    placeCare();
+    if (hover) return;
     if (canAnimate()) {
       controls.firstElementChild.animate([{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], displayTime);
     }
     keepCareOpen(displayTime);
-    placeCare();
   }
 
   function centerCreature(species) {
@@ -468,7 +572,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     centerCreature(species);
     const { adoption, next } = farmGrowth(account().farm, species);
     const resident = sceneCreature(species.id);
-    if (adoption && next) showCare(species);
+    if (adoption && next?.care) showCare(species);
     else resident.querySelector(adoption ? '.farm-resident-name' : '.farm-adopt').focus({ preventScroll: true });
   }
 
@@ -501,19 +605,137 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       </ol>`;
   }
 
+  function showObservation(species, stage, trigger) {
+    const fromScene = root.contains(trigger);
+    if (fromScene) {
+      resetResidentHover();
+      clearCare();
+    }
+    const viewer = document.createElement('dialog');
+    observation = viewer;
+    viewer.className = 'farm-observation';
+    viewer.setAttribute('aria-labelledby', 'farm-observation-title');
+    viewer.innerHTML = `<div class="dialog-heading">
+        <h2 id="farm-observation-title">${escape(species.name)} · ${escape(stage.name)}</h2>
+        <form method="dialog"><button type="submit" class="icon-button" aria-label="关闭观察" autofocus>${icon('close')}</button></form>
+      </div>
+      <div class="collection-body">
+        <figure class="farm-observation-figure">
+          <div class="farm-observation-frame">
+            <div class="farm-observation-viewport" role="region" aria-label="观察图片，放大后可拖动或用方向键查看" tabindex="0">
+              <div class="farm-observation-art farm-form-picture">${figure(stage, { closeArt: true })}</div>
+            </div>
+            <div class="farm-observation-controls" role="group" aria-label="图片缩放">
+              <button type="button" class="icon-button" aria-label="缩小图片" data-zoom="-25" aria-disabled="true">−</button>
+              <output aria-label="当前缩放比例">100%</output>
+              <button type="button" class="icon-button" aria-label="放大图片" data-zoom="25" aria-disabled="false">+</button>
+            </div>
+          </div>
+          <figcaption>${stage.soil === undefined ? '放大示意' : '地下侧视 · 放大示意'}</figcaption>
+        </figure>
+        <p class="farm-observation-description">${escape(stage.description)}</p>
+      </div>`;
+    const viewport = viewer.querySelector('.farm-observation-viewport');
+    const controls = viewer.querySelector('.farm-observation-controls');
+    const shrink = controls.querySelector('[data-zoom="-25"]');
+    const enlarge = controls.querySelector('[data-zoom="25"]');
+    const output = controls.querySelector('output');
+    const minZoom = 100;
+    const maxZoom = 250;
+    let zoom = minZoom;
+    let drag;
+    let wheelDelta = 0;
+    let lastWheelAt = 0;
+    function changeZoom(delta, anchorX = viewport.clientWidth / 2, anchorY = viewport.clientHeight / 2) {
+      const next = Math.max(minZoom, Math.min(maxZoom, zoom + delta));
+      if (next === zoom) return;
+      const pointX = (viewport.scrollLeft + anchorX) / viewport.scrollWidth;
+      const pointY = (viewport.scrollTop + anchorY) / viewport.scrollHeight;
+      zoom = next;
+      viewport.style.setProperty('--observation-zoom', `${zoom}%`);
+      viewport.toggleAttribute('data-zoomed', zoom > minZoom);
+      viewport.scrollLeft = pointX * viewport.scrollWidth - anchorX;
+      viewport.scrollTop = pointY * viewport.scrollHeight - anchorY;
+      output.value = `${zoom}%`;
+      shrink.setAttribute('aria-disabled', zoom === minZoom);
+      enlarge.setAttribute('aria-disabled', zoom === maxZoom);
+    }
+    controls.addEventListener('click', event => {
+      const control = event.target.closest('[data-zoom]');
+      if (control) changeZoom(Number(control.dataset.zoom));
+    });
+    viewer.querySelector('.farm-observation-frame').addEventListener('wheel', event => {
+      if (event.ctrlKey || !event.deltaY) return;
+      event.preventDefault();
+      if (drag) return;
+      if (event.timeStamp - lastWheelAt > 180 || Math.sign(wheelDelta) !== Math.sign(event.deltaY)) wheelDelta = 0;
+      lastWheelAt = event.timeStamp;
+      wheelDelta += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
+      if (Math.abs(wheelDelta) < 40) return;
+      const bounds = viewport.getBoundingClientRect();
+      changeZoom(-Math.sign(wheelDelta) * Number(enlarge.dataset.zoom), event.clientX - bounds.left, event.clientY - bounds.top);
+      wheelDelta = 0;
+    }, { passive: false });
+    viewport.addEventListener('pointerdown', event => {
+      if (zoom === minZoom || !event.isPrimary || event.button !== 0) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
+      viewport.setPointerCapture(event.pointerId);
+      viewport.dataset.dragging = '';
+    });
+    viewport.addEventListener('pointermove', event => {
+      if (drag?.id !== event.pointerId) return;
+      viewport.scrollLeft = drag.left + drag.x - event.clientX;
+      viewport.scrollTop = drag.top + drag.y - event.clientY;
+    });
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      viewport.addEventListener(name, event => {
+        if (drag?.id !== event.pointerId) return;
+        drag = null;
+        delete viewport.dataset.dragging;
+      });
+    }
+    viewport.addEventListener('keydown', event => {
+      if (zoom === minZoom) return;
+      const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const direction = directions[event.key];
+      if (!direction) return;
+      event.preventDefault();
+      const [horizontal, vertical] = direction;
+      viewport.scrollBy(horizontal * 40, vertical * 40);
+    });
+    viewer.addEventListener('click', event => {
+      if (event.target === viewer) {
+        const { left, right, top, bottom } = viewer.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) viewer.close();
+      }
+    });
+    viewer.addEventListener('close', () => {
+      viewer.remove();
+      observation = null;
+      const replacement = fromScene ? sceneCreature(species.id)?.querySelector('.farm-observe') :
+        dialog.querySelector(`.farm-observe[data-id="${species.id}"][data-stage="${stage.id}"]`);
+      const returnTarget = trigger.isConnected ? trigger : replacement;
+      returnTarget?.focus({ preventScroll: true });
+    }, { once: true });
+    document.body.append(viewer);
+    viewer.showModal();
+  }
+
   function guideStage(species, stage, stageIndex, { adoption, index, progress }) {
     const acquired = adoption && stageIndex <= index;
     const upcoming = adoption && stageIndex === index + 1;
-    const label = upcoming ? progressLabel(species, stage, progress) : `${farmCareLabel(species)} ${stage.care} 次`;
+    const label = stage.automaticAfter ? '自动羽化 · 花费 0 星' :
+      upcoming ? progressLabel(species, stage, progress) : `${farmCareLabel(species)} ${stage.care} 次`;
     return `<li class="farm-stage" data-stage="${stage.id}">
       <div class="farm-form-picture">
         ${stageIndex > 0 ? `<span class="farm-stage-arrival">${icon('down')}</span>` : ''}
         ${figure(stage)}
+        ${observeButton(species, stage, 'guide')}
       </div>
       <div class="farm-stage-content">
         <div class="farm-stage-heading"><h5>${escape(stage.name)}</h5>${acquired ? '<span class="farm-acquired">已获取</span>' : ''}</div>
         <p>${escape(stage.description)}</p>
-        ${stageIndex > 0 ? `<div class="farm-stage-progress"><p>${label}</p>${upcoming ? progressBar(label, progress, stage.care) : ''}</div>` : ''}
+        ${stageIndex > 0 ? `<div class="farm-stage-progress"><p>${label}</p>${upcoming && stage.care ? progressBar(label, progress, stage.care) : ''}</div>` : ''}
         ${acquired && stageIndex > 0 ? action('replay', '重看成长动画', '', 'outline-button farm-replay', `data-id="${species.id}" data-stage="${stage.id}" aria-label="重看成长动画：${escape(stage.name)}"`) : ''}
       </div>
     </li>`;
@@ -625,7 +847,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     sequence.querySelector('h2').focus({ preventScroll: true });
 
     const effect = document.createElement('span');
-    effect.className = to.id === 'lotus-pod' ? 'farm-growth-effect farm-growth-petals' : 'farm-growth-effect';
+    effect.className = `farm-growth-effect${to.id === 'lotus-pod' ? ' farm-growth-petals' : to.growth ? ' farm-growth-land' : ''}`;
     effect.setAttribute('aria-hidden', 'true');
     effect.innerHTML = '<i></i><i></i><i></i>';
     panorama.append(effect);
@@ -634,7 +856,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     const initialScroll = viewport.scrollLeft;
     const originInView = origin.offsetLeft >= initialScroll && origin.offsetLeft <= initialScroll + viewport.clientWidth;
     const leadIn = originInView ? 0 : 1100;
-    const growthDuration = to.growthDuration ?? duration;
+    const growthDuration = farmGrowthDuration(to);
     if (to.idle === 'hop') arrival.style.setProperty('--farm-hop-delay', `${leadIn + 2000}ms`);
     let frame;
     let started;
@@ -647,6 +869,8 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       arrival.style.removeProperty('top');
       arrival.style.removeProperty('opacity');
       arrival.style.removeProperty('clip-path');
+      arrival.style.removeProperty('--farm-growth-transform');
+      arrival.style.removeProperty('--farm-root-reveal');
       effect.remove();
       sequence.remove();
       viewport.inert = false;
@@ -660,7 +884,8 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       const progress = Math.min(1, Math.max(0, (elapsed - leadIn) / growthDuration));
       const travel = easeProgress(progress, .11, .82);
       const x = interpolate(fromX, toX, travel);
-      const y = interpolate(from.y, to.y, travel);
+      const lift = to.growth === 'emerge' ? Math.sin(travel * Math.PI) * 9 : 0;
+      const y = interpolate(from.y, to.y, travel) - lift;
       for (const element of [origin, arrival, effect]) {
         element.style.left = `${x}%`;
         element.style.top = `${y}%`;
@@ -668,6 +893,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       origin.style.opacity = 1 - easeProgress(progress, .35, .56);
       arrival.style.opacity = easeProgress(progress, .46, .65);
       if (to.id === 'lotus-flower') arrival.style.clipPath = `inset(${100 * (1 - easeProgress(progress, .43, .72))}% 0 0)`;
+      if (to.growth) animateLandGrowth(origin, arrival, to, progress);
       if (progress >= .36 && !effect.hasAttribute('data-active')) effect.dataset.active = '';
 
       const width = panorama.clientWidth;
@@ -685,6 +911,24 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
 
     cancelGrowth = finish;
     advance(performance.now());
+  }
+
+  function animateLandGrowth(origin, arrival, { growth, soil }, progress) {
+    const reveal = easeProgress(progress, .39, .79);
+    if (growth === 'sprout' || growth === 'bloom') {
+      arrival.style.setProperty('--farm-growth-transform', `scale(${interpolate(.72, 1, reveal)}, ${interpolate(.58, 1, reveal)})`);
+    } else if (growth === 'ripen') {
+      arrival.style.setProperty('--farm-growth-transform', `rotate(${interpolate(-13, 0, reveal)}deg)`);
+    } else if (growth === 'peg' || growth === 'pods') {
+      arrival.style.setProperty('--farm-root-reveal', `${interpolate(100 - soil, 0, reveal)}%`);
+    } else if (growth === 'pupate') {
+      origin.style.setProperty('--farm-growth-transform', `rotate(${interpolate(0, -22, easeProgress(progress, .08, .46))}deg)`);
+    } else if (growth === 'emerge') {
+      arrival.style.setProperty('--farm-growth-transform', `scaleX(${interpolate(.14, 1, reveal)})`);
+    } else if (growth === 'climb') {
+      origin.style.setProperty('--farm-growth-transform', `rotate(${interpolate(0, -48, easeProgress(progress, .07, .5))}deg)`);
+      arrival.style.setProperty('--farm-growth-transform', `scale(${interpolate(.73, 1, reveal)})`);
+    }
   }
 
   function replayGrowth(transition, target) {
@@ -712,6 +956,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     let stop;
     const restore = (focus = true) => {
       stop?.();
+      stopBackground();
       resize.disconnect();
       overlay.remove();
       delete dialog.dataset.farmReplay;
@@ -719,14 +964,23 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       book.scrollTop = bookScroll;
       cancelGrowth = null;
       if (focus) target.focus({ preventScroll: true });
+      scheduleAutomaticGrowth();
     };
-    play(viewport, transition, () => {
-      stop = null;
-      restore();
+    const stopBackground = panoramas.show(viewport, art(entry.scene), () => {
+      if (!canAnimate()) {
+        restore();
+        return;
+      }
+      play(viewport, transition, () => {
+        stop = null;
+        restore();
+      });
+      stop = cancelGrowth;
+      cancelGrowth = restore;
+      dialog.setAttribute('aria-labelledby', 'farm-growth-title');
     });
-    stop = cancelGrowth;
     cancelGrowth = restore;
-    dialog.setAttribute('aria-labelledby', 'farm-growth-title');
+    overlay.querySelector('.farm-replay-close').focus({ preventScroll: true });
   }
 
   function handle(target) {
@@ -747,6 +1001,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       updateResidents();
       clearCare();
       notice('已重置，可以重新领养。');
+      scheduleAutomaticGrowth();
       return;
     }
     if (name === 'farm-map') {
@@ -794,6 +1049,11 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     }
     if (!species) return;
     if (name === 'farm-locate' && fromGuide) { locate(species); return; }
+    if (name === 'farm-observe') {
+      const form = species.stages.find(form => form.id === stage);
+      if (form) showObservation(species, form, target);
+      return;
+    }
     if (name === 'farm-guide-species') { resetResidentHover(); clearCare(); showGuide(species); return; }
     if (name === 'farm-select-body') {
       showBodyFeedback(species);
@@ -810,7 +1070,8 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     }
     if (fromGuide || (name !== 'farm-adopt' && name !== 'farm-care')) return;
     const adopting = name === 'farm-adopt';
-    const result = commit({ type: adopting ? 'adopt' : 'care', id, stage });
+    const animate = canAnimate();
+    const result = commit({ type: adopting ? 'adopt' : 'care', id, stage, animate });
     if (result.error) {
       const current = farmGrowth(account().farm, species);
       const displayed = sceneCreature(id);
@@ -834,12 +1095,13 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       clearTimeout(careTimeout);
       const acquired = `${result.transition.to.name} · 已获取`;
       const finish = (text = acquired) => {
-        if (result.transition.to === species.stages.at(-1)) {
+        if (!farmGrowth(result.farm, species).next?.care) {
           sceneCreature(id).querySelector('.farm-resident-name').focus({ preventScroll: true });
         } else {
           showCare(species);
         }
         notice(text);
+        scheduleAutomaticGrowth();
       };
       const start = () => {
         cancelGrowth = null;
@@ -852,13 +1114,13 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
           finish(`${acquired} · ${feedback}`);
         }
       };
-      if (!canAnimate()) { start(); return; }
+      if (!animate) { start(); return; }
       const meter = careControls().querySelector('progress');
       meter.value = meter.max;
       careControls().querySelector('[data-care-count]').textContent = `${meter.max}/${meter.max}`;
       target.setAttribute('aria-disabled', 'true');
       careGlow(sceneCreature(id));
-      const delay = setTimeout(start, 500);
+      const delay = setTimeout(start, farmCareAnimationLead);
       cancelGrowth = () => { clearTimeout(delay); cancelGrowth = null; };
     } else {
       const { next, progress } = farmGrowth(result.farm, species);
