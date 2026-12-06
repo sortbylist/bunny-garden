@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { defaultState } from '../../src/engine.js';
-import { initializeRewards } from '../../src/rewards.js';
+import { initializeRewards, rewardCatalog } from '../../src/rewards.js';
 import { openMyMenu, seedStoredState, stored } from './helpers.js';
 
 async function seed(page, { obtained = [], animations = true, equipped = {}, pending = [] } = {}) {
@@ -74,9 +74,9 @@ test('成长花园与个人空间的佩戴物品可播放动效，关闭后返�
 test('所有物品正常彩色展示，只有已获得物品盖印，未获得物品也能放大和旋转', async ({ page }) => {
   await seed(page, { obtained: ['hello-bunny'] });
   await openCollection(page);
-  await expect(page.locator('.reward-card')).toHaveCount(206);
-  await expect(page.locator('.reward-preview-trigger')).toHaveCount(206);
-  await expect(page.locator('.reward-card svg.world-art .world-figure')).toHaveCount(118);
+  await expect(page.locator('.reward-card')).toHaveCount(rewardCatalog.length);
+  await expect(page.locator('.reward-preview-trigger')).toHaveCount(rewardCatalog.length);
+  await expect(page.locator('.reward-card svg.world-art .world-figure')).toHaveCount(rewardCatalog.filter(reward => reward.art.startsWith('world-')).length);
   await expect(page.locator('.reward-obtained-stamp')).toHaveCount(1);
   await expect(page.locator('[data-reward="hello-bunny"] .reward-obtained-stamp')).toContainText('已获得');
   await expect(page.locator('.reward-obtained-stamp path')).toHaveCount(1);
@@ -124,7 +124,7 @@ test('我的世界分组默认静止，悬停苦力怕播放引爆，离开恢�
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
   await page.locator('[data-action="reward-filter"][data-id="world"]').click();
-  await expect(page.locator('.reward-card')).toHaveCount(44);
+  await expect(page.locator('.reward-card')).toHaveCount(rewardCatalog.filter(reward => reward.series === 'animals').length);
   await expect(page.locator('.collection-category-help')).toContainText('每天最多发 5 件');
   const animalRules = page.getByRole('button', { name: '查看动物与伙伴规则' });
   await animalRules.click();
@@ -132,7 +132,7 @@ test('我的世界分组默认静止，悬停苦力怕播放引爆，离开恢�
   await page.getByRole('button', { name: '返回收藏册' }).click();
   await expect(animalRules).toBeFocused();
   await page.locator('[data-action="reward-series"][data-id="monsters"]').click();
-  await expect(page.locator('.reward-card')).toHaveCount(46);
+  await expect(page.locator('.reward-card')).toHaveCount(rewardCatalog.filter(reward => reward.series === 'monsters').length);
   await expect(page.locator('.collection-category-help')).toContainText('每天第一次完成有效练习');
   await expect(page.locator('.collection-category-help')).not.toContainText('实际作答至少 5 题');
   await page.getByRole('button', { name: '查看怪物与亡灵规则' }).click();
@@ -148,7 +148,7 @@ test('我的世界分组默认静止，悬停苦力怕播放引爆，离开恢�
   await page.mouse.move(0, 0);
   await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(0);
   await page.locator('[data-action="reward-series"][data-id="weapons"]').click();
-  await expect(page.locator('.reward-card')).toHaveCount(26);
+  await expect(page.locator('.reward-card')).toHaveCount(rewardCatalog.filter(reward => reward.series === 'weapons').length);
   await expect(page.locator('.collection-category-help')).toContainText('每累计答对 10 道符合条件的题');
   await page.getByRole('button', { name: '查看武器规则', exact: true }).click();
   await expect(page.locator('.reward-help-content')).toContainText('多答对的题不会计入武器进度');
@@ -267,6 +267,11 @@ test('烈焰人火焰围绕头部旋转，末影龙拍翼和吐息，监守者�
   expect(poses.vertical).toBeGreaterThan(8);
 
   const dragon = art('ender-dragon');
+  const [headBottom, leftWingTop] = await dragon.locator('.world-figure').evaluate(figure => [
+    figure.querySelector('.world-face').getBoundingClientRect().bottom,
+    figure.querySelector('.world-wing').getBoundingClientRect().top,
+  ]);
+  expect(leftWingTop - headBottom).toBeGreaterThan(2);
   await dragon.hover();
   await expect(dragon.locator('.world-wing').first()).toHaveCSS('animation-name', 'world-flap');
   const breath = dragon.locator('.world-dragon-breath');
@@ -302,7 +307,7 @@ test('烈焰人火焰围绕头部旋转，末影龙拍翼和吐息，监守者�
   await expect(sonic).toHaveCSS('opacity', '1');
 });
 
-test('女巫喝空药水、骷髅与流浪者射箭、旋风人吐风弹、重锤砸地、铁傀儡双臂击飞', async ({ page }) => {
+test('女巫喝空药水、骷髅与流浪者射箭、旋风人吐风弹、重锤砸地、铁与铜傀儡双臂击飞', async ({ page }) => {
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
   await page.locator('[data-action="reward-filter"][data-id="world"]').click();
@@ -319,11 +324,15 @@ test('女巫喝空药水、骷髅与流浪者射箭、旋风人吐风弹、重�
     });
   }, fractions);
 
-  const golem = art('iron-golem');
-  await golem.hover();
-  for (const arm of await golem.locator('.world-golem-arm').all()) {
-    const [rest, strike] = await frames(arm, [0, .55]);
-    expect(strike.y).toBeLessThan(rest.y);
+  for (const id of ['iron-golem', 'copper-golem']) {
+    const golem = art(id);
+    await golem.hover();
+    const arms = golem.locator('.world-golem-arm');
+    await expect(arms).toHaveCount(2);
+    for (const arm of await arms.all()) {
+      const [rest, strike] = await frames(arm, [0, .55]);
+      expect(strike.y).toBeLessThan(rest.y);
+    }
   }
   await series('monsters').click();
   const witch = art('witch');
@@ -792,7 +801,12 @@ test('植物贴纸和摆件各有独立图案，预览和花园展示沿用收�
     await card.locator('.reward-preview-trigger').click();
     const preview = page.locator('.reward-viewer .reward-art > g');
     expect(await preview.innerHTML()).toEqual(illustration);
-    await expect(preview).toHaveCSS('animation-name', 'viewer-sway');
+    if (id === 'rainbow-flower') {
+      await expect(preview).toHaveCSS('animation-name', 'none');
+      await expect(preview.locator('.reward-flower-petals')).toHaveCSS('animation-name', 'gold-rays-turn');
+    } else {
+      await expect(preview).toHaveCSS('animation-name', 'viewer-sway');
+    }
     await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
     await expect(page.locator('.collection-dialog')).toBeVisible();
 
@@ -803,6 +817,110 @@ test('植物贴纸和摆件各有独立图案，预览和花园展示沿用收�
     expect(await displayed.locator('.reward-art > g').innerHTML()).toEqual(illustration);
   }
   expect(illustrations.size).toBe(items.length);
+});
+
+test('摆件只动画草叶、箱盖或烟雾，烟雾在关闭动效时隐藏', async ({ page }) => {
+  await openCollection(page);
+  const trigger = id => page.locator(`.reward-preview-trigger[data-id="${id}"]`);
+  const viewer = page.locator('.reward-viewer');
+  await trigger('garden-chest').click();
+  const lid = viewer.locator('.world-chest-lid');
+  const [closed, open, reclosed] = await lid.evaluate(async element => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    await animation.ready;
+    return [0, .5, .96].map(fraction => {
+      animation.currentTime = animation.effect.getTiming().duration * fraction;
+      const { top, bottom } = element.getBoundingClientRect();
+      return { top, bottom };
+    });
+  });
+  expect(open.bottom).toBeCloseTo(closed.top, 1);
+  expect(closed.top - open.top).toBeGreaterThan(60);
+  expect(reclosed).toEqual(closed);
+  await expect(viewer.locator('.world-figure')).toHaveCSS('animation-name', 'none');
+  await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
+
+  await trigger('garden-grass').hover();
+  await expect(trigger('garden-grass').locator('.world-grass-blade').first()).toHaveCSS('animation-name', 'world-grass-sway');
+  await expect(trigger('garden-grass').locator('.world-figure')).toHaveCSS('animation-name', 'none');
+
+  await trigger('garden-house').click();
+  const smoke = viewer.locator('.reward-chimney-smoke').first();
+  await expect(smoke).toHaveCSS('animation-name', 'viewer-chimney-smoke');
+  await expect(viewer.locator('.reward-viewer-character')).toHaveCSS('animation-name', 'none');
+  const rises = await smoke.evaluate(async element => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    await animation.ready;
+    animation.currentTime = 0;
+    const initial = element.getBoundingClientRect();
+    animation.currentTime = animation.effect.getTiming().duration * .57;
+    const puff = element.getBoundingClientRect();
+    return puff.top < initial.top && puff.width > initial.width && Number(getComputedStyle(element).opacity) > .5;
+  });
+  expect(rises).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(smoke).toHaveCSS('opacity', '0');
+  await expect(smoke).toHaveCSS('animation-name', 'none');
+});
+
+test('猪猫牛原地摆尾，怪物分别投掷三叉戟、挥斧和吐火球', async ({ page }) => {
+  await openCollection(page);
+  await page.locator('[data-action="reward-filter"][data-id="world"]').click();
+  const art = id => page.locator(`.reward-preview-trigger[data-id="world-${id}"]`);
+  async function hoverPart(id, selector, animation) {
+    const trigger = art(id);
+    await trigger.hover();
+    await expect(trigger.locator('.world-figure')).toHaveCSS('animation-name', 'none');
+    const target = trigger.locator(selector);
+    await expect(target).toHaveCSS('animation-name', animation);
+    return target;
+  }
+
+  for (const id of ['pig', 'cat', 'cow']) {
+    await hoverPart(id, '.world-tail', 'world-tail-wag');
+    await expect(art(id).locator('.world-face')).toHaveCSS('animation-name', 'none');
+  }
+  await page.locator('[data-action="reward-series"][data-id="monsters"]').click();
+  for (const id of ['piglin-brute', 'vindicator']) {
+    await hoverPart(id, '.world-weapon-arm', 'world-axe-swing');
+  }
+  const trident = await hoverPart('drowned', '.world-held-trident', 'world-trident-throw');
+  const [held, thrown, returning, caught] = await trident.evaluate(async element => {
+    const arm = element.parentElement;
+    const animations = [element.getAnimations()[0], arm.getAnimations()[0]];
+    await Promise.all(animations.map(animation => {
+      animation.pause();
+      return animation.ready;
+    }));
+    return [0, .52, .66, .9].map(fraction => {
+      for (const animation of animations) animation.currentTime = animation.effect.getTiming().duration * fraction;
+      const grip = new DOMPoint(91, 66).matrixTransform(element.getScreenCTM());
+      const hand = new DOMPoint(91, 66).matrixTransform(arm.getScreenCTM());
+      return Math.hypot(grip.x - hand.x, grip.y - hand.y);
+    });
+  });
+  expect(held).toBeCloseTo(0);
+  expect(thrown).toBeGreaterThan(20);
+  expect(returning).toBeLessThan(thrown);
+  expect(caught).toBeCloseTo(0);
+
+  const fireball = await hoverPart('ghast', '.world-fireball', 'world-fireball');
+  const fireballFrames = await fireball.evaluate(async element => {
+    const [animation] = element.getAnimations();
+    animation.pause();
+    await animation.ready;
+    return [0, .41, .62, .84].map(fraction => {
+      animation.currentTime = animation.effect.getTiming().duration * fraction;
+      return { x: element.getBoundingClientRect().x, opacity: Number(getComputedStyle(element).opacity) };
+    });
+  });
+  const [hidden, launch, flying, faded] = fireballFrames;
+  expect(hidden.opacity).toBe(0);
+  expect(launch.opacity).toBe(1);
+  expect(flying.x - launch.x).toBeGreaterThan(20);
+  expect(faded.opacity).toBe(0);
 });
 
 test.describe('手机预览', () => {

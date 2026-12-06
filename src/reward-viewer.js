@@ -11,9 +11,10 @@ function effectFor(reward) {
   if (reward.art === 'map') return 'map';
   if (['rocket', 'fairy', 'bookmark', 'tent', 'compass'].includes(reward.art)) return reward.art;
   if (reward.art === 'book') return 'moon';
-  if (['seed', 'rainbow-flower', 'potted-sapling', 'sunny-pot', 'sunflower', 'flowerbed'].includes(reward.art)) return 'garden';
+  if (['rainbow-flower', 'house'].includes(reward.art)) return reward.art;
+  if (['seed', 'potted-sapling', 'sunny-pot', 'sunflower', 'flowerbed'].includes(reward.art)) return 'garden';
   if (reward.art === 'mushroom') return 'mushroom';
-  if (['bookshelf', 'house'].includes(reward.art)) return 'reading';
+  if (reward.art === 'bookshelf') return 'reading';
   if (reward.type === 'badge') return 'badge';
   return 'explore';
 }

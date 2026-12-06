@@ -3,6 +3,7 @@ import { eye, face, fish, mount, patch, path, quadruped, rect, wing } from './re
 const ivory = '#faf1db';
 const commonTail = 'M85 55h11V42h8v19l-12 9h-7z';
 const longTail = 'M85 61h12V48h9v20l-12 9H85z';
+const waggingTail = drawing => `<g class="world-tail">${drawing}</g>`;
 const horseEars = 'M25 37V24h7l5 9 4-9h7v16z';
 const horseMane = 'M39 31h13v20h7v11H39z';
 const horseTail = 'M90 55h11v8h7v23H96V72h-6z';
@@ -58,7 +59,8 @@ function golem(metal, shade, trim, nose) {
     patch('M45 67h10v-9h16v12h-7v10H45z', trim) +
     `<g class="world-golem-arm" style="--shoulder-x:34px;--strike-angle:15deg">${path('M27 47h16v37H26z', shade)}</g>` +
     `<g class="world-golem-arm" style="--shoulder-x:85px;--strike-angle:-15deg">${path('M76 47h17l3 37H78z', shade)}</g>` +
-    face(path('M41 24h31l7 6v23H40z', metal) + path('M53 39h11v10H53z', nose) + eye(49, 35) + eye(69, 35));
+    face(path('M41 24h31l7 6v23H40z', metal) + path('M53 39h11v10H53z', nose) + eye(49, 35) + eye(69, 35)) +
+    `<g class="world-golem-impact">${path('M25 31l-7-6m20-3v-8m44 8v-8m13 17 8-6', 'none', '#c09b69')}</g>`;
 }
 
 export const worldAnimals = {
@@ -69,7 +71,8 @@ export const worldAnimals = {
       path('M32 47H20v13h16V47zm11 15v10h10v-9', '#e6b278') + eye(50, 46)),
   pig: quadruped({
     coat: '#e9b1bd', shade: '#cc8c9d', ears: path('M21 44V30h12l6 12m6-1 6-11h8v17', '#e9b1bd'),
-    tail: path('M87 61h13V51h9v15H97'), muzzle: path('M15 54h25v14H15z', '#edc3cb') + eye(22, 61, '#946676', 1.6) + eye(32, 61, '#946676', 1.6),
+    tail: waggingTail(path('M86 60h13v-5h-5v-6h12v5h4v10h-6v4H86z', '#e9b1bd')),
+    muzzle: path('M15 54h25v14H15z', '#edc3cb') + eye(22, 61, '#946676', 1.6) + eye(32, 61, '#946676', 1.6),
   }),
   sheep: quadruped({
     coat: ivory, shade: '#bba491', snout: '#c0a794',
@@ -80,7 +83,8 @@ export const worldAnimals = {
   }),
   cow: quadruped({
     coat: '#f2e5ce', shade: '#9d746b', snout: '#e1afb2',
-    ears: path('M18 44V32h9v10m18-1V30h10v17m-8-1h14v9H49', '#c2a38e'), tail: path(longTail, '#a57d72'),
+    ears: path('M18 44V32h9v10m18-1V30h10v17m-8-1h14v9H49', '#c2a38e'),
+    tail: waggingTail(path('M85 60h13v7h5v8h-7v-8H85z', '#b88b7c') + path('M97 73h10v10H97z', '#9d746b')),
     marks: patch('M51 49h14v8h11v12H63v-8H51zm27 23h13v6H78z', '#9d746b'),
     headMarks: patch('M43 39h7v12H39v-6h4z', '#9d746b'),
   }),
@@ -90,7 +94,7 @@ export const worldAnimals = {
       path('M28 49h29l11 9v24H28l-8-9V59z', '#efd0b8') + eye(33, 62) + eye(50, 62) + path('M38 70h7m-3 0v6')),
   cat: quadruped({
     coat: '#e6ae80', shade: '#c98e6b', snout: '#f4dac0',
-    ears: path('M19 47V29l15 12L49 28v22', '#e6ae80'), tail: path(longTail, '#e6ae80'),
+    ears: path('M19 47V29l15 12L49 28v22', '#e6ae80'), tail: waggingTail(path(longTail, '#e6ae80')),
     marks: patch('M57 49h9v11h-9zm16 0h9v11h-9z', '#bc795d'),
     headMarks: path('M16 58h-5m7 6h-7m36-25v7', 'none', '#946775'),
   }),
@@ -199,8 +203,7 @@ export const worldAnimals = {
   allay: wing(path('M47 54 23 38v19l17 16m34-19 23-16v19L80 74', '#d0e8e5')) +
     path('M37 55h46v20H72v19H48V75H37z', '#a6ccd2') +
     face(rect(40, 25, 40, 37, '#b8dadd') + eye(50, 42, '#f8f3dc') + eye(70, 42, '#f8f3dc') + path('M55 51h10')),
-  'iron-golem': golem('#d9d9d4', '#b8b7b6', '#a7bb94', '#c4b5ae') +
-    `<g class="world-golem-impact">${path('M25 31l-7-6m20-3v-8m44 8v-8m13 17 8-6', 'none', '#c09b69')}</g>`,
+  'iron-golem': golem('#d9d9d4', '#b8b7b6', '#a7bb94', '#c4b5ae'),
   'snow-golem': path('M30 70h-9V59H9m79 12h10V59h12', 'none', '#9b7969') +
     rect(30, 54, 60, 43, '#f6efe3', 12) + eye(60, 67) + eye(60, 81) +
     face(path('M37 27h17v-7h10v7h19l7 10v26H32V36z', '#e1ad78') +

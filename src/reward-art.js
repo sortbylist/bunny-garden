@@ -39,12 +39,14 @@ export function rewardArt(art, className = '', topicIcon = '') {
     mushroom: '<path d="m47 65-5 34c1 11 36 11 37 0l-7-34" fill="#fff2d4"/><path d="M19 63c3-25 19-45 41-45s38 20 41 45c-7 15-76 15-82 0Z" fill="#d99aaf"/><circle cx="43" cy="45" r="7" fill="#fff9ee" stroke="none"/><circle cx="69" cy="33" r="6" fill="#fff9ee" stroke="none"/><circle cx="81" cy="54" r="5" fill="#fff9ee" stroke="none"/><path d="M53 85v2m14-2v2m-13 7q6 6 12 0"/>',
     'rainbow-flower': `
       <path d="M59 68v34m0-8c-9 2-15-2-17-8 8-3 15 1 17 8Z" fill="#a9c39a" stroke="#799675"/>
-      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#e8b4bf"/>
-      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#edc6ac" transform="rotate(60 60 52)"/>
-      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#efda9d" transform="rotate(120 60 52)"/>
-      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#c2d3aa" transform="rotate(180 60 52)"/>
-      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#b8d1da" transform="rotate(240 60 52)"/>
-      <ellipse cx="60" cy="35" rx="11" ry="18" fill="#d1c0df" transform="rotate(300 60 52)"/>
+      <g class="reward-flower-petals">
+        <ellipse cx="60" cy="35" rx="11" ry="18" fill="#e8b4bf"/>
+        <ellipse cx="60" cy="35" rx="11" ry="18" fill="#edc6ac" transform="rotate(60 60 52)"/>
+        <ellipse cx="60" cy="35" rx="11" ry="18" fill="#efda9d" transform="rotate(120 60 52)"/>
+        <ellipse cx="60" cy="35" rx="11" ry="18" fill="#c2d3aa" transform="rotate(180 60 52)"/>
+        <ellipse cx="60" cy="35" rx="11" ry="18" fill="#b8d1da" transform="rotate(240 60 52)"/>
+        <ellipse cx="60" cy="35" rx="11" ry="18" fill="#d1c0df" transform="rotate(300 60 52)"/>
+      </g>
       <circle cx="60" cy="52" r="13" fill="#f1db9f"/>
       <path d="M55 50v1m10-1v1m-9 5q4 4 8 0" stroke-width="2"/>`,
     'potted-sapling': `
@@ -66,7 +68,11 @@ export function rewardArt(art, className = '', topicIcon = '') {
     medal: '<path d="m40 70-9 34 21-8 9 13 9-38m-8 2 17 35 7-16 19-2-22-30" fill="#d3b7d7"/><circle cx="60" cy="48" r="34" fill="#f0d694"/><circle cx="60" cy="48" r="25" stroke="#c2a466"/><path d="m60 28 6 13 15 2-11 11 3 15-13-7-13 7 3-15-11-11 15-2Z" fill="#fff5d6"/>',
     compass: '<circle cx="60" cy="62" r="36" fill="#c7ddd4"/><circle cx="60" cy="62" r="27" fill="#fffaf0"/><g class="reward-compass-needle"><path d="m75 41-9 29-21 13 9-29Z" fill="#d4b0ca"/><path d="m75 41-21 13 12 16Z" fill="#e9b8b5"/></g><path d="M60 17v8m-7-9h14"/>',
     pinwheel: '<path d="M60 56v48" stroke="#b69d75" stroke-width="6"/><g class="reward-pinwheel-blades"><path d="M60 56 29 20h31Z" fill="#d9bfdf"/><path d="m60 56 36-31v31Z" fill="#edc4cf"/><path d="m60 56 31 36H60Z" fill="#f0d594"/><path d="M60 56 24 87V56Z" fill="#b9d2b0"/></g><circle cx="60" cy="56" r="6" fill="#fffaf0"/>',
-    house: '<path d="M28 54h65v50H28Z" fill="#e8d4b5"/><path d="M17 57 60 20l44 37Z" fill="#b6cbb1"/><path d="M50 103V78q0-15 19-10 8 1 8 10v25" fill="#c9b0cc"/><path d="M38 66h12v14H38Z" fill="#f4efd6"/><path d="M42 67v12m-4-6h12"/><path d="M88 21v22" stroke="#cfa295" stroke-width="9"/>',
+    house: `
+      ${[0, .9, 1.8].map(delay => `<path class="reward-chimney-smoke" style="--smoke-delay:${delay}s" d="M83 24c-3-2-1-6 2-6 0-4 7-4 8 0 4-1 6 4 3 6-2 2-11 2-13 0Z" fill="#fff" stroke="#c9bdc9" stroke-width="1.3"/>`).join('')}
+      <path d="M84 46V26h10v20" fill="#cfa295"/><path d="M82 24h14v5H82Z" fill="#e4baab"/>
+      <path d="M28 54h65v50H28Z" fill="#e8d4b5"/><path d="M17 57 60 20l44 37Z" fill="#b6cbb1"/>
+      <path d="M50 103V78q0-15 19-10 8 1 8 10v25" fill="#c9b0cc"/><path d="M38 66h12v14H38Z" fill="#f4efd6"/><path d="M42 67v12m-4-6h12"/>`,
   };
   const milestone = art.match(/^thinking-(\d+)$/)?.[1];
   const subject = art.startsWith('topic-') ? art.slice(6) : null;

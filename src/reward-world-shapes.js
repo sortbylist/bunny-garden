@@ -32,10 +32,10 @@ export function fish({ body, fin, color, accent, marks = '', eyeX = 36, eyeY = 5
   return path(fin, accent) + path(body, color) + marks + eye(eyeX, eyeY);
 }
 
-export function spritePerson({ skin, tunic, trim, hair = '', detail = '', eyes, held = '' }) {
+export function spritePerson({ skin, tunic, trim, hair = '', detail = '', eyes, held = '', rightHand = rect(74, 66, 12, 12, skin) }) {
   return path('M47 78h13v19H45zm15 0h13l3 19H63z', trim) +
     path('M36 55h47v19H73v12H46V73H35z', tunic) +
-    rect(34, 66, 12, 12, skin) + rect(74, 66, 12, 12, skin) +
+    rect(34, 66, 12, 12, skin) + rightHand +
     face(rect(41, 28, 37, 31, skin, 4) + hair +
       (eyes || eye(51, 43) + eye(67, 43)) + path('M56 51h8')) + detail + held;
 }

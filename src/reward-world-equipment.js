@@ -25,29 +25,35 @@ function shootingArrow(tailX, tailY, angle, length, drawDistance, flightDistance
   </g>`;
 }
 
+export function worldTrident() {
+  return path('M55 96V51h10v45l-5 7z', '#719e9c', '#577b82') +
+    path('M41 25h4v-6h5v24h6V23h2v-8h5v8h2v20h6V19h5v6h4v21h-6v7H65v6H55v-6h-9v-7h-5z', '#9ed1c5', '#577b82') +
+    patch('M43 29h4v17h11V26h4v23H49v-4h-6zm30 0h4v15h-4zM58 61h3v33h-3z', '#d1e8df') +
+    patch('M64 50h8v-6h5v3h-4v4h-9zm-4 45h4l-4 5z', '#6a9e9c');
+}
+
 const drawings = {
   sword: ([metal, highlight, shade]) => swordGrip +
     path('M41 73v-8h8v-8h8v-8h8v-8h8v-8h8v-8h9v-7h12v13h-8v8h-8v8h-8v8h-8v8h-8v8h-8v8H41z', metal) +
     patch('M45 68h8v-8h8v-8h8v-8h8v-8h8v-8h9v-6h5v7h-8v8h-8v8h-8v8h-8v8h-8v8h-8v7h-6z', highlight) +
-    path('M26 62h12v7h9v8h9v9h9v12H53v-7h-9v-8h-9v-9h-9z', shade) +
-    patch('M29 65h6v7h9v8h9v8h9v5h-6v-5h-9v-8h-9v-8h-9z', highlight),
+    path('M26 62h11v7h7v7h7v7h7v11H47v-7h-7v-7h-7v-7h-7z', shade) +
+    patch('M29 65h5v7h7v7h7v7h7v5h-4v-5h-7v-7h-7v-7h-8z', highlight),
   spear: ([metal, highlight, shade]) => shaft +
     path('M66 53V42h8v-9h9v-8h11v-7h10v16h-8v10h-9v9h-9v8H66z', metal) +
     patch('M71 45h9v-9h9v-8h10v6h-7v8h-9v8H71z', highlight) +
     path('M59 56h9v-7h7v10h-8v9h-8z', shade),
   axe: ([metal, highlight, shade]) => toolGrip +
-    path('M47 44h7v-9h8v-9h9v-6h13v7h7v14h-5v10h8v7h7v12h-8v7H82v-7h-7v-9H61v-6H47z', metal) +
-    patch('M50 45h8v-8h8v-8h8v-6h8v9h-8v9h-8v8H50z', highlight) +
-    patch('M62 53h12v-8h9v10h8v7h7v6h-8v6h-6v-8h-7v-8H62z', shade),
+    `<g transform="matrix(0 -1 -1 0 122 122)">${
+      path('M47 44h7v-9h8v-9h9v-6h13v7h7v14h-5v10h8v7h7v12h-8v7H82v-7h-7v-9H61v-6H47z', metal) +
+      patch('M50 45h8v-8h8v-8h8v-6h8v9h-8v9h-8v8H50z', highlight) +
+      patch('M62 53h12v-8h9v10h8v7h7v6h-8v6h-6v-8h-7v-8H62z', shade)
+    }</g>`,
   pickaxe: ([metal, highlight, shade]) => toolGrip +
     path('M79 37h8v-6h10v19H85v-6h-6z', '#a98066') +
     path('M35 30h7v-7h34v5h8v8h8v14h8v30h-4v8h-7v-8h-6V55h-6v-9h-9v-7H43v-3h-8z', metal, '#557d83') +
     patch('M38 31h7v-5h28v5H56v4H38zm47 14h5v9h6v24h-5V58h-6z', highlight) +
     patch('M56 35h15v-4h8v7h9v10h-7v-5H71v-6H56zm28 22h5v21h-5z', shade),
-  trident: () => `<g transform="rotate(38 60 60)">${path('M55 96V51h10v45l-5 7z', '#719e9c', '#577b82') +
-    path('M41 25h4v-6h5v24h6V23h2v-8h5v8h2v20h6V19h5v6h4v21h-6v7H65v6H55v-6h-9v-7h-5z', '#9ed1c5', '#577b82') +
-    patch('M43 29h4v17h11V26h4v23H49v-4h-6zm30 0h4v15h-4zM58 61h3v33h-3z', '#d1e8df') +
-    patch('M64 50h8v-6h5v3h-4v4h-9zm-4 45h4l-4 5z', '#6a9e9c')}</g>`,
+  trident: () => `<g transform="rotate(38 60 60)">${worldTrident()}</g>`,
   mace: () => shaft + path('M57 29h12v-9h23v8h12v27H93v11H67v-8H55V39h2z', '#a7a7ba') +
     patch('M71 24h19v8h11v8H72z', '#d6d4d9') + path('M56 47h48m-36 14V50m25 10V50', 'none', '#828295'),
   bow: () => path('M44 21h19v8h15v13h10v36H78v13H63v8H44v-8h15V81h13V39H59V29H44z', '#c49c7e') +

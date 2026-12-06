@@ -21,8 +21,8 @@ export const rewardCatalog = [
   { id: 'garden-flower', type: 'decoration', name: '晴天花盆', art: 'sunny-pot', description: '让花园开出一朵属于你的花。', metric: 'stars', target: 30, rule: '累计获得 30 颗星星' },
   { id: 'garden-pinwheel', type: 'decoration', name: '彩色小风车', art: 'pinwheel', description: '让好奇心，像风车一样转起来。', metric: 'stars', target: 60, rule: '累计获得 60 颗星星' },
   { id: 'garden-house', type: 'decoration', name: '小兔阅读屋', art: 'house', description: '一座装满新知识和好故事的小屋。', metric: 'stars', target: 100, rule: '累计获得 100 颗星星' },
-  { id: 'garden-grass', type: 'decoration', name: '草方块', art: 'world-grass', motion: 'nod', description: '方块草地长出了嫩芽。', metric: 'stars', target: 20, rule: '累计获得 20 颗星星' },
-  { id: 'garden-chest', type: 'decoration', name: '铜箱', art: 'world-chest', motion: 'shell', description: '打开箱盖，收藏学习中的发现。', metric: 'stars', target: 40, rule: '累计获得 40 颗星星' },
+  { id: 'garden-grass', type: 'decoration', name: '草方块', art: 'world-grass', motion: 'grass-sway', description: '方块草地长出了嫩芽。', metric: 'stars', target: 20, rule: '累计获得 20 颗星星' },
+  { id: 'garden-chest', type: 'decoration', name: '铜箱', art: 'world-chest', motion: 'chest-open', description: '打开箱盖，收藏学习中的发现。', metric: 'stars', target: 40, rule: '累计获得 40 颗星星' },
   ...[
     [50, '思考小能手'], [75, '解题小探险家'], [100, '百题小达人'], [150, '知识小航海家'],
     [200, '双百小能手'], [250, '智慧小探索家'], [300, '思考小领航员'],
