@@ -1,14 +1,16 @@
 import './chinese.css';
 import { dictionaryLookup, dictionaryEntries } from './dictionary-data.js';
-import { startTopicRound, answerTopic, advanceTopic, updateTopicActivity } from './chinese-engine.js';
-import { grantRewards } from './rewards.js';
+import { startTopicRound, answerTopic, advanceTopic, settleTopicRound, updateTopicActivity } from './chinese-engine.js';
+import { visitQuestion } from './engine.js';
+import { nextSequentialQuestion } from './chinese-practice.js';
+import { grantRewards, grantSequentialPractice, mergeRewardResults } from './rewards.js';
 import { readingText } from './chinese-reading.js';
 import { lessonVisual, dictionaryDiagram } from './chinese-visuals.js';
 import { mathVisual } from './math-visuals.js';
 import { icon } from './icons.js';
 import { literacySupplement } from './chinese-literacy.js';
 import { readingPassage } from './reading-view.js';
-import { learningAnswerLabel, learningBook, learningCardFooter, learningPosition, learningTokenClass, learningTools, practiceLearningLink, practiceNext, practiceResult, practiceReveal } from './learning-ui.js';
+import { learningAnswerLabel, learningBook, learningCardFooter, learningCardList, learningPosition, learningTokenClass, learningTools, practiceLearningLink, practiceNext, practiceQuestionMap, practiceResult, practiceReveal } from './learning-ui.js';
 import { renderCurriculum } from './navigation.js';
 import { englishLessonBody, englishActivity, englishQuizAudio, englishChoice, englishText } from './english-learning.js';
 
@@ -49,14 +51,14 @@ export function topicLearningCard(topic, state) {
   const category = topic.categories.find(item => item.id === state.category);
   const english = topic.subject === 'english';
   const title = item => english && !item.lines ? englishText(item.title) : read(item.title);
-  const picker = `<div class="hz-item-list ct-lesson-list" aria-label="选择学习内容">${lessons.map(item => control('lesson', `${title(item)}${state.known.includes(item.id) ? ' ✓' : ''}`, `data-id="${item.id}" ${english && !item.lines ? 'lang="en"' : ''} aria-label="${escape(item.title)}" aria-pressed="${state.lessonId === item.id}"`, `hz-chip${learningTokenClass(item.title)}`)).join('')}</div>`;
+  const picker = state.preview ? '' : learningCardList('ct-lesson', lessons, { index, known: state.known, renderText: title });
   const heading = `<div class="card-topline"><h2 class="category-badge" data-activity-heading tabindex="-1">${icon(category.icon || 'flower')}学习 · ${escape(category.name)}</h2>${learningPosition(index, lessons.length)}${state.cardFavorite('lesson', lesson.id)}</div>`;
   if (english) return `<section class="hz-card ct-lesson study-card ct-sentence-card" aria-label="${topic.name}学习卡">${heading}
     <div class="ct-lesson-intro"><h3 class="${learningTokenClass(lesson.title).trim()}">${title(lesson)}</h3><p>${read(lesson.body)}</p></div>
     ${englishLessonBody(lesson)}${englishActivity(lesson)}
     ${state.preview ? '' : learningCardFooter('ct', { known: state.known.includes(lesson.id), category: state.category, index, total: lessons.length, hasPractice: topic.questions.some(question => question.category === state.category),
       ...(lesson.lines ? { knownLabel: '我能说啦', confirmedLabel: '已自评能说 ✓' } : lesson.clip ? { knownLabel: '我能听懂啦', confirmedLabel: '已自评听懂 ✓' } : {}) })}</section>
-    ${state.preview ? '' : `<section class="pinyin-map ct-sentence-lessons learning-lesson-map" aria-label="本节学习卡"><div class="section-title"><h2>${icon('grid')}本节学习卡</h2></div>${picker}</section>`}`;
+    ${picker}`;
   return `<section class="hz-card ct-lesson study-card ct-sentence-card" aria-label="${topic.name}学习卡">${heading}
     <div class="ct-lesson-intro"><h3 class="${learningTokenClass(lesson.title).trim()}" aria-label="${escape(lesson.title)}">${read(lesson.title)}</h3>${literacySupplement(lesson, state)}<p>${read(lesson.body)}</p></div>
     ${topic.subject === 'math' ? mathVisual(lesson.visual) : lessonVisual(topic, lesson, state.showPinyin)}
@@ -64,7 +66,7 @@ export function topicLearningCard(topic, state) {
     <ul class="ct-examples">${lesson.examples.map(example => `<li>${read(example)}</li>`).join('')}</ul>
     <div class="hz-note ct-activity"><strong class="ct-activity-heading">${icon('pen')}说一说，试一试</strong><p>${read(lesson.task)}</p>${activityCard(lesson, state)}</div>
     ${state.preview ? '' : learningCardFooter('ct', { known: state.known.includes(lesson.id), category: state.category, index, total: lessons.length, hasPractice: topic.questions.some(question => question.category === state.category) })}</section>
-    ${state.preview ? '' : `<section class="pinyin-map ct-sentence-lessons learning-lesson-map" aria-label="本节学习卡"><div class="section-title"><h2>${icon('grid')}本节学习卡</h2><span>每一张都可以直接开始</span></div>${picker}</section>`}`;
+    ${picker}`;
 }
 
 export function topicQuizCard(topic, state) {
@@ -94,7 +96,7 @@ export function topicQuizCard(topic, state) {
         `hz-option answer-option${choice ? '' : learningTokenClass(option)} ${round.revealed && option === question.answer ? 'is-correct correct-answer' : round.selected === option ? 'is-wrong wrong-answer' : ''}`);
     }).join('')}</div>
     <div class="hz-feedback answer-feedback ${round.revealed && round.selected === question.answer ? 'success' : round.revealed || round.responses[round.index] ? 'warning' : ''}" role="status">${round.revealed ? `<strong>${round.selected === question.answer ? '答对啦！' : '先认识答案，再来练一练。'}</strong><p>${read(question.explanation)}</p>` : round.responses[round.index] ? `<strong>${question.clip ? '再听一次或先看答案。' : '再试一次。读一读题目，也可以先看答案。'}</strong>` : waitingForAudio ? '先听完题目，再选一个答案。' : '仔细观察，选一个答案。'}</div>
-    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${practiceLearningLink('ct-learn')}${round.revealed ? '' : practiceReveal('ct-skip', waitingForAudio)}${practiceNext('ct-advance', { last: round.index === round.questions.length - 1, ready: round.revealed || round.responses[round.index] })}</div>`}</section>`;
+    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${practiceLearningLink('ct-learn')}${round.revealed ? '' : practiceReveal('ct-skip', waitingForAudio)}${practiceNext('ct-advance', { last: nextSequentialQuestion(round) < 0, ready: round.revealed || round.responses[round.index] })}</div>${practiceQuestionMap('ct-question', round.index, round.questions.map((_, index) => round.responses[index]))}`}</section>`;
 }
 
 export function dictionaryEntryCard(entry, read) {
@@ -149,7 +151,12 @@ export function handleTopicAction(root, topic, action, data) {
   const outcome = {};
   const lesson = topic.lessons.find(item => item.id === state.lessonId);
   if (action.startsWith('ct-activity-')) updateTopicActivity(topic, state, action.slice('ct-activity-'.length), data.value);
-  if (action === 'ct-category' && topic.categories.some(item => item.id === data.id)) { state.category = data.id; state.lessonId = topic.lessons.find(item => item.category === data.id).id; state.view = 'learn'; }
+  if (action === 'ct-category' && topic.categories.some(item => item.id === data.id)) {
+    state.category = data.id;
+    state.lessonId = topic.lessons.find(item => item.category === data.id).id;
+    state.view = 'learn';
+    if (root.bookPages[`${topic.id}/${data.id}`] === 'practice') startTopicRound(topic, state, data.id, state.practiceLength, false);
+  }
   if (action === 'ct-lesson' && topic.lessons.some(item => item.id === data.id && item.category === state.category)) state.lessonId = data.id;
   if (action === 'ct-known') {
     if (!state.known.includes(lesson.id)) state.known.push(lesson.id);
@@ -164,20 +171,18 @@ export function handleTopicAction(root, topic, action, data) {
   if (action === 'ct-page' && data.id === 'practice') startTopicRound(topic, state, data.category, state.practiceLength, false);
   if (action === 'ct-start') startTopicRound(topic, state, data.id, state.practiceLength, state.view === 'quiz' && state.round.scope === data.id && state.round.finished);
   if (action === 'ct-learn') state.view = 'learn';
+  if (action === 'ct-question' && state.view === 'quiz') visitQuestion(state.round, Number(data.index));
+  let history;
   if (['ct-answer', 'ct-skip'].includes(action)) {
     const result = answerTopic(state, action === 'ct-skip' ? null : data.value);
     if (result) {
       outcome.correct = result.correct;
       outcome.reward = grantRewards(root, { type: 'answer', ...result });
+      history = settleTopicRound(topic, state.round);
     }
   }
-  if (action === 'ct-advance') {
-    const history = advanceTopic(topic, state);
-    if (history) {
-      root.history.push(history);
-      outcome.reward = grantRewards(root, { type: 'round', topicId: topic.id, questions: state.round.questions, responses: state.round.responses, mode: topic.id, name: topic.name, total: history.total, answered: state.round.responses.filter(response => response && !response.skipped).length });
-    }
-  }
+  if (action === 'ct-advance') history = advanceTopic(topic, state);
+  if (history) outcome.reward = mergeRewardResults(outcome.reward, grantSequentialPractice(root, state.round, history));
   if (topic.id === 'dictionary') {
     if (action === 'ct-lookup') state.view = 'lookup';
     if (action === 'ct-lookup-method' && ['sound', 'radical'].includes(data.id)) state.lookup = { method: data.id, selections: [] };

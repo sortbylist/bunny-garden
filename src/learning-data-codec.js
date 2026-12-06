@@ -29,6 +29,8 @@ const pinyinStage = featureGroups(subjects.find(subject => subject.id === 'chine
   .find(stage => stage.items.some(item => item.id === 'pinyin'));
 const pinyin = { id: 'pinyin', subject: 'chinese', stageId: pinyinStage.id, sections: pinyinCategories.map(id => ({ id: `pinyin/${id}` })) };
 topicLocations.set(pinyin.id, pinyin);
+const bookPageKeys = new Set(['pinyin/all', ...[...topicLocations.values()].flatMap(location =>
+  location.sections.map(section => `${location.id}/${section.id.split('/')[1]}`))]);
 
 const learningTopics = [
   { id: 'hanzi-structure', categories: hanziCategories, lessons: hanziLessons, questions: hanziQuestions },
@@ -57,7 +59,7 @@ function createVersionTwoDocument(state) {
     version: 2,
     profile: { nickname: state.nickname, rewards, ...(state.farm && { farm: state.farm }) },
     settings: state.settings,
-    navigation: { subject: state.subject, collapsed: state.collapsed, pinyinModes },
+    navigation: { subject: state.subject, collapsed: state.collapsed, pinyinModes, ...(Object.keys(state.bookPages).length && { bookPages: state.bookPages }) },
     subjects: {},
   };
   for (const subject of subjects) {
@@ -154,6 +156,7 @@ export function encodeVersionTwoLearningData(state) {
   const data = createVersionTwoDocument(state);
   const pinyinNode = topicNode(data, pinyin);
   pinyinNode.options = selectFields(state, pinyinOptionFields);
+  if (state.matchLength !== 5) pinyinNode.options.matchLength = state.matchLength;
   pinyinNode.practiceCorrect = state.practiceCorrect;
   for (const field of ['seen', 'known', 'favorites']) {
     for (const id of state[field]) addRecord(pinyinNode, pinyinItems.get(id), field, id);
@@ -268,10 +271,22 @@ function checkPinyinSession(key, session) {
     return stringArray(session.ids) && session.ids.every(id => pinyinItems.has(id)) && isIndex(session.index);
   }
   if (mode === 'match') {
-    return ['pairs', 'right', 'matched', 'wrong'].every(field => stringArray(session[field]) &&
-      session[field].every(id => pinyinItems.get(id) === 'words')) &&
+    const validPairs = pairs => stringArray(pairs) && pairs.every(id => pinyinItems.get(id) === 'words');
+    const valid = ['pairs', 'right', 'matched', 'wrong'].every(field => validPairs(session[field])) &&
       (session.left === null || pinyinItems.get(session.left) === 'words') &&
       isIndex(session.attempts) && typeof session.finished === 'boolean';
+    if (!valid || !Object.hasOwn(session, 'groups')) return valid;
+    const subset = (ids, pairs) => stringArray(ids) && new Set(ids).size === ids.length && ids.every(id => pairs.includes(id));
+    return Array.isArray(session.groups) && session.groups.length > 0 && session.groups.length <= 20 &&
+      isIndex(session.index) && session.index < session.groups.length &&
+      session.groups.every((group, index) => isRecord(group) && validPairs(group.pairs) &&
+        group.pairs.length === 4 && new Set(group.pairs).size === 4 &&
+        (!Object.hasOwn(group, 'errors') || subset(group.errors, group.pairs)) &&
+        (!Object.hasOwn(group, 'skipped') || group.skipped === true && !Object.hasOwn(group, 'errors')) &&
+        (!Object.hasOwn(group, 'view') || index !== session.index && isRecord(group.view) && subset(group.view.right, group.pairs) &&
+          group.view.right.length === group.pairs.length && subset(group.view.matched, group.pairs) && subset(group.view.wrong, group.pairs) &&
+          (group.view.left === null || group.pairs.includes(group.view.left)) && isIndex(group.view.attempts))) &&
+      session.pairs.length === 4 && session.pairs.every((id, index) => id === session.groups[session.index].pairs[index]);
   }
   if (mode === 'tones') return !Object.keys(session).length;
   return Array.isArray(session.questions) && session.questions.every(checkQuestion) &&
@@ -279,12 +294,13 @@ function checkPinyinSession(key, session) {
       isRecord(response) && (response.answer === null || isString(response.answer))) && isIndex(session.index);
 }
 
-function restorePinyin(state, node) {
-  record(node.options, pinyinOptionFields);
+function restorePinyin(state, node, version) {
+  record(node.options, pinyinOptionFields, version === 2 ? ['matchLength'] : []);
   const { mode, group, wordScope, confusion, length, tonePractice, modeGroups } = node.options;
   validate(modes.some(item => item.id === mode) && (group === 'all' || groups.some(item => item.id === group)) &&
-    ['all', 'characters', 'words'].includes(wordScope) && Object.hasOwn(confusionSets, confusion) && typeof tonePractice === 'boolean');
+    ['all', 'characters', 'words'].includes(wordScope) && (confusion === 'all' || Object.hasOwn(confusionSets, confusion)) && typeof tonePractice === 'boolean');
   checkQuizLength(length);
+  if (Object.hasOwn(node.options, 'matchLength')) checkQuizLength(node.options.matchLength);
   checkStringMap(modeGroups);
   Object.assign(state, node.options);
   for (const [category, part] of [[null, node], ...Object.entries(node.categories)]) {
@@ -448,7 +464,7 @@ export function readLearningDocument(data, version, readRewards) {
   record(data.settings, [], Object.keys(state.settings));
   validate(Object.values(data.settings).every(value => typeof value === 'boolean'));
   Object.assign(state.settings, data.settings);
-  record(data.navigation, ['subject', 'collapsed', 'pinyinModes']);
+  record(data.navigation, ['subject', 'collapsed', 'pinyinModes'], version === 2 ? ['bookPages'] : []);
   validate(subjects.some(subject => subject.id === data.navigation.subject) &&
     isRecord(data.subjects) && Object.hasOwn(data.subjects, data.navigation.subject) &&
     typeof data.navigation.collapsed === 'boolean');
@@ -457,8 +473,9 @@ export function readLearningDocument(data, version, readRewards) {
   state.subject = data.navigation.subject;
   state.collapsed = data.navigation.collapsed;
   state.navigationSelections = { ...data.navigation.pinyinModes };
+  state.bookPages = readMap(data.navigation, 'bookPages', (key, value) => bookPageKeys.has(key) && ['learn', 'practice'].includes(value));
   const nodes = readCurriculum(state, data);
-  if (nodes.has(pinyin.id)) restorePinyin(state, nodes.get(pinyin.id));
+  if (nodes.has(pinyin.id)) restorePinyin(state, nodes.get(pinyin.id), version);
   for (const entry of learningTopics) {
     const node = nodes.get(entry.topic.id);
     if (node) restoreTopic(state, node, entry);
@@ -507,7 +524,7 @@ function readVersionTwoRewards(rewards) {
   record(rewards.totals, ['stars', 'learned', 'solved', 'reviewed', 'days', 'modes']);
   validate(Object.values(rewards.totals).every(count) && isRecord(rewards.counters) && Object.values(rewards.counters).every(count) &&
     stringArray(rewards.confirmed) && stringArray(rewards.claims) && stringArray(rewards.modes) &&
-    typeof rewards.claimNotice === 'boolean' && count(rewards.weaponSteps) && rewards.weaponSteps < 5 &&
+    typeof rewards.claimNotice === 'boolean' && count(rewards.weaponSteps) &&
     rewards.events.every(event => Number.isFinite(event.time) && isString(event.day)));
   return rewards;
 }

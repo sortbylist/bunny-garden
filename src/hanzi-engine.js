@@ -1,6 +1,6 @@
 import { hanziCategories, hanziLessons, hanziQuestions, hanziQuestionById } from './hanzi-data.js';
-import { shuffle, recordAnswer, roundStats, skipUnanswered } from './engine.js';
-import { practiceLengths, recoverPracticeCorrect, rememberPracticeAnswer, restorePracticeRounds, selectPractice, switchPracticeRound } from './chinese-practice.js';
+import { shuffle, recordAnswer, roundStats, skipUnanswered, visitQuestion, restoreQuestionViews } from './engine.js';
+import { completeSequentialPractice, nextSequentialQuestion, practiceLengths, recoverPracticeCorrect, rememberPracticeAnswer, restorePracticeRounds, selectPractice, switchPracticeRound } from './chinese-practice.js';
 
 export function createHanziState() {
   return { category: 'strokes', lessonId: hanziLessons[0].id, view: 'learn', strokeStep: 0, known: [], mistakes: [], practiceCorrect: [], round: null, rounds: {}, showPinyin: true, practiceLength: 10, practiceSeen: [] };
@@ -46,10 +46,10 @@ function normalizeHanziRound(round) {
       return response && (response.answer === null || item.options.includes(response.answer))
         ? { answer: response.answer, correct: response.answer === item.answer, skipped: response.answer === null } : null;
     });
-    if (responses.slice(0, round.index).some(response => !response)) return null;
     const selected = questions[round.index].options.includes(round.selected) ? round.selected : null;
     const revealed = Boolean(responses[round.index] && round.revealed && (selected === questions[round.index].answer || round.selected === null));
-    return { scope: round.scope, questions, responses, index: round.index, selected, revealed, finished: Boolean(round.finished && round.index === questions.length - 1 && responses.every(Boolean)), ...(Number.isFinite(round.finishedAt) ? { finishedAt: round.finishedAt } : {}), resultSeed: Number.isFinite(round.resultSeed) ? round.resultSeed : 0 };
+    const views = restoreQuestionViews(round.views, questions, responses);
+    return { scope: round.scope, questions, responses, index: round.index, selected, revealed, finished: Boolean(round.finished && responses.every(Boolean)), ...(Object.keys(views).length ? { views } : {}), ...(Number.isFinite(round.finishedAt) ? { finishedAt: round.finishedAt } : {}), resultSeed: Number.isFinite(round.resultSeed) ? round.resultSeed : 0 };
   }
   return null;
 }
@@ -82,14 +82,15 @@ export function advanceHanziRound(state) {
   const round = state.round;
   if (state.view !== 'quiz' || !round || round.finished) return null;
   skipUnanswered(round);
-  if (round.index < round.questions.length - 1) {
-    round.index++;
-    round.selected = null;
-    round.revealed = false;
-    return null;
-  }
+  const next = nextSequentialQuestion(round);
+  if (next >= 0) { visitQuestion(round, next); return null; }
+  const history = settleHanziRound(round);
   round.finished = true;
-  round.finishedAt = Date.now();
+  return history;
+}
+
+export function settleHanziRound(round) {
+  if (!completeSequentialPractice(round)) return null;
   const stats = roundStats(round);
   const category = hanziCategories.find(item => item.id === round.scope)?.id;
   return { time: round.finishedAt, name: round.scope === 'review' ? '汉字错题本' : '汉字笔画与结构', topicId: 'hanzi-structure', category, ...stats };

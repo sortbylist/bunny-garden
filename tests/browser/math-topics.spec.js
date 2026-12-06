@@ -55,7 +55,7 @@ for (const topic of mathTopics) {
     for (const category of topic.categories) {
       await chooseLearningCategory(page, 'ct', category.id);
       await expect(page.locator('.ct-lesson .category-badge')).toHaveText(`学习 · ${category.name}`);
-      await expect(page.locator('.ct-lesson-list button')).toHaveCount(2);
+      await expect(page.locator('.learning-lesson-list button')).toHaveCount(2);
       await page.locator('[data-action="ct-activity-example"]').click();
       await expect(page.locator('.ct-sample')).not.toBeEmpty();
       await page.locator('[data-action="ct-next"]').click();

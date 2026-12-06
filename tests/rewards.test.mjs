@@ -47,11 +47,14 @@ test('有效练习每天一次，无需连续学习，跳过或不足题量无�
   const state = fresh();
   assert.equal(grantRewards(state, { type: 'round', mode: 'rules', name: '标调', total: 10, answered: 0 }, firstDate()).stars, 0);
   assert.equal(grantRewards(state, { type: 'round', mode: 'mistakes', name: '错题', total: 3, answered: 3 }, firstDate()).stars, 0);
+  assert.equal(grantRewards(state, { type: 'round', mode: 'match', name: '配对', total: 5, answered: 4 }, firstDate()).stars, 0);
+  assert.equal(grantRewards(state, { type: 'round', mode: 'match', name: '配对', total: 4, answered: 4 }, firstDate()).stars, 0);
   const action = { type: 'round', mode: 'rules', name: '标调', total: 5, answered: 5 };
   assert.equal(grantRewards(state, action, firstDate()).stars, 3);
   assert.equal(grantRewards(state, action, firstDate()).stars, 0);
-  assert.equal(grantRewards(state, { type: 'round', mode: 'match', name: '配对', total: 4, answered: 4 }, firstDate()).stars, 0);
-  assert.equal(grantRewards(state, action, new Date(2026, 10, 10)).stars, 3);
+  const match = { type: 'round', mode: 'match', name: '配对', total: 5, answered: 5 };
+  assert.equal(grantRewards(state, match, firstDate()).stars, 0);
+  assert.equal(grantRewards(state, match, new Date(2026, 10, 10)).stars, 3);
   const third = grantRewards(state, action, new Date(2026, 10, 15));
   assert.equal(third.stars, 3);
   assert.ok(third.unlocked.includes('moon-bookmark'));

@@ -41,7 +41,6 @@
 .hz-option { display: inline-block; border: 1px solid #cebac8; background: white; border-radius: 14px; padding: calc(16px + var(--reading-space, 0px)) 10px 16px; font-size: 22px; color: var(--ink); min-height: 64px; overflow-wrap: anywhere; }
 .hz-option.is-correct { background: #e4f0dc; border-color: #6c8a55; color: #3f5e2c; opacity: 1; }
 .hz-option.is-wrong { background: #fff0e1; border-color: #ba8559; }
-.hz-feedback { background: #f5f0f7; padding: 16px; border-radius: 14px; line-height: 1.8; min-height: 62px; }
 .hz-result { text-align: center; }
 .hz-card .hz-result-score { font-size: 48px; font-weight: bold; color: #8b607e; }
 @media (max-width: 600px) {

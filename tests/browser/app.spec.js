@@ -80,19 +80,128 @@ test('拼音答错后可以直接翻题，跳过和答错分别统计', async ({
   expect((await stored(page)).mistakes).toHaveLength(0);
 });
 
-test('配对可用点击完成且保存重试错题', async ({ page }) => {
+test('拼音配对四对算一题，答完五题自动结算并保存配对错题', async ({ page }) => {
   await page.goto('/');
   await chooseMode(page, 'match');
-  const value = (await stored(page)).sessions['match:all:all:retroflex:10'];
+  const key = 'match:all:all:all:5';
+  const value = (await stored(page)).sessions[key];
   await page.locator(`[data-action="match-left"][data-id="${value.pairs[0]}"]`).click();
   await page.locator(`[data-action="match-right"][data-id="${value.pairs[1]}"]`).click();
   expect((await stored(page)).mistakes).toHaveLength(1);
-  for (const id of value.pairs) {
-    await page.locator(`[data-action="match-left"][data-id="${id}"]`).click();
-    await page.locator(`[data-action="match-right"][data-id="${id}"]`).click();
+  for (let index = 0; index < 5; index++) {
+    const { pairs } = (await stored(page)).sessions[key];
+    for (const id of pairs) {
+      await page.locator(`[data-action="match-left"][data-id="${id}"]`).click();
+      await page.locator(`[data-action="match-right"][data-id="${id}"]`).click();
+    }
+    const { rewards } = await stored(page);
+    expect(rewards.weaponSteps).toBe(index + 1);
+    expect(rewards.totals.solved).toBe(index + 1);
+    if (index < 4) {
+      expect(rewards.unlocks['world-slime']).toBeUndefined();
+      if (index === 0) await page.reload();
+      await page.getByRole('button', { name: '下一题', exact: true }).click();
+    }
   }
-  await expect(page.locator('.result-card .result-stats b')).toHaveText(['4', '3', '1']);
-  expect((await stored(page)).history.at(-1).correct).toBe(3);
+  expect((await stored(page)).rewards.unlocks['world-slime']).toBeTruthy();
+  await page.getByRole('button', { name: '查看本轮结果', exact: true }).click();
+  await expect(page.locator('.result-card .result-stats b')).toHaveText(['5', '4', '1']);
+  const completed = await stored(page);
+  expect(completed.history.at(-1).correct).toBe(4);
+  expect(completed.rewards.unlocks['world-slime']).toBeTruthy();
+});
+
+test('拼音配对每题都试错后提前结束不算有效练习', async ({ page }) => {
+  await page.goto('/');
+  await chooseMode(page, 'match');
+  const { pairs } = (await stored(page)).sessions['match:all:all:all:5'];
+  for (const [index, id] of pairs.entries()) {
+    const wrong = pairs[(index + 1) % pairs.length];
+    await page.locator(`[data-action="match-left"][data-id="${id}"]`).click();
+    await page.locator(`[data-action="match-right"][data-id="${wrong}"]`).click();
+  }
+  await page.getByRole('button', { name: '结束本轮' }).click();
+  const completed = await stored(page);
+  expect(completed.rewards.totals.days).toBe(0);
+  expect(completed.rewards.weaponSteps).toBe(0);
+  expect(completed.history.at(-1)).toMatchObject({ total: 5, skipped: 5 });
+  expect(completed.rewards.unlocks['world-slime']).toBeUndefined();
+});
+
+test('拼音配对可选题量、跳题查答案，并在刷新后恢复另一题的配对状态', async ({ page }) => {
+  await page.goto('/');
+  await chooseMode(page, 'match');
+  await setRoundLength(page, 10);
+  const questions = page.getByRole('group', { name: '本轮题目' });
+  await expect(questions.getByRole('button')).toHaveCount(10);
+  const key = 'match:all:all:all:10';
+  const { pairs, right } = (await stored(page)).sessions[key];
+  await page.locator(`[data-action="match-left"][data-id="${pairs[0]}"]`).click();
+  await page.locator(`[data-action="match-right"][data-id="${pairs[0]}"]`).click();
+  await questions.getByRole('button', { name: '第 3 题，未作答' }).click();
+  await page.getByRole('button', { name: '看答案', exact: true }).click();
+  await expect(page.locator('.gentle-note')).toContainText('按行显示正确配对');
+  await page.reload();
+  await expect(questions.getByRole('button', { name: '第 3 题，已跳过' })).toHaveAttribute('aria-current', 'step');
+  await questions.getByRole('button', { name: '第 1 题，未作答' }).click();
+  expect((await stored(page)).sessions[key]).toMatchObject({ index: 0, matched: [pairs[0]], pairs, right });
+  await setRoundLength(page, 5);
+  await expect(questions.getByRole('button')).toHaveCount(5);
+  await page.getByRole('button', { name: '继续上次练习 · 10 题' }).click();
+  expect((await stored(page)).sessions[key].matched).toEqual([pairs[0]]);
+});
+
+test('拼音、汉字和数学的题号可跳到未作答的题，也可回看首次成绩', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const scenarios = [
+    {
+      open: () => chooseMode(page, 'rules'),
+      round: state => state.sessions['rules:all:all:retroflex:10'],
+      answers: '[data-action="answer"]',
+    },
+    {
+      open: async () => {
+        await selectTopic(page, '汉字笔画与结构');
+        await page.getByRole('tab', { name: '练习', exact: true }).click();
+      },
+      round: state => state.hanzi.round,
+      answers: '[data-action="hz-answer"]',
+    },
+    {
+      open: async () => {
+        await page.locator('.subjects [data-id="math"]').click();
+        await page.getByRole('tab', { name: '练习', exact: true }).click();
+      },
+      round: state => state.topics['math-numbers'].round,
+      answers: '[data-action="ct-answer"]',
+    },
+  ];
+  const questions = page.getByRole('group', { name: '本轮题目' });
+  for (const scenario of scenarios) {
+    await scenario.open();
+    const first = questions.getByRole('button', { name: /^第 1 题/ });
+    await questions.getByRole('button', { name: '第 3 题，未作答' }).click();
+    await page.reload();
+    const third = questions.getByRole('button', { name: /^第 3 题/ });
+    await expect(third).toHaveAttribute('aria-current', 'step');
+    const round = scenario.round(await stored(page));
+    const options = page.locator(scenario.answers);
+    const answer = round.questions[2].answer;
+    const values = await options.evaluateAll(elements => elements.map(element => element.dataset.value));
+    await options.nth(values.findIndex(value => value !== answer)).click();
+    await expect(third).toHaveAccessibleName('第 3 题，首次答错');
+    await first.click();
+    await third.click();
+    await expect(page.locator('.answer-feedback')).toContainText('再试');
+    await options.nth(values.indexOf(answer)).click();
+    await first.click();
+    await page.reload();
+    await third.click();
+    await expect(options.nth(values.indexOf(answer))).toHaveClass(/correct-answer/);
+    await expect(third).toHaveAccessibleName('第 3 题，首次答错');
+    expect(scenario.round(await stored(page)).responses[2].correct).toBe(false);
+  }
 });
 
 test('分类、主题、学习操作和刷新保持各自选择与进度', async ({ page }) => {
@@ -145,7 +254,7 @@ test('ong 学习卡和本节听辨均播放独立韵母音频', async ({ page })
   await page.goto('/');
   const cardAudio = page.waitForResponse('**/audio/ong-openlearn.mp3');
   await page.locator('[data-action="map-group"][data-id="back"]').click();
-  await page.getByRole('button', { name: '学习 ong', exact: true }).click();
+  await page.getByRole('region', { name: '本节学习卡' }).getByRole('button', { name: 'ong', exact: true }).click();
   await expect(page.locator('.memory-tip')).toContainText('用后鼻音 ng 收尾');
   await page.getByRole('button', { name: '听 ong 的读音' }).click();
   const audio = await cardAudio;

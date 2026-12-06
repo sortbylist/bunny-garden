@@ -1,6 +1,6 @@
-import { shuffle, recordAnswer, roundStats, skipUnanswered } from './engine.js';
+import { shuffle, recordAnswer, roundStats, skipUnanswered, visitQuestion, restoreQuestionViews } from './engine.js';
 import { dictionaryLookup } from './dictionary-data.js';
-import { practiceLengths, recoverPracticeCorrect, rememberPracticeAnswer, restorePracticeRounds, selectPractice, switchPracticeRound } from './chinese-practice.js';
+import { completeSequentialPractice, nextSequentialQuestion, practiceLengths, recoverPracticeCorrect, rememberPracticeAnswer, restorePracticeRounds, selectPractice, switchPracticeRound } from './chinese-practice.js';
 
 export function topicDefaults(topic) {
   return { category: topic.categories[0].id, lessonId: topic.lessons[0].id, view: 'learn', known: [], mistakes: [], practiceCorrect: [], round: null, rounds: {}, activities: {}, lookup: { method: 'sound', selections: [] }, showPinyin: !['math', 'english'].includes(topic.subject), practiceLength: 10, practiceSeen: [] };
@@ -81,10 +81,10 @@ function normalizeTopicRound(topic, round) {
     const response = round.responses[index];
     return response && (response.answer === null || question.options.includes(response.answer)) ? { answer: response.answer, correct: response.answer === question.answer, skipped: response.answer === null } : null;
   });
-  if (responses.slice(0, round.index).some(response => !response)) return null;
   const selected = questions[round.index].options.includes(round.selected) ? round.selected : null;
   const revealed = Boolean(round.revealed && responses[round.index] && (selected === questions[round.index].answer || round.selected === null));
-  return { scope: round.scope, questions, responses, index: round.index, selected, revealed, finished: Boolean(round.finished && round.index === questions.length - 1 && responses.every(Boolean)), ...(Number.isFinite(round.finishedAt) ? { finishedAt: round.finishedAt } : {}), resultSeed: Number.isFinite(round.resultSeed) ? round.resultSeed : 0 };
+  const views = restoreQuestionViews(round.views, questions, responses);
+  return { scope: round.scope, questions, responses, index: round.index, selected, revealed, finished: Boolean(round.finished && responses.every(Boolean)), ...(Object.keys(views).length ? { views } : {}), ...(Number.isFinite(round.finishedAt) ? { finishedAt: round.finishedAt } : {}), resultSeed: Number.isFinite(round.resultSeed) ? round.resultSeed : 0 };
 }
 
 export function startTopicRound(topic, state, scope, length = state.practiceLength || 10, restart = true) {
@@ -114,9 +114,15 @@ export function advanceTopic(topic, state) {
   const round = state.round;
   if (state.view !== 'quiz' || !round || round.finished) return null;
   skipUnanswered(round);
-  if (round.index < round.questions.length - 1) { round.index++; round.selected = null; round.revealed = false; return null; }
+  const next = nextSequentialQuestion(round);
+  if (next >= 0) { visitQuestion(round, next); return null; }
+  const history = settleTopicRound(topic, round);
   round.finished = true;
-  round.finishedAt = Date.now();
+  return history;
+}
+
+export function settleTopicRound(topic, round) {
+  if (!completeSequentialPractice(round)) return null;
   const stats = roundStats(round);
   const category = topic.categories.find(item => item.id === round.scope)?.id;
   return { time: round.finishedAt, name: `${topic.name}${round.scope === 'review' ? ' · 错题本' : ''}`, topicId: topic.id, category, ...stats };

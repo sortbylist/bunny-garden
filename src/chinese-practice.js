@@ -1,5 +1,20 @@
 export const practiceLengths = [10, 20, 30];
 
+export function markPracticeCompleted(round, time = Date.now()) {
+  if (round.finished || Number.isFinite(round.finishedAt)) return false;
+  round.finishedAt = time;
+  return true;
+}
+
+export function completeSequentialPractice(round) {
+  return round.questions.length > 0 && round.questions.every((_, index) => round.responses[index]) && markPracticeCompleted(round);
+}
+
+export function nextSequentialQuestion(round) {
+  const later = round.questions.findIndex((_, index) => index > round.index && !round.responses[index]);
+  return later >= 0 ? later : round.questions.findIndex((_, index) => index < round.index && !round.responses[index]);
+}
+
 export function switchPracticeRound(state, scope, length, create, restart = false) {
   const rounds = state.rounds ||= {};
   const key = `${scope}:${length}`;

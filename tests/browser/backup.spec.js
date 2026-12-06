@@ -44,6 +44,7 @@ test.describe('本地导出时间', () => {
 test('完整导出、清空、重新导入恢复配置、三科进度、草稿与奖励且刷新保持', async ({ page }) => {
   const garden = defaultState();
   garden.nickname = '完整备份小兔';
+  garden.bookPages = { 'pinyin/initial': 'learn', 'phonics/lesson-2': 'practice' };
   garden.known = [basics[0].id];
   garden.favorites = [basics[1].id];
   Object.assign(garden.settings, { slow: true, effects: false, animations: false });
@@ -79,6 +80,8 @@ test('完整导出、清空、重新导入恢复配置、三科进度、草稿�
   const text = await exportFile(page);
   const backup = JSON.parse(text);
   expect(backup.data).toEqual(await saved(page));
+  expect(backup.data.version).toBe(2);
+  expect(backup.data.navigation.bookPages).toEqual(garden.bookPages);
   expect(backup.data.subjects.math.selectedStage).toBe('math-1');
   expect(backup.data.subjects.math.stages['math-1'].selectedTopic).toBe(mathTopics[1].id);
   expect(backup.data.subjects.english.selectedStage).toBe('english-1');
@@ -90,6 +93,7 @@ test('完整导出、清空、重新导入恢复配置、三科进度、草稿�
   expect(phonics.categories['lesson-1'].known).toEqual(english.known);
   await page.locator('[data-action="reset-confirm"]').click();
   await page.locator('[data-action="reset-all"]').click();
+  expect((await saved(page)).navigation.bookPages).toBeUndefined();
   expect((await stored(page)).known).toEqual([]);
   expect((await stored(page)).phonics.known).toEqual([]);
   await openSettings(page);
@@ -185,6 +189,9 @@ test('本机档读取失败时自动保存不会覆盖原档', async ({ page }) 
 });
 
 test('损坏与未来版本不修改记录，取消导入不覆盖，确认昵称按文本展示', async ({ page }) => {
+  const existing = defaultState();
+  existing.bookPages = { 'pinyin/initial': 'learn' };
+  await seedStoredState(page, existing);
   await page.goto('/');
   await openSettings(page);
   const before = await saved(page);
@@ -197,6 +204,7 @@ test('损坏与未来版本不修改记录，取消导入不覆盖，确认昵�
   expect(await saved(page)).toEqual(before);
   const garden = defaultState();
   garden.nickname = '<img src=x onerror=alert(1)>';
+  garden.bookPages = { 'pinyin/initial': 'practice' };
   await upload(page, createBackup(garden));
   await expect(page.locator('#dialog')).toContainText(garden.nickname);
   await expect(page.locator('#dialog img')).toHaveCount(0);

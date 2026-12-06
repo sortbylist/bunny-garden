@@ -1,5 +1,5 @@
 import { rewardTopics, rewardStages, phonicsRewardModules, curriculumProgress } from './reward-curriculum.js';
-import { rewardSeries, seriesRewards } from './reward-series.js';
+import { dailySeriesRewardLimit, effectivePracticeAnswers, rewardSeries, seriesRewards, weaponQuestionsPerReward } from './reward-series.js';
 
 const topicNames = { chinese: '语文主题', math: '数学主题', english: '英语主题或自然拼读模块' };
 const badgeTopics = [...rewardTopics.filter(topic => !topic.phonics), ...phonicsRewardModules];
@@ -79,8 +79,11 @@ export function rewardStats(rewards) {
   return rewards.totals;
 }
 
+const currentWeaponSteps = rewards => rewards.weaponSteps < weaponQuestionsPerReward ? rewards.weaponSteps : 0;
+
 export function rewardProgress(rewards, reward, progress = curriculumProgress(rewards), stats = rewardStats(rewards)) {
-  if (reward.series) return { value: reward.series === 'weapons' ? rewards.weaponSteps : 0, target: reward.series === 'weapons' ? 5 : 1 };
+  if (reward.series === 'weapons') return { value: currentWeaponSteps(rewards), target: weaponQuestionsPerReward };
+  if (reward.series) return { value: 0, target: 1 };
   if (rewards.counters && reward.metric !== 'stars' && !isCourseReward(reward)) return { value: rewards.counters[reward.id] ?? 0, target: reward.target };
   return measureReward(rewards, reward, progress, stats);
 }
@@ -167,7 +170,7 @@ export function pruneFarmSpending(farm, time = Date.now()) {
 export function pruneRewardDetails(state, time = Date.now()) {
   const cutoff = detailCutoff(time);
   const recent = entry => isRecentDetail(entry, cutoff);
-  const activeOrRecent = round => !round.finished || recent({ time: round.finishedAt });
+  const activeOrRecent = round => (!round.finished && !Number.isFinite(round.finishedAt)) || recent({ time: round.finishedAt });
   if (state.farm) state.farm = pruneFarmSpending(state.farm, time);
   state.rewards.events = state.rewards.events.filter(recent);
   state.history = state.history.filter(recent);
@@ -234,10 +237,37 @@ export function recordMastery(rewards, topicId, questions, responses, time = Dat
 const eventTotals = { learn: 'learned', solve: 'solved', review: 'reviewed', daily: 'days', mode: 'modes' };
 const nextSeriesReward = (rewards, series) => rewardCatalog.find(reward => reward.series === series && !rewards.unlocks[reward.id]);
 
+function dailySeriesRewards(rewards, series, day, ready) {
+  const items = rewardCatalog.filter(reward => reward.series === series);
+  const alreadyGranted = items.filter(reward => {
+    const time = rewards.unlocks[reward.id];
+    return Number.isFinite(time) && localDay(new Date(time)) === day;
+  }).length;
+  const count = Math.min(ready, Math.max(0, dailySeriesRewardLimit - alreadyGranted));
+  return items.filter(reward => !rewards.unlocks[reward.id]).slice(0, count);
+}
+
 export function nextStarGoal(rewards) {
   const stars = rewardStats(rewards).stars;
   const reward = starRewards.find(item => item.target > stars && !rewards.unlocks[item.id] && !rewards.claims.includes(item.id));
   return reward ? { reward, target: reward.target } : null;
+}
+
+export function mergeRewardResults(...results) {
+  const rewards = results.filter(Boolean);
+  return {
+    stars: rewards.reduce((total, result) => total + result.stars, 0),
+    unlocked: rewards.flatMap(result => result.unlocked),
+    reasons: rewards.flatMap(result => result.reasons),
+  };
+}
+
+export function grantSequentialPractice(state, round, history, mode = history.topicId) {
+  state.history.push(history);
+  return grantRewards(state, {
+    type: 'round', topicId: history.topicId, mode, name: history.name, total: history.total,
+    questions: round.questions, responses: round.responses, answered: history.total - history.skipped,
+  }, new Date(history.time));
 }
 
 export function grantRewards(state, action, date = new Date()) {
@@ -267,7 +297,7 @@ export function grantRewards(state, action, date = new Date()) {
   }
   if (action.type === 'round') {
     if (action.questions && action.responses) passed = recordMastery(rewards, action.topicId, action.questions, action.responses, time, action.sectionId);
-    const qualifies = action.mode === 'match' ? action.total >= 4 && action.answered === action.total : action.total >= 5 && action.answered >= 5;
+    const qualifies = action.total >= effectivePracticeAnswers && action.answered >= effectivePracticeAnswers;
     if (qualifies) {
       candidates.push({ id: `daily:${day}`, kind: 'daily', stars: 3, label: `今日完成有效练习：${action.name}` });
       candidates.push({ id: `mode:${action.mode}`, kind: 'mode', stars: 0, label: `探索了新玩法：${action.name}` });
@@ -288,23 +318,30 @@ export function grantRewards(state, action, date = new Date()) {
   const progress = curriculumProgress(rewards);
   advanceCounters(rewards, before, progress);
   const unlocked = refreshRewards(rewards, time, progress);
-  for (const [id, section] of progress.sections) {
-    if (!section.complete || !passed.includes(id) && beforeProgress.sections.get(id).complete) continue;
+  let qualifiedSections = 0;
+  for (const id of passed) {
     const eventId = `section:${id}:${day}`;
     if (rewards.events.some(event => event.id === eventId)) continue;
     rewards.events.push({ id: eventId, kind: 'section', time, day, stars: 0, label: '小节达标' });
-    const reward = nextSeriesReward(rewards, 'animals');
-    if (reward) unlocked.push(unlockReward(rewards, reward, time));
+    qualifiedSections++;
+  }
+  if (qualifiedSections) {
+    for (const reward of dailySeriesRewards(rewards, 'animals', day, qualifiedSections)) {
+      unlocked.push(unlockReward(rewards, reward, time));
+    }
   }
   if (earned.some(event => event.kind === 'daily')) {
     const reward = nextSeriesReward(rewards, 'monsters');
     if (reward) unlocked.push(unlockReward(rewards, reward, time));
   }
   if (earned.some(event => event.kind === 'solve')) {
-    const reward = nextSeriesReward(rewards, 'weapons');
-    if (reward && ++rewards.weaponSteps === 5) {
-      unlocked.push(unlockReward(rewards, reward, time));
-      rewards.weaponSteps = 0;
+    const [reward] = dailySeriesRewards(rewards, 'weapons', day, 1);
+    if (reward) {
+      rewards.weaponSteps = currentWeaponSteps(rewards) + 1;
+      if (rewards.weaponSteps === weaponQuestionsPerReward) {
+        unlocked.push(unlockReward(rewards, reward, time));
+        rewards.weaponSteps = 0;
+      }
     }
   }
   for (const reward of starRewards) {

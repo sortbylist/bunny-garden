@@ -125,8 +125,20 @@ test('我的世界分组默认静止，悬停苦力怕播放引爆，离开恢�
   await openMyMenu(page, '[data-action="reward-collection"]');
   await page.locator('[data-action="reward-filter"][data-id="world"]').click();
   await expect(page.locator('.reward-card')).toHaveCount(44);
+  await expect(page.locator('.collection-category-help')).toContainText('每天最多发 5 件');
+  const animalRules = page.getByRole('button', { name: '查看动物与伙伴规则' });
+  await animalRules.click();
+  await expect(page.locator('.reward-help-content')).toContainText('首次答对率达到 80%');
+  await page.getByRole('button', { name: '返回收藏册' }).click();
+  await expect(animalRules).toBeFocused();
   await page.locator('[data-action="reward-series"][data-id="monsters"]').click();
   await expect(page.locator('.reward-card')).toHaveCount(46);
+  await expect(page.locator('.collection-category-help')).toContainText('每天第一次完成有效练习');
+  await expect(page.locator('.collection-category-help')).not.toContainText('实际作答至少 5 题');
+  await page.getByRole('button', { name: '查看怪物与亡灵规则' }).click();
+  await expect(page.locator('.reward-help-content')).toContainText('实际作答至少 5 题');
+  await expect(page.locator('.reward-help-content')).not.toContainText('拼音配对');
+  await page.getByRole('button', { name: '返回收藏册' }).click();
   await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(0);
   const creeper = page.locator('.reward-preview-trigger[data-id="world-creeper"]');
   await creeper.hover();
@@ -137,9 +149,21 @@ test('我的世界分组默认静止，悬停苦力怕播放引爆，离开恢�
   await expect(page.locator('.collection-grid .viewer-motion')).toHaveCount(0);
   await page.locator('[data-action="reward-series"][data-id="weapons"]').click();
   await expect(page.locator('.reward-card')).toHaveCount(26);
+  await expect(page.locator('.collection-category-help')).toContainText('每累计答对 10 道符合条件的题');
+  await page.getByRole('button', { name: '查看武器规则', exact: true }).click();
+  await expect(page.locator('.reward-help-content')).toContainText('多答对的题不会计入武器进度');
+  await page.getByRole('button', { name: '返回收藏册' }).click();
   const pickaxe = page.locator('.reward-preview-trigger[data-id="world-diamond-pickaxe"]');
   await pickaxe.hover();
   await expect(pickaxe.locator('.world-figure')).toHaveCSS('animation-name', 'world-mine');
+  await pickaxe.click();
+  const itemRules = page.getByRole('button', { name: '查看钻石镐获得条件', exact: true });
+  await itemRules.click();
+  await expect(page.locator('.reward-help-content')).toContainText('多答对的题不会计入武器进度');
+  await page.getByRole('button', { name: '返回物品展示' }).click();
+  await expect(itemRules).toBeFocused();
+  await page.getByRole('button', { name: '关闭弹窗' }).click();
+  await expect(pickaxe).toBeFocused();
 });
 
 test('弓和弩拉弦时两端固定，松弦时各射出一支箭', async ({ page }) => {

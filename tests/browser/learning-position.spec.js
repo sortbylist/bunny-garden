@@ -110,11 +110,12 @@ test('拼音顺序、随机和收藏各范围均使用精确数字，切换及�
     await chooseMode(page, mode);
     for (const group of ['all', ...groups.map(group => group.id)]) {
       await page.locator(`[data-action="map-group"][data-id="${group}"]`).click();
-      const total = await page.locator('.letter-tile').count();
+      const cards = page.getByRole('region', { name: '本节学习卡' }).getByRole('button');
+      const total = await cards.count();
       await expectPosition(page, 0, total);
       await page.locator('[data-action="next"]').click();
       await expectPosition(page, 1, total);
-      await page.locator('.letter-tile').last().click();
+      await cards.last().click();
       await expectPosition(page, total - 1, total);
     }
   }

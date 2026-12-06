@@ -41,23 +41,44 @@
 .chinese-topic .ct-lesson .ct-lesson-intro h3 {
   font-size: var(--learning-title-size);
 }
-.phonics-page .ph-word-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));
-}
-.phonics-page .ph-word-tile {
-  font-size: var(--learning-card-size);
-  line-height: 1.6;
-}
 .phonics-page .ph-alphabet-grid b {
   font-size: 24px;
 }
-.pinyin-map .letter-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(76px, 100%), 1fr));
+.learning-lesson-map {
+  margin-top: 26px;
 }
-.letter-grid .letter-tile {
-  font-size: 20px;
-  white-space: nowrap;
-  overflow-wrap: normal;
+.learning-lesson-map .learning-lesson-list {
+  position: relative;
+  align-content: flex-start;
+  margin-bottom: 0;
+}
+.learning-lesson-list:has(> :nth-child(21)) {
+  max-height: 26rem;
+  overflow: auto;
+  padding: 3px;
+}
+.learning-lesson-map .learning-lesson-list > .hz-chip {
+  max-width: 100%;
+  border: 1.5px solid #e3d5de;
+  border-bottom-width: 3px;
+  border-radius: 12px;
+  background: #fffdfb;
+  color: #866c7d;
+  padding: calc(12px + var(--reading-space, 0px)) 16px 12px;
+  font-size: var(--learning-card-size);
+  line-height: 1.8;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.learning-lesson-map .learning-lesson-list > [aria-current="true"] {
+  background: #f9e7ee;
+  border-color: #d8a9be;
+  color: #93516f;
+}
+@media (max-width: 440px) {
+  .learning-lesson-list > .hz-chip {
+    width: 100%;
+  }
 }
 .match-columns .match-tile {
   font-size: 22px;
@@ -156,3 +177,6 @@
 .result-card .result-actions {
   align-items: center;
 }
+.practice-question-map{display:flex;gap:7px;flex-wrap:wrap;margin-top:20px}
+.practice-question-dot{min-height:44px;min-width:44px;padding:5px;border:1px solid #ded4d8;border-radius:9px;font-size:13px;background:#faf6f1}
+.practice-question-dot[aria-current]{background:#eee2eb;border-color:#aa83a0}

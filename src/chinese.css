@@ -31,7 +31,6 @@
 .feature-bar .feature-tabs { min-width: 0; overflow-x: auto; }
 .feature-tab { flex-shrink: 0; }
 .feature-tabs.expanded { flex-wrap: wrap; }
-.ct-lesson-list { max-height: 230px; overflow-y: auto; padding: 5px 2px; scrollbar-width: thin; }
 .chinese-topic ruby, .hanzi-page ruby { ruby-position: over; ruby-align: center; }
 .chinese-topic rt, .hanzi-page rt { font-size: 11px; font-weight: 400; color: #74586c; line-height: 1.4; letter-spacing: .015em; }
 :is(.hz-item-list, .hz-options) > .has-reading-row { --reading-space: 12px; }
@@ -89,10 +88,6 @@
   .ct-reading-passage li { grid-template-columns: 18px minmax(0, 1fr); padding: 8px 4px; gap: 5px; }
   .ct-reading-passage p { font-size: 16px; }
 }
-.ct-sentence-lessons { margin-top: 26px; }
-.ct-sentence-lessons .ct-lesson-list { gap: 10px; max-height: none; overflow: visible; padding: 0; }
-.ct-sentence-lessons .hz-chip { background: #fffdfb; border: 1.5px solid #e3d5de; border-bottom-width: 3px; border-radius: 12px; color: #866c7d; padding: calc(12px + var(--reading-space, 0px)) 16px 12px; }
-.ct-sentence-lessons .hz-chip[aria-pressed="true"] { background: #f9e7ee; border-color: #d8a9be; color: #93516f; }
 .ct-sentence-topic .ct-quiz { padding-bottom: 22px; }
 .ct-sentence-topic .ct-context { margin: 24px 0 20px; border: 1px solid #efd6e0; background: #fff4f7; color: #97637f; border-radius: 14px; font-size: 22px; line-height: 2.2; }
 .ct-sentence-topic .ct-prompt { margin: 20px 0; font-size: 21px; text-align: center; line-height: 1.9; }
@@ -115,7 +110,6 @@
   .ct-sentence-topic .ct-built { font-size: 18px; }
   .ct-sentence-topic .ct-context { padding: 14px; font-size: 19px; }
   .ct-sentence-topic .ct-prompt { font-size: 18px; }
-  .ct-sentence-topic .ct-sentence-lessons .hz-chip { width: 100%; }
   .ct-sentence-topic .hz-actions button { white-space: normal; }
 }
 @media (max-width: 600px) {

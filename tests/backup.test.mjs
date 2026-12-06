@@ -13,7 +13,7 @@ import { hanziLessons } from '../src/hanzi-data.js';
 import { chineseTopics } from '../src/chinese-topics.js';
 import { mathTopics } from '../src/math-topics.js';
 import { phonicsLessons } from '../src/phonics-data.js';
-import { initializeRewards, grantRewards, equipReward } from '../src/rewards.js';
+import { initializeRewards, grantRewards, equipReward, rewardCatalog, rewardProgress } from '../src/rewards.js';
 import { basics } from '../src/data.js';
 
 function memoryStorage(entries = []) {
@@ -111,6 +111,82 @@ test('本机和备份共用四层结构，恢复学习进度、断点、草稿�
   assert.deepEqual(parseBackup(createBackup(loaded.state)).data, data);
   assert.equal(storage.values.size, 2);
   assert.equal(storage.getItem('unrelated-site-data'), '保留');
+});
+
+test('旧档武器进度可跨日累计，备份恢复后满十题发下一件', () => {
+  const state = defaultState();
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  initializeRewards(state, yesterday);
+  state.rewards.unlocks['world-wood-sword'] = yesterday.getTime();
+  state.rewards.weaponSteps = 4;
+  const storage = memoryStorage();
+  restoreBackup(storage, parseBackup(createBackup(state, yesterday)));
+  const { state: restored } = loadState(storage);
+  const bow = rewardCatalog.find(reward => reward.id === 'world-bow');
+  assert.deepEqual(rewardProgress(restored.rewards, bow), { value: 4, target: 10 });
+
+  const answer = index => ({ type: 'answer', question: { id: `weapon-answer-${index}` }, correct: true });
+  for (let index = 0; index < 5; index++) grantRewards(restored, answer(index), today);
+  grantRewards(restored, answer(4), today);
+  assert.equal(restored.rewards.unlocks[bow.id], undefined);
+  assert.equal(restored.rewards.weaponSteps, 9);
+
+  saveState(storage, restored);
+  const reloaded = loadState(storage);
+  assert.equal(reloaded.available, true);
+  const backup = parseBackup(createBackup(reloaded.state, today));
+  restoreBackup(storage, backup);
+  const { state: imported } = loadState(storage);
+  assert.equal(imported.rewards.weaponSteps, 9);
+  assert.ok(grantRewards(imported, answer(5), today).unlocked.includes(bow.id));
+  assert.equal(imported.rewards.weaponSteps, 0);
+  assert.equal(imported.rewards.unlocks['world-wood-sword'], yesterday.getTime());
+});
+
+test('武器每日上限随备份恢复，封顶后的答对题不计入次日武器进度', () => {
+  const state = defaultState();
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  initializeRewards(state, yesterday);
+  const weaponIds = rewardCatalog.filter(reward => reward.series === 'weapons').map(reward => reward.id);
+  const answer = index => ({ type: 'answer', question: { id: `weapon-answer-${index}` }, correct: true });
+
+  for (let index = 0; index < 99; index++) grantRewards(state, answer(index), yesterday);
+  assert.deepEqual(weaponIds.filter(id => state.rewards.unlocks[id]), weaponIds.slice(0, 5));
+  assert.equal(state.rewards.weaponSteps, 0);
+  assert.equal(state.rewards.totals.solved, 99);
+
+  const storage = memoryStorage();
+  restoreBackup(storage, parseBackup(createBackup(state, yesterday)));
+  const reloaded = loadState(storage);
+  assert.equal(reloaded.available, true);
+  const practice = (index, date) => grantRewards(reloaded.state, answer(index), date).unlocked.filter(id => weaponIds.includes(id));
+  assert.deepEqual(practice(99, yesterday), []);
+  assert.equal(reloaded.state.rewards.weaponSteps, 0);
+  assert.deepEqual(practice(99, today), []);
+  assert.equal(reloaded.state.rewards.weaponSteps, 0);
+  for (let index = 100; index < 109; index++) assert.deepEqual(practice(index, today), []);
+  assert.equal(reloaded.state.rewards.weaponSteps, 9);
+  assert.deepEqual(practice(109, today), weaponIds.slice(5, 6));
+});
+
+test('带有旧结转题数的备份仍可读取，答题按现行武器进度重新计算', () => {
+  const state = defaultState();
+  const today = new Date();
+  initializeRewards(state, today);
+  state.rewards.weaponSteps = 50;
+  const storage = memoryStorage();
+  restoreBackup(storage, parseBackup(createBackup(state, today)));
+  const loaded = loadState(storage);
+  assert.equal(loaded.available, true);
+  const sword = rewardCatalog.find(reward => reward.id === 'world-wood-sword');
+  assert.deepEqual(rewardProgress(loaded.state.rewards, sword), { value: 0, target: 10 });
+  const result = grantRewards(loaded.state, { type: 'answer', question: { id: 'new-weapon-answer' }, correct: true }, today);
+  assert.equal(result.unlocked.includes(sword.id), false);
+  assert.equal(loaded.state.rewards.weaponSteps, 1);
 });
 
 test('抽题状态可备份、恢复旧档并保留跳题后的断点', () => {

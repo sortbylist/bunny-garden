@@ -53,12 +53,21 @@ export function questionView(round, index) {
 }
 
 export function visitQuestion(round, index) {
-  if (round.finished || !Number.isInteger(index) || index < 0 || index >= round.questions.length) return;
+  if (round.finished || index === round.index || !Number.isInteger(index) || index < 0 || index >= round.questions.length) return;
   const destination = questionView(round, index);
   round.views ||= {};
   round.views[round.index] = { selected: round.selected, revealed: round.revealed };
   round.index = index;
   Object.assign(round, destination);
+}
+
+export function restoreQuestionViews(saved, questions, responses) {
+  return Object.fromEntries(questions.flatMap((question, index) => {
+    const view = saved?.[index];
+    if (!responses[index] || !view || !(view.selected === null || question.options.includes(view.selected))) return [];
+    const revealed = Boolean(view.revealed && (view.selected === null || view.selected === question.answer));
+    return [[index, { selected: view.selected, revealed }]];
+  }));
 }
 
 function choices(correct, pool) {
@@ -80,7 +89,8 @@ function wordQuestions(mode, wordScope) {
 }
 
 function soundQuestions(mode, group, includeInitials = false) {
-  const pool = basics.filter(item => (includeInitials || item.group !== 'initial') && (group === 'all' || item.group === group));
+  if (group === 'all') return groups.flatMap(entry => soundQuestions(mode, entry.id, includeInitials));
+  const pool = basics.filter(item => (includeInitials || item.group !== 'initial') && item.group === group);
   const unique = pool.filter((item, index) => pool.findIndex(other => other.sound === item.sound) === index);
   if (unique.length < 2) return [];
   return unique.map(item => {
@@ -109,7 +119,7 @@ export function questionPool(mode, { group = 'all', wordScope = 'all', confusion
   if (mode === 'listen' || mode === 'audio') return soundQuestions(mode, group);
   if (mode === 'section-practice') return soundQuestions('listen', group, true);
   if (mode === 'rules') return spellingRules.map(rule => ({ ...rule, kind: 'rules', id: `rule:${rule.id}`, audio: rule.word ? { word: rule.word } : { sound: rule.sound } }));
-  if (mode === 'confusing') return confusionSets[confusion].pairs.flatMap(pair => pair.map(sound => ({
+  if (mode === 'confusing') return (confusion === 'all' ? Object.values(confusionSets) : [confusionSets[confusion]]).flatMap(set => set.pairs).flatMap(pair => pair.map(sound => ({
     id: `confusing:${sound}`, kind: 'listen', prompt: '仔细听，选出这个音节', display: '',
     answer: marked(sound), options: shuffle(pair.map(marked)), audio: { sound },
     explanation: `听到的是 ${marked(sound)}。再把几个选项分别读一读，比比它们的不同。`,
@@ -121,7 +131,12 @@ export function questionPool(mode, { group = 'all', wordScope = 'all', confusion
     explanation: `${item.text}，读作 ${marked(item.sound)}。${['j', 'q', 'x'].includes(item.initial) && item.final.includes('ü') ? 'ü 与 j、q、x 相拼时省去两点。' : ''}${item.final.length > 1 && ['ua', 'uo', 'iong'].includes(item.final) ? '先读声母，再接介母，最后接韵母。' : ''}`,
     audio: { sound: item.sound }, parts: [item.initial, item.final],
   }));
-  if (mode === 'challenge') return ['listen', 'hanzi', 'pinyin', 'rules', 'blend'].flatMap(kind => questionPool(kind, { group, wordScope, confusion }));
+  if (mode === 'challenge') {
+    if (group !== 'all') return soundQuestions('listen', group, true);
+    const kinds = wordScope === 'all' ? ['hanzi', 'pinyin', 'rules', 'blend'] : ['hanzi', 'pinyin'];
+    const questions = kinds.flatMap(kind => questionPool(kind, { wordScope }));
+    return wordScope === 'all' ? [...soundQuestions('listen', 'all', true), ...questions] : questions;
+  }
   return [];
 }
 
@@ -132,7 +147,9 @@ export function createRound(mode, options, length) {
 }
 
 export function skipUnanswered(round) {
-  round.responses[round.index] ??= { answer: null, correct: false, skipped: true };
+  if (round.responses[round.index]) return;
+  round.responses[round.index] = { answer: null, correct: false, skipped: true };
+  round.revealed = true;
 }
 
 export function recordAnswer(round, answer) {
@@ -168,9 +185,9 @@ export function selectMatch(value, action, id) {
 
 export const defaultState = () => ({
   subject: 'chinese', collapsed: false, features: { chinese: 'pinyin' }, mode: 'sequence',
-  group: 'all', wordScope: 'all', confusion: 'retroflex', length: 10,
+  group: 'all', wordScope: 'all', confusion: 'retroflex', length: 10, matchLength: 5,
   seen: [], known: [], favorites: [], savedContent: [], mistakes: [], practiceCorrect: [], history: [], sessions: {},
   settings: { slow: false, showPinyin: true, effects: true, continuous: false, animations: true },
-  nickname: '小小探索家', navigationSelections: {}, rewards: null, farm: null,
+  nickname: '小小探索家', navigationSelections: {}, bookPages: {}, rewards: null, farm: null,
   tonePractice: false, modeGroups: {}, hanzi: null, topics: {}, phonics: phonicsDefaults(),
 });

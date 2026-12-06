@@ -112,8 +112,10 @@ test('答错重试可收获新题星，完成有效练习每日加星，错题�
     const question = questions[index];
     if (index === 0) await page.locator(`[data-action="answer"][data-value="${question.options.find(option => option !== question.answer)}"]`).click();
     await page.locator(`[data-action="answer"][data-value="${question.answer}"]`).click();
-    await page.locator('[data-action="next-question"]').click();
+    if (index < 4) await page.locator('[data-action="next-question"]').click();
   }
+  expect(await stars(page)).toBe('8');
+  await page.getByRole('button', { name: '查看本轮结果', exact: true }).click();
   expect(await stars(page)).toBe('8');
   await expect(page.locator('.my-menu [data-id="mistakes"]')).toHaveText('错题本（1）');
   await chooseMode(page, 'mistakes');
@@ -232,7 +234,7 @@ test('末项发奖和本节练习同时可见，减少动态效果生效，清�
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.locator('[data-action="map-group"][data-id="single"]').click();
-  await page.locator('.pinyin-map [data-index="5"]').click();
+  await page.locator('.learning-lesson-list [data-action="jump"][data-index="5"]').click();
   await page.locator('[data-action="known"]').click();
   await expect(page.locator('.card-navigation [data-action="pinyin-section-practice"]')).toBeVisible();
   await expect(page.locator('.reward-notice')).toContainText('出发小兔');

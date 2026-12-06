@@ -64,6 +64,25 @@ test('后鼻韵母的两种听辨方式使用 ong 的专用音频', () => {
   }
 });
 
+test('拼音练习的全部范围覆盖本玩法各分组的题目', () => {
+  const ids = questions => new Set(questions.map(question => question.id));
+  const listeningGroups = groups.filter(group => group.id !== 'initial');
+  for (const mode of ['listen', 'audio']) {
+    assert.deepEqual(ids(questionPool(mode)), ids(listeningGroups.flatMap(group => questionPool(mode, { group: group.id }))));
+  }
+  for (const mode of ['hanzi', 'pinyin']) {
+    assert.deepEqual(ids(questionPool(mode)), ids(['characters', 'words'].flatMap(wordScope => questionPool(mode, { wordScope }))));
+  }
+  assert.deepEqual(ids(questionPool('confusing', { confusion: 'all' })), ids(Object.keys(confusionSets).flatMap(confusion => questionPool('confusing', { confusion }))));
+
+  const challenge = ids(questionPool('challenge'));
+  const subgroups = [
+    ...groups.flatMap(group => questionPool('challenge', { group: group.id })),
+    ...['characters', 'words'].flatMap(wordScope => questionPool('challenge', { wordScope })),
+  ];
+  assert.ok(subgroups.every(question => challenge.has(question.id)));
+});
+
 test('首次答题统计不被重试和查看答案覆盖', () => {
   const round = createRound('rules', {}, 5);
   const question = round.questions[0];

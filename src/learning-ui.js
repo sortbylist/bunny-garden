@@ -1,6 +1,18 @@
 import { practiceLengths, practiceResults } from './chinese-practice.js';
 import { bunny, icon } from './icons.js';
 import { renderBookTabs } from './book-tabs.js';
+import { escapeText } from './chinese-reading.js';
+
+export function learningCardList(action, cards, { index, known, byIndex = false, renderText = (_, text) => escapeText(text), language = '' }) {
+  if (!cards.length) return '';
+  const buttons = cards.map((card, position) => {
+    const text = card.title ?? card.text;
+    const confirmed = known.includes(card.id);
+    const target = byIndex ? `data-index="${position}"` : `data-id="${escapeText(card.id)}"`;
+    return `<button type="button" class="hz-chip${learningTokenClass(text)}" data-action="${action}" ${target}${language ? ` lang="${language}"` : ''} aria-label="${escapeText(text)}"${confirmed ? ' aria-description="已自评"' : ''}${position === index ? ' aria-current="true"' : ''}>${renderText(card, text)}${confirmed ? ' <span aria-hidden="true">✓</span>' : ''}</button>`;
+  }).join('');
+  return `<section class="learning-lesson-map" aria-label="本节学习卡"><div class="section-title"><h2>${icon('grid')}本节学习卡</h2></div><div class="hz-item-list learning-lesson-list">${buttons}</div></section>`;
+}
 
 export function learningCardFooter(prefix, { known, category, index, total, hasPractice = true, knownLabel = '我认识啦', confirmedLabel = '已经认识啦 ✓' }) {
   return `<div class="hz-actions mastery-actions"><button type="button" data-action="${prefix}-known" class="soft-button mint" aria-pressed="${known}">${icon('check')}${known ? confirmedLabel : knownLabel}</button></div>
@@ -38,6 +50,14 @@ export function practiceReveal(action, disabled = false) {
   return `<button type="button" data-action="${action}" class="text-button" ${disabled ? 'disabled' : ''}>看答案</button>`;
 }
 
+export function practiceQuestionMap(action, current, responses) {
+  return `<div class="practice-question-map${action === 'ph-question' ? ' ph-question-map' : ''}" role="group" aria-label="本轮题目">${responses.map((response, index) => {
+    const status = !response ? '未作答' : response.skipped ? '已跳过' : response.correct ? '首次答对' : '首次答错';
+    const marker = !response ? '' : response.skipped ? ' —' : response.correct ? ' ✓' : ' ×';
+    return `<button type="button" class="practice-question-dot" data-action="${action}" data-index="${index}" aria-label="第 ${index + 1} 题，${status}" ${index === current ? 'aria-current="step"' : ''}>${index + 1}${marker}</button>`;
+  }).join('')}</div>`;
+}
+
 export function practiceLearningLink(action, id = '') {
   return `<button type="button" data-action="${action}" ${id ? `data-id="${id}"` : ''} class="text-button">回到学习</button>`;
 }
@@ -49,11 +69,12 @@ const resultArt = [
 ];
 const resultMessages = ['这一轮完成啦！', '认真练习的你，真棒！', '今天又向前走了一步！'];
 
-export function practiceResult({ feature, ids, responses, seed = 0, back, restart, note = '' }) {
+export function practiceResult({ feature, ids, responses, seed = 0, back, restart, note = '', reviewIds }) {
   const { total, correct, wrongIds, skipped } = practiceResults(ids, responses);
   const variant = Number.isFinite(seed) ? Math.floor(Math.abs(seed % 1) * 9) : 0;
   const title = skipped === total ? '这轮先到这里，下次再试试' : resultMessages[Math.floor(variant / 3)];
-  const review = wrongIds.length ? `<button type="button" data-action="review-round-errors" data-feature="${feature}" data-ids="${encodeURIComponent(JSON.stringify(wrongIds))}" class="outline-button">${icon('notebook')}复习本轮错题</button>` : '';
+  const errors = reviewIds ?? wrongIds;
+  const review = errors.length ? `<button type="button" data-action="review-round-errors" data-feature="${feature}" data-ids="${encodeURIComponent(JSON.stringify(errors))}" class="outline-button">${icon('notebook')}复习本轮错题</button>` : '';
   const again = `<button type="button" data-action="${restart.action}" ${restart.id ? `data-id="${restart.id}"` : ''} ${restart.disabled ? 'disabled' : ''} class="solid-button">${icon('refresh')}再练一轮</button>`;
   return `<section class="quiz-card result-card" aria-label="本轮练习结果">
     <div class="result-art" aria-hidden="true">${resultArt[variant % 3]()}</div><h3 data-activity-heading tabindex="-1">${title}</h3>

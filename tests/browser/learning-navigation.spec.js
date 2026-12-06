@@ -37,15 +37,15 @@ test(`${mode} 自评后前进，末项提供本节练习`, async ({ page }) => {
     state = await stored(page);
     expect(state.favorites).toContain(ids[1]);
     expect(state.sessions[sessionKey].index).toBe(2);
-    await page.locator('.pinyin-map [data-action="jump"][data-index="5"]').click();
+    await page.locator('.learning-lesson-list [data-action="jump"][data-index="5"]').click();
     await page.locator('[data-action="known"]').click();
     await page.reload();
     state = await stored(page);
     expect(state.known).toContain(ids[5]);
     expect(state.sessions[sessionKey].index).toBe(5);
     await page.locator('.card-navigation [data-action="pinyin-section-practice"]').click();
+    await expect.poll(async () => (await stored(page)).mode).toBe('section-practice');
     state = await stored(page);
-    expect(state.mode).toBe('section-practice');
     expect(state.group).toBe('single');
     const round = state.sessions['section-practice:single:all:retroflex:10'];
     expect(round.questions.every(question => question.itemId.startsWith('single-'))).toBe(true);
@@ -55,7 +55,7 @@ test(`${mode} 自评后前进，末项提供本节练习`, async ({ page }) => {
 test('最后一项标记还要练时保留学习位置和练习入口', async ({ page }) => {
   await page.goto('/');
   await page.locator('[data-action="map-group"][data-id="whole"]').click();
-  await page.locator('.pinyin-map [data-action="jump"][data-index="15"]').click();
+  await page.locator('.learning-lesson-list [data-action="jump"][data-index="15"]').click();
   await page.locator('[data-action="practice-later"]').click();
   await expect(page.locator('.card-navigation [data-action="pinyin-section-practice"]')).toBeVisible();
   expect((await stored(page)).favorites).toContain('whole-ying');
@@ -73,14 +73,14 @@ test('地图保留分组列表，点击分组保持玩法且不再重复显示�
   expect((await stored(page)).mode).toBe('sequence');
   await page.locator('.learning-map [data-id="single"]').click();
   await expect(page.locator('.learning-map [data-action="map-group"]')).toHaveCount(7);
-  await page.locator('.pinyin-map [data-index="5"]').click();
+  await page.locator('.learning-lesson-list [data-action="jump"][data-index="5"]').click();
   await choosePinyinCategory(page, 'initial');
   expect((await stored(page)).mode).toBe('sequence');
   await chooseMode(page, 'hanzi');
   await expect(page.locator('.learning-map [data-action="map-group"]')).toHaveCount(0);
   await page.locator('.learning-map [data-action="map-word-scope"][data-id="words"]').click();
   await expect(page.locator('[data-setting="wordScope"]')).toHaveCount(0);
-  await expect(page.locator('.learning-map .stop-info b')).toHaveText(['字词一起练', '常见单字', '双字词语']);
+  await expect(page.locator('.learning-map .stop-info b')).toHaveText(['全部', '常见单字', '双字词语']);
   await expect(page.locator('.learning-map [data-id="words"]')).toHaveAttribute('aria-current', 'true');
   const state = await stored(page);
   expect(state.mode).toBe('hanzi');
@@ -88,7 +88,7 @@ test('地图保留分组列表，点击分组保持玩法且不再重复显示�
   expect(round.index).toBe(0);
   expect(round.questions.every(question => question.itemId.startsWith('word-'))).toBe(true);
   await page.locator('[data-action="map-word-scope"][data-id="characters"]').click();
-  await expect(page.locator('.learning-map .stop-info b')).toHaveText(['字词一起练', '常见单字', '双字词语']);
+  await expect(page.locator('.learning-map .stop-info b')).toHaveText(['全部', '常见单字', '双字词语']);
   await expect(page.locator('.learning-map [data-id="characters"]')).toHaveAttribute('aria-current', 'true');
   await page.locator('.learning-map [data-id="all"]').click();
   await expect(page.locator('[data-action="map-word-scope"][aria-current]')).toHaveAttribute('data-id', 'all');
@@ -105,6 +105,9 @@ test('各玩法只在地图切换分组，选择后列表保持不变', async ({
       continue;
     }
     const names = options.map(option => option.name);
+    expect(names[0]).toMatch(/^全部/);
+    const mapName = ['sequence', 'random'].includes(mode) ? '学习小地图' : '练习小地图';
+    await expect(page.getByRole('region', { name: mapName })).toBeVisible();
     await expect(page.locator('.learning-map .stop-info b')).toHaveText(names);
     for (const option of options) {
       await page.locator(`.learning-map [data-action="${option.action}"][data-id="${option.id}"]`).click();

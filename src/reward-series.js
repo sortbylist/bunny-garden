@@ -36,10 +36,38 @@ const materials = { wood: '木', stone: '石', copper: '铜', iron: '铁', gold:
 const equipment = { sword: '剑', spear: '矛', axe: '斧', bow: '弓', crossbow: '弩', trident: '三叉戟', mace: '重锤', pickaxe: '镐' };
 const weaponActions = { sword: 'sweep', spear: 'thrust', bow: 'draw', crossbow: 'draw', trident: 'return', mace: 'smash', pickaxe: 'mine' };
 
+export const weaponQuestionsPerReward = 10;
+export const dailySeriesRewardLimit = 5;
+export const effectivePracticeAnswers = 5;
+export const pairsPerMatchQuestion = 4;
+export const effectivePracticeRule = `完成一轮且实际作答至少 ${effectivePracticeAnswers} 题，系统自动结算。答错也算作答，跳过不算。`;
+
 export const rewardSeries = {
-  animals: { name: '动物与伙伴', rule: '每完成一次小节达标练习，获得下一件。已学小节也能复习，同一小节每天计一次。' },
-  monsters: { name: '怪物与亡灵', rule: '每完成一个有效练习日，获得下一件。练习日可以分开累计。' },
-  weapons: { name: '武器', rule: '每累计答对 5 道符合条件的题，获得下一件。' },
+  animals: {
+    name: '动物与伙伴',
+    rule: `每完成一次小节达标练习，获得下一件。每天最多发 ${dailySeriesRewardLimit} 件。`,
+    paragraphs: [
+      '一轮普通练习中，本小节至少有 5 道不同的题，首次答对率达到 80%，结算时获得下一件。题库不足 5 道时按全部题目计算，所需答对题数向上取整。',
+      '跳过、看答案和当轮重试都不算首次答对。可以直接参加练习。综合练习按小节分别判定。',
+      `按本机日期计算，同一小节每天计一次，每天最多发 ${dailySeriesRewardLimit} 件。达到上限后的达标次数不会结转。`,
+    ],
+  },
+  monsters: {
+    name: '怪物与亡灵',
+    rule: '每天第一次完成有效练习时，获得下一件。',
+    paragraphs: [
+      effectivePracticeRule,
+      '每天第一次完成有效练习时，同时获得下一件怪物与亡灵和 3 颗成长星。按本机日期计算，同一天跨学科只计一次，练习日可以间隔。',
+    ],
+  },
+  weapons: {
+    name: '武器',
+    rule: `每累计答对 ${weaponQuestionsPerReward} 道符合条件的题，获得下一件。每天最多发 ${dailySeriesRewardLimit} 件。`,
+    paragraphs: [
+      `三科一起累计。最近 90 天内已答对过的同一道题不重复计入。重试答对可以计入，答错或跳过不计入。累计满 ${weaponQuestionsPerReward} 道时立即发下一件。`,
+      `按本机日期计算，每天最多发 ${dailySeriesRewardLimit} 件。未满 ${weaponQuestionsPerReward} 道的进度可以跨天累计。达到当天上限后，多答对的题不会计入武器进度。`,
+    ],
+  },
 };
 
 const creature = (series, [key, name, motion]) => ({

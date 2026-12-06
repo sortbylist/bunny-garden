@@ -3,6 +3,8 @@ import { defaultState } from '../../src/engine.js';
 import { initializeRewards, grantRewards } from '../../src/rewards.js';
 import { rewardTopics } from '../../src/reward-curriculum.js';
 import { phonicsQuestionById } from '../../src/phonics-engine.js';
+import { mathTopics } from '../../src/math-topics.js';
+import { advanceTopic, answerTopic, startTopicRound, topicDefaults } from '../../src/chinese-engine.js';
 import { openMyMenu, selectTopic, seedStoredState as seed, setRoundLength, stored } from './helpers.js';
 
 function fresh() { const state = defaultState(); initializeRewards(state); return state; }
@@ -17,7 +19,7 @@ test('收藏总则、分类和特例帮助支持摘要、全文、返回焦点�
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
   await expect(page.locator('.reward-card')).toHaveCount(206);
-  const general = page.getByRole('button', { name: '查看收藏规则', exact: true });
+  const general = page.getByRole('button', { name: '查看收藏册规则', exact: true });
   await general.hover();
   await expect(page.locator('#reward-help-all')).toBeVisible();
   await expect(page.locator('#reward-help-all')).toContainText('点击查看完整说明。');
@@ -26,9 +28,11 @@ test('收藏总则、分类和特例帮助支持摘要、全文、返回焦点�
   await general.click();
   await expect(page.locator('.reward-help-content')).toContainText('最近90天');
   expect(await page.locator('.reward-help-tooltip:popover-open').count()).toBe(0);
-  for (const category of ['sticker', 'badge', 'medal', 'decoration']) {
+  for (const category of ['sticker', 'badge', 'medal', 'decoration', 'animals', 'monsters', 'weapons']) {
     const categoryButton = page.locator(`.reward-help-links [data-id="${category}"]`);
+    const title = await categoryButton.textContent();
     await categoryButton.click();
+    await expect(page.getByRole('dialog')).toHaveAccessibleName(title.trim());
     await expect(page.getByRole('button', { name: '返回上一级规则', exact: true })).toBeVisible();
     await page.getByRole('button', { name: '返回上一级规则', exact: true }).click();
     await expect(page.locator('.reward-help-content')).toContainText('最近90天');
@@ -327,7 +331,7 @@ test('金牌居中颁奖、主动收下后继续队列，支持手机与减少�
   expect((await stored(page)).rewards.pending).toEqual(['garden-golden-flower']);
 });
 
-test('数学普通本节练习自动判定完成，刷新后保留小节成果', async ({ page }) => {
+test('数学练习在最后一题作答时结算，查看结果和刷新不重复发奖', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '数学', exact: true }).click();
   await selectTopic(page, '数的认识', 'math');
@@ -340,16 +344,51 @@ test('数学普通本节练习自动判定完成，刷新后保留小节成果',
   const questions = (await stored(page)).topics['math-numbers'].round.questions;
   expect(questions).toHaveLength(10);
   for (const [index, question] of questions.entries()) {
-    if (index === 0) await page.getByRole('button', { name: question.options.find(option => option !== question.answer), exact: true }).click();
-    await page.getByRole('button', { name: question.answer, exact: true }).click();
-    await page.locator('[data-action="ct-advance"]').click();
+    if (index === questions.length - 1) await page.getByRole('button', { name: question.options.find(option => option !== question.answer), exact: true }).click();
+    else await page.getByRole('button', { name: question.answer, exact: true }).click();
+    if (index < questions.length - 1) await page.locator('[data-action="ct-advance"]').click();
   }
+  const beforeResults = (await stored(page)).rewards;
+  expect(beforeResults.weaponSteps).toBe(9);
+  expect(beforeResults.unlocks['world-chicken']).toBeTruthy();
+  expect(beforeResults.unlocks['world-slime']).toBeTruthy();
+  expect(beforeResults.mastery[sectionId].correctIds).toHaveLength(9);
+  await page.reload();
+  const last = questions.at(-1);
+  await page.getByRole('button', { name: last.answer, exact: true }).click();
+  expect((await stored(page)).rewards.unlocks['world-wood-sword']).toBeTruthy();
+  await page.getByRole('button', { name: '查看本轮结果', exact: true }).click();
   await expect(page.locator('.section-reward-panel')).toHaveCount(0);
   const saved = await stored(page);
+  expect(saved.rewards.unlocks['world-chicken']).toBeTruthy();
+  expect(saved.rewards.unlocks['world-slime']).toBeTruthy();
   expect(saved.rewards.mastery[sectionId].correctIds).toHaveLength(9);
+  expect(saved.rewards.events.filter(event => event.kind === 'section')).toHaveLength(1);
+  expect(saved.rewards.events.filter(event => event.kind === 'daily')).toHaveLength(1);
   expect(saved.rewards.unlocks['sections-1']).toBeTruthy();
   await page.reload();
   expect((await stored(page)).rewards.mastery[sectionId].correctIds).toHaveLength(9);
+});
+
+test('旧档已答最后一题的练习恢复时自动结算', async ({ page }) => {
+  const state = fresh();
+  const topic = mathTopics.find(item => item.id === 'math-addition');
+  state.subject = 'math';
+  state.features.math = topic.id;
+  const progress = state.topics[topic.id] = topicDefaults(topic);
+  startTopicRound(topic, progress, 'carry');
+  for (const [index, question] of progress.round.questions.entries()) {
+    answerTopic(progress, question.answer);
+    if (index < progress.round.questions.length - 1) advanceTopic(topic, progress);
+  }
+  await seed(page, state);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: '查看本轮结果', exact: true })).toBeVisible();
+  expect((await stored(page)).rewards.unlocks['world-chicken']).toBeTruthy();
+  await page.reload();
+  const restored = await stored(page);
+  expect(restored.rewards.events.filter(event => event.kind === 'section')).toHaveLength(1);
+  expect(restored.history.filter(entry => entry.topicId === topic.id)).toHaveLength(1);
 });
 
 test('英语认读与五题达标接入统一奖励，科目间共享每日星星', async ({ page }) => {
@@ -368,10 +407,12 @@ test('英语认读与五题达标接入统一奖励，科目间共享每日星�
       await page.locator('#ph-spelling-input').fill(question.answer);
       await page.locator('#ph-spelling-form button[type="submit"]').click();
     } else await page.locator(`[data-action="ph-answer"][data-value=${JSON.stringify(question.answer)}]`).click();
-    await page.locator('[data-action="ph-next-question"]').click();
+    if (index < 4) await page.locator('[data-action="ph-next-question"]').click();
   }
   const saved = await stored(page);
   expect(saved.rewards.mastery['english/lesson-1'].correctIds).toHaveLength(5);
   expect(saved.rewards.events.filter(event => event.kind === 'daily')).toHaveLength(1);
   expect(saved.rewards.events.filter(event => event.kind === 'solve' && event.id.startsWith('solve:english:'))).toHaveLength(5);
+  await page.getByRole('button', { name: '查看本轮结果', exact: true }).click();
+  expect((await stored(page)).rewards.events.filter(event => event.kind === 'daily')).toHaveLength(1);
 });

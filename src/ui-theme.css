@@ -115,9 +115,6 @@
 .hanzi-page .study-card > .hz-demo {
   margin-top: 32px;
 }
-.learning-lesson-map .hz-item-list {
-  margin-bottom: 0;
-}
 .result-card > .bunny-scene {
   display: block;
   width: min(240px, 100%);
@@ -251,7 +248,7 @@
   color: var(--ui-warning-text);
 }
 .answer-feedback,
-.phonics-page .answer-feedback {
+.answer-feedback[role="status"] {
   display: block;
   min-height: 64px;
   margin-top: 22px;
@@ -270,23 +267,21 @@
 }
 .answer-feedback strong,
 .answer-feedback p,
-.chinese-topic .answer-feedback p,
-.hanzi-page .answer-feedback p,
-.phonics-page .answer-feedback p {
+.answer-feedback[role="status"] :is(strong, p) {
   font-size: 14px;
   line-height: 1.9;
 }
-.answer-feedback p {
+.answer-feedback[role="status"] p {
   margin: 6px 0 0;
 }
 .answer-feedback.success,
-.phonics-page .answer-feedback.success {
+.answer-feedback[role="status"].success {
   background: var(--ui-success-background);
   color: var(--ui-success-text);
 }
 .answer-feedback.warning,
 .answer-feedback.retry,
-.phonics-page .answer-feedback.warning {
+.answer-feedback[role="status"]:is(.warning, .retry) {
   background: var(--ui-warning-background);
   color: var(--ui-warning-text);
 }

@@ -5,10 +5,12 @@ for (const width of [320, 390, 440, 480, 760, 820, 1030, 1100, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await page.locator('[data-action="map-group"][data-id="all"]').click();
-    await expect(page.getByRole('button', { name: '学习 yuan', exact: true })).toBeVisible();
+    const list = page.getByRole('region', { name: '本节学习卡' });
+    const yuan = list.getByRole('button', { name: 'yuan', exact: true });
+    await expect(yuan).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
 
-    const invalidTiles = await page.locator('.letter-tile').evaluateAll(tiles => tiles.flatMap(tile => {
+    const invalidTiles = await list.getByRole('button').evaluateAll(tiles => tiles.flatMap(tile => {
       const text = tile.firstChild;
       const range = document.createRange();
       range.selectNodeContents(text);
@@ -23,12 +25,13 @@ for (const width of [320, 390, 440, 480, 760, 820, 1030, 1100, 1440]) {
     }));
 
     if (width === 390) {
-      await page.locator('.pinyin-map').screenshot({ path: testInfo.outputPath('pinyin-map.png') });
+      await list.screenshot({ path: testInfo.outputPath('pinyin-map.png') });
     }
     expect(invalidTiles).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole('button', { name: '学习 yuan', exact: true }).click();
+    await yuan.click();
     await expect(page.locator('.pinyin-display')).toHaveText('yuan');
-    await expect(page.getByRole('button', { name: '学习 yuan', exact: true })).toHaveAttribute('aria-current', 'true');
+    await expect(yuan).toHaveAttribute('aria-current', 'true');
+    await expect(yuan).toBeInViewport();
   });
 }

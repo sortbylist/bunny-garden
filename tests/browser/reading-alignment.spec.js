@@ -59,7 +59,7 @@ test('词语搭配卡片仅在当前行有拼音时统一留高，换行和开�
   await page.goto('/');
   await selectTopic(page, '词语搭配与辨析');
   await page.evaluate(() => document.fonts.ready);
-  const cards = page.locator('.ct-lesson-list .hz-chip');
+  const cards = page.locator('.learning-lesson-list .hz-chip');
   for (const width of [390, 820, 1440, 320, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -67,7 +67,7 @@ test('词语搭配卡片仅在当前行有拼音时统一留高，换行和开�
     expect(enabled.some(card => card.ruby)).toBe(true);
     expect(enabled.some(card => !card.reserved)).toBe(true);
     await cards.filter({ has: page.locator('ruby') }).first().scrollIntoViewIfNeeded();
-    await page.locator('.ct-lesson-list').screenshot({ path: testInfo.outputPath(`reading-${width}.png`) });
+    await page.locator('.learning-lesson-list').screenshot({ path: testInfo.outputPath(`reading-${width}.png`) });
     await setLearningPreference(page, 'showPinyin', false);
     const disabled = await expectReadingRows(cards);
     for (const [index, card] of disabled.entries()) {

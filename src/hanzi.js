@@ -1,10 +1,12 @@
 import './hanzi.css';
 import { hanziCategories, hanziLessons, hanziQuestions, strokes } from './hanzi-data.js';
-import { startHanziRound, answerHanzi, advanceHanziRound } from './hanzi-engine.js';
-import { grantRewards } from './rewards.js';
+import { startHanziRound, answerHanzi, advanceHanziRound, settleHanziRound } from './hanzi-engine.js';
+import { visitQuestion } from './engine.js';
+import { nextSequentialQuestion } from './chinese-practice.js';
+import { grantRewards, grantSequentialPractice, mergeRewardResults } from './rewards.js';
 import { readingText } from './chinese-reading.js';
 import { icon } from './icons.js';
-import { learningAnswerLabel, learningBook, learningCardFooter, learningPosition, learningTokenClass, learningTools, practiceLearningLink, practiceNext, practiceResult, practiceReveal } from './learning-ui.js';
+import { learningAnswerLabel, learningBook, learningCardFooter, learningCardList, learningPosition, learningTokenClass, learningTools, practiceLearningLink, practiceNext, practiceQuestionMap, practiceResult, practiceReveal } from './learning-ui.js';
 import { renderCurriculum } from './navigation.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -53,7 +55,7 @@ export function hanziLearningCard(state) {
     <div class="card-topline"><h2 class="category-badge" data-activity-heading tabindex="-1">${icon(category.icon)}学习 · ${category.name}</h2>${learningPosition(index, items.length)}${state.cardFavorite('lesson', lesson.id)}</div>
     ${lessonContent(state, lesson)}
     ${state.preview ? '' : learningCardFooter('hz', { known: state.known.includes(lesson.id), category: state.category, index, total: items.length, hasPractice: hanziQuestions.some(question => question.category === state.category) })}
-  </section>${state.preview ? '' : `<section class="pinyin-map ct-sentence-lessons learning-lesson-map" aria-label="本节学习卡"><div class="section-title"><h2>${icon('grid')}本节学习卡</h2><span>每一张都可以直接开始</span></div><div class="hz-item-list" aria-label="选择学习内容">${items.map(item => control('lesson', `${escape(item.title)}${state.known.includes(item.id) ? ' ✓' : ''}`, `data-id="${item.id}" aria-pressed="${item.id === lesson.id}"`, `hz-chip${learningTokenClass(item.title)}`)).join('')}</div></section>`}`;
+  </section>${state.preview ? '' : learningCardList('hz-lesson', items, { index, known: state.known })}`;
 }
 
 export function hanziQuizCard(state) {
@@ -76,7 +78,7 @@ export function hanziQuizCard(state) {
     ${sample ? writingGrid([sample], 1, '待辨认的笔画，请观察形状') : `<div class="hz-question-character">${question.display}</div>`}
     <div class="hz-options answer-grid">${question.options.map((option, index) => control('answer', learningAnswerLabel(index, read(option)), `data-value="${escape(option)}" aria-label="${escape(option)}" ${round.revealed || state.passive ? 'disabled' : ''}`, `hz-option answer-option${learningTokenClass(option)} ${round.revealed && option === question.answer ? 'is-correct correct-answer' : round.selected === option ? 'is-wrong wrong-answer' : ''}`)).join('')}</div>
     <div class="hz-feedback answer-feedback ${round.revealed && round.selected === question.answer ? 'success' : round.revealed || response ? 'warning' : ''}" role="status">${round.revealed ? `<strong>${round.selected === question.answer ? '答对啦！' : '先认识答案，再来练一练。'}</strong><p>${read(question.explanation)}</p>` : response ? '<strong>再试一次，你可以的。</strong><p>也可以先看答案，再回到学习卡观察。</p>' : '仔细观察，选一个答案。'}</div>
-    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${practiceLearningLink('hz-learn')}${round.revealed ? '' : practiceReveal('hz-skip')}${practiceNext('hz-advance', { last: round.index === round.questions.length - 1, ready: round.revealed || response })}</div>`}
+    ${state.preview ? state.reviewFooter?.() || '' : `<div class="hz-actions quiz-actions">${practiceLearningLink('hz-learn')}${round.revealed ? '' : practiceReveal('hz-skip')}${practiceNext('hz-advance', { last: nextSequentialQuestion(round) < 0, ready: round.revealed || response })}</div>${practiceQuestionMap('hz-question', round.index, round.questions.map((_, index) => round.responses[index]))}`}
   </section>`;
 }
 
@@ -107,6 +109,7 @@ export function handleHanziAction(root, action, data) {
     state.lessonId = hanziLessons.find(item => item.category === data.id).id;
     state.strokeStep = 0;
     state.view = 'learn';
+    if (root.bookPages[`hanzi-structure/${data.id}`] === 'practice') startHanziRound(state, data.id, state.practiceLength, false);
   }
   if (action === 'hz-lesson') {
     const next = hanziLessons.find(item => item.id === data.id && item.category === state.category);
@@ -129,19 +132,17 @@ export function handleHanziAction(root, action, data) {
   if (action === 'hz-page' && data.id === 'practice') startHanziRound(state, data.category, state.practiceLength, false);
   if (action === 'hz-start') startHanziRound(state, data.id, state.practiceLength, state.view === 'quiz' && state.round.scope === data.id && state.round.finished);
   if (action === 'hz-learn') state.view = 'learn';
+  if (action === 'hz-question' && state.view === 'quiz') visitQuestion(state.round, Number(data.index));
+  let history;
   if (['hz-answer', 'hz-skip'].includes(action)) {
     const result = answerHanzi(state, action === 'hz-skip' ? null : data.value);
     if (result) {
       outcome.correct = result.correct;
       outcome.reward = grantRewards(root, { type: 'answer', ...result });
+      history = settleHanziRound(state.round);
     }
   }
-  if (action === 'hz-advance') {
-    const history = advanceHanziRound(state);
-    if (history) {
-      root.history.push(history);
-      outcome.reward = grantRewards(root, { type: 'round', topicId: 'hanzi-structure', questions: state.round.questions, responses: state.round.responses, mode: 'hanzi-structure', name: history.name, total: history.total, answered: state.round.responses.filter(response => response && !response.skipped).length });
-    }
-  }
+  if (action === 'hz-advance') history = advanceHanziRound(state);
+  if (history) outcome.reward = mergeRewardResults(outcome.reward, grantSequentialPractice(root, state.round, history));
   return outcome;
 }

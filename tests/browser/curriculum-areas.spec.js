@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { choosePinyinCategory, selectPhonicsLesson, selectTopic, setLearningPreference, setRoundLength, stored } from './helpers.js';
+import { chooseLearningCategory, choosePinyinCategory, selectPhonicsLesson, selectTopic, setLearningPreference, setRoundLength, startCombinedPractice, stored } from './helpers.js';
 
 test('分类栏自动换行，目录可搜索并直接进入综合练习', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -62,6 +62,76 @@ test('本节标签支持键盘切换，题量切换与刷新保留分类轮次',
   await page.getByRole('button', { name: '查字小实验', exact: true }).click();
   await expect(book.getByRole('tab')).toHaveText('学习');
   await expect(book.getByRole('tab', { name: '学习', selected: true })).toBeVisible();
+});
+
+test('各分类分别记住页签并恢复各自的练习进度', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.locator('.subjects [data-id="math"]').click();
+  await selectTopic(page, '加减法', 'math');
+  const book = page.locator('.learning-book');
+  const learn = book.getByRole('tab', { name: '学习', exact: true });
+  const practice = book.getByRole('tab', { name: '练习', exact: true });
+  await chooseLearningCategory(page, 'ct', 'mental');
+  await expect(learn).toHaveAttribute('aria-selected', 'true');
+  await practice.click();
+  await page.locator('[data-action="ct-skip"]').click();
+  await page.locator('[data-action="ct-advance"]').click();
+  const original = (await stored(page)).topics['math-addition'].round;
+  await chooseLearningCategory(page, 'ct', 'plain');
+  await expect(book).toHaveAttribute('data-category', 'plain');
+  await expect(learn).toHaveAttribute('aria-selected', 'true');
+  await practice.click();
+  await startCombinedPractice(page);
+  await expect(book.getByRole('tab')).toHaveText('练习');
+  await page.reload();
+  await chooseLearningCategory(page, 'ct', 'mental');
+  await expect(practice).toHaveAttribute('aria-selected', 'true');
+  expect((await stored(page)).topics['math-addition'].round).toEqual(original);
+  await learn.click();
+  await chooseLearningCategory(page, 'ct', 'plain');
+  await expect(practice).toHaveAttribute('aria-selected', 'true');
+  await chooseLearningCategory(page, 'ct', 'mental');
+  await expect(learn).toHaveAttribute('aria-selected', 'true');
+});
+
+test('拼音、汉字和自然拼读各小节分别记住页签', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const book = page.locator('.learning-book');
+  const learn = book.getByRole('tab', { name: '学习', exact: true });
+  const practice = book.getByRole('tab', { name: '练习', exact: true });
+  await choosePinyinCategory(page, 'initial');
+  await practice.click();
+  await choosePinyinCategory(page, 'tones');
+  await expect(book).toHaveAttribute('data-category', 'tones');
+  await expect(learn).toHaveAttribute('aria-selected', 'true');
+  await practice.click();
+  await expect(practice).toHaveAttribute('aria-selected', 'true');
+  await choosePinyinCategory(page, 'single');
+  await expect(book).toHaveAttribute('data-category', 'single');
+  await expect(learn).toHaveAttribute('aria-selected', 'true');
+  await choosePinyinCategory(page, 'tones');
+  await expect(practice).toHaveAttribute('aria-selected', 'true');
+  await choosePinyinCategory(page, 'initial');
+  await expect(practice).toHaveAttribute('aria-selected', 'true');
+  await selectTopic(page, '汉字笔画与结构');
+  await chooseLearningCategory(page, 'hz', 'radicals');
+  await expect(learn).toHaveAttribute('aria-selected', 'true');
+  await practice.click();
+  await chooseLearningCategory(page, 'hz', 'strokes');
+  await expect(learn).toHaveAttribute('aria-selected', 'true');
+  await chooseLearningCategory(page, 'hz', 'radicals');
+  await expect(practice).toHaveAttribute('aria-selected', 'true');
+  await page.locator('.subjects [data-id="english"]').click();
+  await selectPhonicsLesson(page, 'lesson-2');
+  await expect(book).toHaveAttribute('data-category', 'lesson-2');
+  await expect(learn).toHaveAttribute('aria-selected', 'true');
+  await practice.click();
+  await selectPhonicsLesson(page, 'lesson-3');
+  await expect(learn).toHaveAttribute('aria-selected', 'true');
+  await selectPhonicsLesson(page, 'lesson-2');
+  await expect(practice).toHaveAttribute('aria-selected', 'true');
 });
 
 test('拼音下拉选学习分类，独立练习显示单标签', async ({ page }) => {
@@ -218,11 +288,20 @@ test('自然拼读顶部和小地图同步选课，专项显示单个练习标�
   const book = page.locator('.learning-book');
   await expect(summary).toContainText('第 1 课');
   await expect(map).toBeVisible();
-  await expect(map.locator('.ph-lesson')).toHaveCount(48);
+  await expect(map.locator('.ph-lesson')).toHaveCount(49);
+  const all = map.getByRole('button', { name: '全部拼读', exact: true });
+  await expect(map.getByRole('button').filter({ visible: true }).first()).toHaveText('全部拼读');
+  await all.click();
+  await expect(summary).toHaveText('全部拼读');
+  const allWords = (await stored(page)).phonics.positions['learn:all:lesson-1'].ids;
+  expect(allWords.length).toBeGreaterThan(48);
+  await page.reload();
+  await expect(all).toHaveAttribute('aria-current', 'step');
   await selectPhonicsLesson(page, 'lesson-4');
   await expect(map.locator('[aria-current="step"]')).toHaveAttribute('data-id', 'lesson-4');
   await book.getByRole('tab', { name: '练习', exact: true }).click();
   await expect(book.locator('.ph-quiz')).toBeVisible();
+  await expect(map).toHaveCount(0);
   const round = (await stored(page)).phonics.sessions['mixed:lesson:lesson-4:10'];
   expect(round.ids).toHaveLength(10);
   expect(round.ids).toContain('rule-4');
@@ -231,9 +310,12 @@ test('自然拼读顶部和小地图同步选课，专项显示单个练习标�
   await navigation.getByRole('group', { name: '课程分类' }).getByRole('button', { name: '综合练习' }).click();
   expect((await stored(page)).phonics.scope).toBe('all');
   await expect(book.getByRole('tab')).toHaveText('练习');
-  await map.locator('[data-id="lesson-4"]').click();
-  await expect(book.getByRole('tab', { name: '学习', selected: true })).toBeVisible();
+  await expect(map).toHaveCount(0);
+  await selectPhonicsLesson(page, 'lesson-4');
+  await expect(book.getByRole('tab', { name: '练习', selected: true })).toBeVisible();
+  expect((await stored(page)).phonics.sessions['mixed:lesson:lesson-4:10']).toEqual(round);
   await expect(summary).toContainText('第 4 课');
+  await book.getByRole('tab', { name: '学习', exact: true }).click();
   await page.setViewportSize({ width: 320, height: 700 });
   await expect(map.locator('.ph-course-list')).toBeHidden();
   await map.getByRole('button', { name: '学习小地图' }).click();

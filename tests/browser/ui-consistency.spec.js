@@ -6,6 +6,11 @@ const frame = locator => locator.evaluate(element => {
   return Object.fromEntries(['backgroundColor', 'border', 'borderRadius', 'boxShadow'].map(property => [property, style[property]]));
 });
 
+const feedbackStyle = locator => locator.evaluate(element => {
+  const style = getComputedStyle(element);
+  return Object.fromEntries(['backgroundColor', 'color', 'border', 'borderRadius', 'padding', 'minHeight', 'fontSize', 'lineHeight'].map(property => [property, style[property]]));
+});
+
 async function chooseSubject(page, subject) {
   if (await page.locator('.mobile-toggle').isVisible()) await page.locator('.mobile-toggle').click();
   await page.locator(`.subjects [data-id="${subject}"]`).click();
@@ -19,18 +24,38 @@ for (const width of [1440, 1050, 1000, 820, 390, 320]) {
     const reference = await frame(page.locator('.study-card'));
     const columns = async selector => page.locator(selector).evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length);
     const expectedColumns = width > 1000 ? 2 : 1;
+    const cardList = page.getByRole('region', { name: '本节学习卡' });
+    const selectedCard = cardList.locator('[aria-current="true"]');
+    await selectTopic(page, '词语积累与分类');
+    const selectedFrame = await frame(selectedCard);
+    const cardSize = width <= 600 ? '16px' : '18px';
+    const expectCardList = async label => {
+      await expect(cardList.getByRole('heading', { name: '本节学习卡' }), label).toBeVisible();
+      await expect(selectedCard, label).toHaveCount(1);
+      await expect(selectedCard, label).toHaveCSS('font-size', cardSize);
+      expect(await frame(selectedCard), label).toEqual(selectedFrame);
+      if (width <= 440) {
+        const widthDifference = await selectedCard.evaluate(button => {
+          const list = button.parentElement;
+          const style = getComputedStyle(list);
+          return button.getBoundingClientRect().width - (list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+        });
+        expect(Math.abs(widthDifference), label).toBeLessThan(1);
+      }
+    };
     for (const [subject, topic, selector] of [
-      ['chinese', '汉字笔画与结构', '.hanzi-page'],
-      ['chinese', '查字典', '.chinese-topic'],
-      ['chinese', '句式积累与仿写', '.chinese-topic'],
-      ['math', '数的认识', '.chinese-topic'],
+      ['chinese', '拼音学习', '.learning-layout'],
+      ['chinese', '汉字笔画与结构', '.hanzi-page .learning-layout'],
+      ['chinese', '查字典', '.chinese-topic .learning-layout'],
+      ['chinese', '句式积累与仿写', '.chinese-topic .learning-layout'],
+      ['math', '数的认识', '.chinese-topic .learning-layout'],
     ]) {
       if (subject === 'math') await chooseSubject(page, subject);
       await selectTopic(page, topic, subject);
       expect(await frame(page.locator(`${selector} .study-card`)), topic).toEqual(reference);
-      expect(await columns(`${selector} .learning-layout`), topic).toBe(expectedColumns);
+      expect(await columns(selector), topic).toBe(expectedColumns);
       await expect(page.locator(`${selector} .study-card .category-badge`)).toHaveText(/^学习 · /);
-      await expect(page.locator(`${selector} .learning-lesson-map`)).toHaveCount(1);
+      await expectCardList(topic);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), topic).toBe(true);
     }
     await chooseSubject(page, 'english');
@@ -39,6 +64,7 @@ for (const width of [1440, 1050, 1000, 820, 390, 320]) {
     await expect(page.locator('.learning-book-panel > .ph-rule')).toHaveCSS('border-top-left-radius', '0px');
     await expect(page.locator('.ph-word-card .ph-badge')).toHaveText(/^学习 · /);
     expect(await columns('.ph-layout')).toBe(expectedColumns);
+    await expectCardList('自然拼读');
     await expect(page.locator('.ph-word-navigation .solid-button')).toHaveCount(0);
     await expect(page.locator('[data-action="ph-known"] .icon')).toHaveCount(1);
     const picker = page.locator('.curriculum-navigation .course-picker.active');
@@ -59,6 +85,12 @@ for (const width of [1440, 1050, 1000, 820, 390, 320]) {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('english-learning.png') });
+    for (const topic of ['主题词汇', '听力理解', '情景口语']) {
+      await selectTopic(page, topic, 'english');
+      await expectCardList(topic);
+      await page.getByRole('tab', { name: '练习', exact: true }).click();
+      await expect(cardList).toHaveCount(0);
+    }
   });
 }
 
@@ -66,7 +98,12 @@ test('学习辅助、选择题和反馈状态跨模块统一，首次成绩及�
   test.setTimeout(90000);
   await page.goto('/');
   let referenceOption;
-  let referenceFeedback;
+  const referenceFeedback = {};
+  const expectFeedbackStyle = async (feedback, status, topic) => {
+    const style = await feedbackStyle(feedback);
+    referenceFeedback[status] ??= style;
+    expect(style, `${topic} ${status}`).toEqual(referenceFeedback[status]);
+  };
   let referenceTools;
   for (const [topic, prefix] of [['句式积累与仿写', 'ct'], ['查字典', 'ct'], ['汉字笔画与结构', 'hz']]) {
     await selectTopic(page, topic);
@@ -80,11 +117,10 @@ test('学习辅助、选择题和反馈状态跨模块统一，首次成绩及�
     await expect(option.locator('.option-letter')).toHaveText('A');
     if (!referenceOption) {
       referenceOption = await frame(option);
-      referenceFeedback = await frame(feedback);
       referenceTools = await frame(tools);
     }
     expect(await frame(option), topic).toEqual(referenceOption);
-    expect(await frame(feedback), topic).toEqual(referenceFeedback);
+    await expectFeedbackStyle(feedback, 'pending', topic);
     expect(await frame(tools), topic).toEqual(referenceTools);
     await expect(tools).toHaveCSS('min-height', '44px');
     const root = await stored(page);
@@ -93,8 +129,10 @@ test('学习辅助、选择题和反馈状态跨模块统一，首次成绩及�
     const wrong = question.options.find(option => option !== question.answer);
     await page.getByRole('button', { name: wrong, exact: true }).click();
     await expect(feedback).toHaveClass(/warning/);
+    await expectFeedbackStyle(feedback, 'warning', topic);
     await page.getByRole('button', { name: question.answer, exact: true }).click();
     await expect(feedback).toHaveClass(/success/);
+    await expectFeedbackStyle(feedback, 'success', topic);
     await page.reload();
     await expect(feedback).toHaveClass(/success/);
     await page.screenshot({ path: testInfo.outputPath(`${prefix}-${topic}-feedback.png`) });
@@ -110,12 +148,15 @@ test('学习辅助、选择题和反馈状态跨模块统一，首次成绩及�
   await expect(option.locator('.option-letter')).toHaveText('A');
   await expect(option.locator('.option-content')).toHaveCSS('font-size', '18px');
   expect(await frame(option)).toEqual(referenceOption);
-  expect(await frame(page.locator('.ph-quiz .answer-feedback'))).toEqual(referenceFeedback);
-  await expect(page.locator('.ph-quiz .answer-feedback')).toContainText('想一想');
+  const feedback = page.locator('.ph-quiz .answer-feedback');
+  await expect(feedback).toContainText('想一想');
+  await expectFeedbackStyle(feedback, 'pending', '自然拼读');
   await page.locator('.ph-option').filter({ hasText: 'zip' }).click();
-  await expect(page.locator('.ph-feedback')).toHaveClass(/warning/);
+  await expect(feedback).toHaveClass(/warning/);
+  await expectFeedbackStyle(feedback, 'warning', '自然拼读');
   await page.locator('.ph-option').filter({ hasText: 'zed' }).click();
-  await expect(page.locator('.ph-feedback')).toHaveClass(/success/);
+  await expect(feedback).toHaveClass(/success/);
+  await expectFeedbackStyle(feedback, 'success', '自然拼读');
 });
 
 test('拼音配对复用卡内标题，返回按钮在配对题下方', async ({ page }) => {

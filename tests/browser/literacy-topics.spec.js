@@ -180,7 +180,7 @@ test('全部古诗录音可以真实解码且有声音，新增课程可直接�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'artifacts/poetry-audio-mobile.png', fullPage: true });
   await page.locator('.nav-tabs [data-action="ct-category"][data-id="stories"]').click();
-  await expect(page.locator('.ct-lesson-list [data-action="ct-lesson"]')).toHaveCount(10);
+  await expect(page.locator('.learning-lesson-list [data-action="ct-lesson"]')).toHaveCount(10);
   await page.locator('[data-action="ct-lesson"][data-id$=":cups-snake"]').click();
   await expect(page.locator('.ct-lesson')).toContainText('墙上的弓');
   await expect(page.locator('.ct-poem-audio')).toHaveCount(0);

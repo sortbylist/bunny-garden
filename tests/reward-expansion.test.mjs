@@ -224,19 +224,47 @@ test('已有成长星让达标摆件待领，学习只自动解锁新跨过的�
   assert.equal(nextStarGoal(rewards).target, 40);
 });
 
-test('达标复习每天推进一只动物，每个有效练习日推进一只怪物', () => {
+test('小节练习达标即可获得动物，同一小节每天计一次', () => {
   const state = fresh();
-  const section = [...rewardSections.values()].find(item => item.subject === 'math');
-  completeSection(state.rewards, section);
-  const questions = section.questionIds.slice(0, 5).map(id => ({ id }));
-  const action = { type: 'round', topicId: section.topicId, sectionId: section.id, questions, responses: questions.map(() => ({ correct: true })), mode: 'math-numbers', total: 5, answered: 5 };
+  const section = rewardSections.get('math-addition/carry');
+  const questions = section.questionIds.slice(0, 10).map(id => ({ id }));
+  const action = {
+    type: 'round', topicId: section.topicId, sectionId: section.id, questions,
+    mode: section.topicId, name: section.name, total: questions.length, answered: questions.length,
+    responses: questions.map((question, index) => ({ correct: index < 9 })),
+  };
+  const failed = grantRewards(state, { ...action, responses: questions.map((question, index) => ({ correct: index < 7 })) }, date);
+  assert.ok(failed.unlocked.includes('world-slime'));
+  assert.equal(state.rewards.unlocks['world-chicken'], undefined);
   const first = grantRewards(state, action, date);
   assert.ok(first.unlocked.includes('world-chicken'));
-  assert.ok(first.unlocked.includes('world-slime'));
+  assert.equal(sectionProgress(state.rewards, section).complete, false);
+  assert.equal(state.rewards.unlocks['sections-1'], undefined);
   assert.deepEqual(grantRewards(state, action, date).unlocked, []);
   const next = grantRewards(state, action, new Date(date.getTime() + 86_400_000));
   assert.ok(next.unlocked.includes('world-pig'));
   assert.ok(next.unlocked.includes('world-creeper'));
+});
+
+test('动物每天最多发五件，综合练习超过剩余额度时仍记录各小节达标', () => {
+  const state = fresh();
+  const topic = rewardTopics.find(item => item.id === 'math-addition');
+  const animalIds = rewardCatalog.filter(reward => reward.series === 'animals').map(reward => reward.id);
+  const practice = (sections, practiceDate) => {
+    const questions = sections.flatMap(section => section.questionIds.slice(0, 5).map(id => ({ id })));
+    const { unlocked } = grantRewards(state, {
+      type: 'round', topicId: topic.id, mode: topic.id, name: topic.name, questions,
+      responses: questions.map(() => ({ correct: true })), total: questions.length, answered: questions.length,
+    }, practiceDate);
+    return unlocked.filter(id => animalIds.includes(id));
+  };
+  const lastSections = topic.sections.slice(4, 6);
+  const nextDay = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 12);
+  assert.deepEqual(practice(topic.sections.slice(0, 4), date), animalIds.slice(0, 4));
+  assert.deepEqual(practice(lastSections, date), animalIds.slice(4, 5));
+  assert.ok(lastSections.every(section => sectionProgress(state.rewards, section).passed));
+  assert.deepEqual(practice(lastSections, date), []);
+  assert.deepEqual(practice(lastSections, nextDay), animalIds.slice(5, 7));
 });
 
 test('每件方块奖励使用独立的贴纸插画，钻石镐追加在武器系列末尾', () => {
