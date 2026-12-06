@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { defaultState } from '../../src/engine.js';
-import { initializeRewards, grantRewards } from '../../src/rewards.js';
+import { initializeRewards, grantRewards, rewardCatalog } from '../../src/rewards.js';
 import { rewardTopics } from '../../src/reward-curriculum.js';
 import { phonicsQuestionById } from '../../src/phonics-engine.js';
 import { mathTopics } from '../../src/math-topics.js';
@@ -18,7 +18,7 @@ async function pauseRewardClock(page) {
 test('收藏总则、分类和特例帮助支持摘要、全文、返回焦点与未解锁范围', async ({ page }) => {
   await page.goto('/');
   await openMyMenu(page, '[data-action="reward-collection"]');
-  await expect(page.locator('.reward-card')).toHaveCount(206);
+  await expect(page.locator('.reward-card')).toHaveCount(rewardCatalog.length);
   const general = page.getByRole('button', { name: '查看收藏册规则', exact: true });
   await general.hover();
   await expect(page.locator('#reward-help-all')).toBeVisible();

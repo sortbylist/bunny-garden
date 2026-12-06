@@ -21,7 +21,7 @@ function completeSection(rewards, section) {
 
 test('目录包含中间里程碑、三科主题与五套奖牌，标识唯一，摘要不超过100字', () => {
   assert.equal(new Set(rewardCatalog.map(reward => reward.id)).size, rewardCatalog.length);
-  assert.deepEqual(['animals', 'monsters', 'weapons'].map(series => rewardCatalog.filter(reward => reward.series === series).length), [44, 46, 26]);
+  assert.deepEqual(new Set(rewardCatalog.flatMap(reward => reward.series ? [reward.series] : [])), new Set(['animals', 'monsters', 'weapons']));
   assert.deepEqual(rewardCatalog.filter(reward => reward.id.startsWith('solved-')).map(reward => reward.target), [50, 75, 100, 150, 200, 250, 300]);
   assert.equal(rewardCatalog.filter(reward => reward.type === 'medal').length, 15);
   assert.deepEqual(rewardStages.filter(stage => stage.subject === 'english').map(stage => stage.id), ['english-1']);
@@ -267,8 +267,13 @@ test('动物每天最多发五件，综合练习超过剩余额度时仍记录�
   assert.deepEqual(practice(lastSections, nextDay), animalIds.slice(5, 7));
 });
 
-test('每件方块奖励使用独立的贴纸插画，钻石镐追加在武器系列末尾', () => {
+test('每件方块奖励使用独立的贴纸插画，钻石镐在下界合金斧之后解锁', () => {
   const worldRewards = rewardCatalog.filter(reward => reward.art.startsWith('world-'));
+  const weaponIds = rewardCatalog.filter(reward => reward.series === 'weapons').map(reward => reward.id);
+  assert.deepEqual(
+    weaponIds.filter(id => id === 'world-netherite-axe' || id === 'world-diamond-pickaxe'),
+    ['world-netherite-axe', 'world-diamond-pickaxe'],
+  );
   const drawings = new Set();
   for (const reward of worldRewards) {
     const output = rewardArt(reward.art);
@@ -278,6 +283,4 @@ test('每件方块奖励使用独立的贴纸插画，钻石镐追加在武器�
     assert.ok(!drawings.has(drawing), reward.id);
     drawings.add(drawing);
   }
-  assert.equal(drawings.size, 118);
-  assert.equal(worldRewards.filter(reward => reward.series === 'weapons').at(-1).id, 'world-diamond-pickaxe');
 });

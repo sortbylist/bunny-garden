@@ -1,6 +1,6 @@
 # 古诗示范朗读
 
-- 20 首古诗，普通话合成语音，非真人教师录音。
+- 古诗示范朗读采用普通话合成语音。
 - 生成方式：Windows `System.Speech.Synthesis.SpeechSynthesizer`。
 - 语音：本机安装的 `Microsoft Huihui Desktop`，`zh-CN`，生成语速 `-1`。
 - 内容来自 `src/poetry-data.js`，朗读标题、朝代、作者和完整原诗。
