@@ -178,5 +178,9 @@
   align-items: center;
 }
 .practice-question-map{display:flex;gap:7px;flex-wrap:wrap;margin-top:20px}
-.practice-question-dot{min-height:44px;min-width:44px;padding:5px;border:1px solid #ded4d8;border-radius:9px;font-size:13px;background:#faf6f1}
+.practice-question-dot{position:relative;min-height:44px;min-width:44px;padding:5px;border:1px solid #ded4d8;border-radius:9px;font-size:13px;background:#faf6f1}
 .practice-question-dot[aria-current]{background:#eee2eb;border-color:#aa83a0}
+.practice-question-dot.is-correct::after,.practice-question-dot.is-wrong::after,.practice-question-dot.is-skipped::after{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;content:""}
+.practice-question-dot.is-correct::after{background:var(--ui-success-text)}
+.practice-question-dot.is-wrong::after{background:var(--ui-warning-text)}
+.practice-question-dot.is-skipped::after{background:var(--ui-feedback-text)}

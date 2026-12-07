@@ -52,9 +52,9 @@ export function practiceReveal(action, disabled = false) {
 
 export function practiceQuestionMap(action, current, responses) {
   return `<div class="practice-question-map${action === 'ph-question' ? ' ph-question-map' : ''}" role="group" aria-label="本轮题目">${responses.map((response, index) => {
-    const status = !response ? '未作答' : response.skipped ? '已跳过' : response.correct ? '首次答对' : '首次答错';
-    const marker = !response ? '' : response.skipped ? ' —' : response.correct ? ' ✓' : ' ×';
-    return `<button type="button" class="practice-question-dot" data-action="${action}" data-index="${index}" aria-label="第 ${index + 1} 题，${status}" ${index === current ? 'aria-current="step"' : ''}>${index + 1}${marker}</button>`;
+    const status = !response ? 'unanswered' : response.skipped ? 'skipped' : response.correct ? 'correct' : 'wrong';
+    const label = { unanswered: '未作答', skipped: '已跳过', correct: '首次答对', wrong: '首次答错' }[status];
+    return `<button type="button" class="practice-question-dot${response ? ` is-${status}` : ''}" data-action="${action}" data-index="${index}" aria-label="第 ${index + 1} 题，${label}"${status === 'skipped' ? ` title="${label}"` : ''}${index === current ? ' aria-current="step"' : ''}>${index + 1}</button>`;
   }).join('')}</div>`;
 }
 

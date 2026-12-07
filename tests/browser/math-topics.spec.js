@@ -10,6 +10,28 @@ async function subject(page, id) {
   await button.click();
 }
 
+test('数位与组成跳过题目后序号保持纯数字并单独显示状态', async ({ page }) => {
+  await page.goto('/');
+  await subject(page, 'math');
+  await selectTopic(page, '数的认识', 'math');
+  await chooseLearningCategory(page, 'ct', 'place');
+  await page.getByRole('tab', { name: '练习', exact: true }).click();
+
+  const questionNumbers = page.locator('.practice-question-map .practice-question-dot');
+  await expect(questionNumbers.nth(0)).not.toHaveAttribute('title', '已跳过');
+  await page.locator('[data-action="ct-skip"]').click();
+  await page.locator('[data-action="ct-advance"]').click();
+  await page.locator('[data-action="ct-skip"]').click();
+
+  for (const number of [1, 2]) {
+    const skipped = questionNumbers.nth(number - 1);
+    await expect(skipped).toHaveText(String(number));
+    await expect(skipped).toHaveAccessibleName(`第 ${number} 题，已跳过`);
+    await expect(skipped).toHaveClass(/is-skipped/);
+    await expect(skipped).toHaveAttribute('title', '已跳过');
+  }
+});
+
 const paint = locator => locator.evaluate(element => {
   const style = getComputedStyle(element);
   return { background: style.backgroundColor, border: style.border, radius: style.borderRadius, shadow: style.boxShadow };
