@@ -8,12 +8,15 @@ import { synonymPairs, antonymPairs, relationContexts } from '../src/word-relati
 import { measureWords, verbPairs, deSamples, deQuestions } from '../src/collocations-data.js';
 import { repeatedWords, idioms, fourCharacterPhrases } from '../src/word-patterns-data.js';
 import { subjects } from '../src/data.js';
+import { writingStage } from '../src/writing-content.js';
 
 test('各主题标识全局唯一，题目答案唯一且覆盖所有小节', () => {
   const identifiers = [];
   for (const topic of chineseTopics) {
-    assert.ok(topic.lessons.length >= 6);
-    assert.ok(topic.questions.length >= 15);
+    if (topic.stage !== writingStage) {
+      assert.ok(topic.lessons.length >= 6);
+      assert.ok(topic.questions.length >= 15);
+    }
     for (const category of topic.categories) {
       assert.ok(topic.lessons.some(item => item.category === category.id));
       assert.ok(topic.questions.some(item => item.category === category.id));
@@ -121,7 +124,7 @@ for (const topic of chineseTopics) {
     startTopicRound(topic, state, 'all');
     assert.equal(new Set(state.round.questions.map(item => item.category)).size, Math.min(topic.categories.length, state.round.questions.length));
     assert.equal(new Set(state.round.questions.map(item => item.id)).size, state.round.questions.length);
-    assert.equal(state.round.questions.length, 10);
+    assert.equal(state.round.questions.length, Math.min(state.practiceLength, topic.questions.length));
     assert.equal(advanceTopic(topic, state), null);
     assert.equal(state.round.responses[0].skipped, true);
     assert.deepEqual(state.mistakes, []);

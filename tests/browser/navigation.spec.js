@@ -5,8 +5,8 @@ test('主题按阶段组织，目录搜索、空结果、Escape 和阶段内选�
   await page.goto('/');
   const navigation = page.locator('.feature-navigation');
   await navigation.locator('.nav-group-picker summary').click();
-  await expect(navigation.locator('.nav-group-item')).toHaveCount(3);
-  await expect(navigation.locator('.nav-groups')).toContainText('第三阶段');
+  await expect(navigation.locator('.nav-group-item')).toHaveCount(4);
+  await expect(navigation.locator('[data-id="chinese-4"]')).toContainText('第四阶段 · 5 个主题');
   await navigation.locator('[data-action="nav-group"]').filter({ hasText: '字词基础' }).click();
   await expect(navigation.getByRole('tab')).toHaveCount(7);
   await expect(navigation.getByRole('tab').first()).toHaveText('拼音学习');
@@ -122,22 +122,29 @@ test('手机切回桌面时选中项自动可见，导航方向键不翻学习�
 });
 
 test('新增阶段按数据自动归类，手机只有一个主题时仍显示主题入口', async ({ page }) => {
-  await page.route('**/src/data.js*', async route => {
+  await page.route('**/src/chinese-topics.js*', async route => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: `${await response.text()}\nsubjects[0].features.push({ id: 'navigation-reading', name: '新增阅读主题', category: '第四阶段 · 阅读专项', icon: 'book' });` });
+    await route.fulfill({ response, body: `${await response.text()}
+const sampleTopic = chineseTopics.at(-1);
+const nextTopicId = 'navigation-reading';
+chineseTopics.push({
+  ...sampleTopic, id: nextTopicId, name: '新增阅读主题', stage: '第五阶段 · 阅读专项',
+  lessons: sampleTopic.lessons.map(lesson => ({ ...lesson, id: lesson.id.replace(sampleTopic.id, nextTopicId) })),
+  questions: sampleTopic.questions.map(question => ({ ...question, id: question.id.replace(sampleTopic.id, nextTopicId) })),
+});` });
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const navigation = page.locator('.feature-navigation');
   await navigation.locator('.nav-group-picker summary').click();
-  await expect(navigation.locator('.nav-group-item')).toHaveCount(4);
-  await navigation.locator('[data-action="nav-group"][data-id="chinese-4"]').click();
+  await expect(navigation.locator('.nav-group-item')).toHaveCount(5);
+  await navigation.locator('[data-action="nav-group"][data-id="chinese-5"]').click();
   await expect(navigation.locator('.nav-mobile-label')).toHaveText('新增阅读主题');
   await navigation.locator('.nav-catalog-picker summary').click();
   await expect(navigation.locator('.nav-catalog-item:visible')).toHaveText('新增阅读主题');
   await expect(navigation.locator('.nav-catalog-item')).toHaveAttribute('aria-current', 'true');
   await page.reload();
-  await expect(navigation.locator('.nav-group-picker summary')).toHaveText('表达与写作');
+  await expect(navigation.locator('.nav-group-picker summary')).toHaveText('阅读专项');
   await expect(navigation.locator('.nav-mobile-label')).toHaveText('新增阅读主题');
 });
 

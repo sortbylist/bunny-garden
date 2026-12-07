@@ -2016,7 +2016,12 @@ document.addEventListener('input', event => {
   if (navigation.input(event)) return;
   if (event.target.dataset.action !== 'ct-draft') return;
   if (libraryDetail && dialog.contains(event.target)) {
-    updateTopicActivity(currentLibraryItem().topic, libraryDetail.lesson, 'draft', event.target.value);
+    const { topic, feature } = currentLibraryItem();
+    const preview = libraryDetail.lesson;
+    const { activities } = state.topics[feature];
+    updateTopicActivity(topic, preview, 'draft', event.target.value);
+    updateTopicActivity(topic, { ...preview, activities }, 'draft', event.target.value);
+    persist();
     return;
   }
   const topic = state.subject === 'chinese' ? topicById(state.features.chinese) : null;

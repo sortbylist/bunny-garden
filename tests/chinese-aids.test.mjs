@@ -81,7 +81,7 @@ for (const subject of practiceSubjects) {
     }
     const old = subject.defaults();
     subject.start(old, 'all');
-    old.round.responses = Array(10).fill(null);
+    old.round.responses = Array(old.round.questions.length).fill(null);
     delete old.showPinyin;
     delete old.practiceLength;
     delete old.practiceSeen;

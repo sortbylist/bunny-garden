@@ -19,16 +19,36 @@ function completeSection(rewards, section) {
   recordMastery(rewards, section.topicId || rewardTopics.find(topic => topic.sections.includes(section)).id, questions, questions.map(() => ({ correct: true })), date.getTime(), section.id);
 }
 
-test('目录包含中间里程碑、三科主题与五套奖牌，标识唯一，摘要不超过100字', () => {
+test('目录包含中间里程碑、三科主题与六套奖牌，标识唯一，摘要不超过100字', () => {
   assert.equal(new Set(rewardCatalog.map(reward => reward.id)).size, rewardCatalog.length);
   assert.deepEqual(new Set(rewardCatalog.flatMap(reward => reward.series ? [reward.series] : [])), new Set(['animals', 'monsters', 'weapons']));
   assert.deepEqual(rewardCatalog.filter(reward => reward.id.startsWith('solved-')).map(reward => reward.target), [50, 75, 100, 150, 200, 250, 300]);
-  assert.equal(rewardCatalog.filter(reward => reward.type === 'medal').length, 15);
+  assert.equal(rewardCatalog.filter(reward => reward.type === 'medal').length, 18);
   assert.deepEqual(rewardStages.filter(stage => stage.subject === 'english').map(stage => stage.id), ['english-1']);
   const medal = rewardCatalog.find(reward => reward.id === 'stage-english-1-gold');
   assert.equal(rewardProgress(fresh().rewards, medal).target, 51);
-  assert.equal(rewardSections.size, 160);
+  assert.equal(rewardSections.size, 175);
   for (const help of Object.values(rewardHelp)) assert.ok([...help.summary].length <= 100);
+});
+
+test('表达与写作奖牌独立按十五个分类计算，开放表达不替代分类练习', () => {
+  const { rewards } = fresh();
+  const stage = rewardStages.find(item => item.id === 'chinese-4');
+  assert.deepEqual(stage.topics.map(topic => topic.id), [
+    'picture-speaking', 'observation-writing', 'practical-writing', 'composition-writing', 'story-writing',
+  ]);
+  const sections = stage.topics.flatMap(topic => topic.sections);
+  assert.equal(sections.length, 15);
+  assert.ok(sections.every(section => section.learnIds.length === 1 && section.questionIds.length === 2));
+  const medals = rewardCatalog.filter(reward => reward.stageId === stage.id);
+  assert.deepEqual(medals.map(medal => rewardProgress(rewards, medal).target), [5, 10, 15]);
+  const first = sections[0];
+  rewards.confirmed.push(...first.learnIds);
+  assert.equal(sectionProgress(rewards, first).complete, false);
+  for (const section of sections) completeSection(rewards, section);
+  assert.ok(sections.every(section => sectionProgress(rewards, section).complete));
+  assert.deepEqual(medals.map(medal => rewardProgress(rewards, medal).value), [15, 15, 15]);
+  assert.equal(rewardProgress(rewards, rewardCatalog.find(reward => reward.id === 'stage-chinese-3-gold')).value, 0);
 });
 
 test('词语和部首扩充同步登记学习确认、专项练习与阶段范围', () => {

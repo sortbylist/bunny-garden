@@ -40,6 +40,7 @@
 .ct-visual-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .ct-visual-panels > div:only-child { grid-column: 1 / -1; }
 .ct-visual svg { width: 100%; max-width: 180px; height: auto; display: block; margin: auto; }
+.ct-visual img { display: block; width: auto; height: auto; max-width: 100%; max-height: 320px; margin-inline: auto; border-radius: 12px; }
 .ct-visual-panels p { text-align: center; font-weight: 600; }
 .ct-visual .ct-visual-caption { font-size: 12px; color: #796573; }
 .ct-dictionary-demo { display: flex; align-items: center; gap: 14px; }
@@ -69,6 +70,8 @@
 .ct-sentence-topic .ct-activity ul { color: #6f7d61; font-size: 14px; padding-left: 22px; margin: 15px 0; }
 .ct-sentence-topic .ct-built { border: 1px dashed #c9b5c2; background: #fffdfb; color: #97637f; min-height: 68px; font-size: 21px; }
 .ct-sentence-topic .ct-sample { background: #fffdfb; border: 1px solid #e5dce1; line-height: 2; }
+.ct-writing-topic :is(.ct-examples li, .ct-sample p) { white-space: pre-line; }
+.ct-writing-topic .ct-sample p { margin: 6px 0 0; }
 .ct-sentence-topic .ct-order-feedback { font-size: 14px; color: #647f53; line-height: 1.9; }
 .ct-reading-passage { margin: 20px 0; padding: 20px; border: 1px solid #e5d8df; border-radius: 14px; background: #fffcf6; }
 .ct-reading-passage h4 { margin: 0 0 16px; text-align: center; font-size: 20px; color: #805d73; }
@@ -91,6 +94,7 @@
 .ct-sentence-topic .ct-quiz { padding-bottom: 22px; }
 .ct-sentence-topic .ct-context { margin: 24px 0 20px; border: 1px solid #efd6e0; background: #fff4f7; color: #97637f; border-radius: 14px; font-size: 22px; line-height: 2.2; }
 .ct-sentence-topic .ct-prompt { margin: 20px 0; font-size: 21px; text-align: center; line-height: 1.9; }
+.chinese-topic .ct-quiz > .ct-context { text-align: center; font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; }
 .ct-sentence-topic .quiz-actions { margin-bottom: 0; padding-top: 18px; }
 .ct-sentence-topic .ct-result { padding: 24px; text-align: center; }
 .ct-sentence-topic .ct-result h2 { color: #97637f; font-size: 24px; }

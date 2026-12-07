@@ -51,6 +51,7 @@ test('三十种偏旁部首均可访问，学习例字与对应练习齐全', as
 });
 
 test('语文和数学仅在练习页调整题量，切回题量时恢复原题', async ({ page }) => {
+  test.setTimeout(120000);
   await page.goto('/');
   for (const topic of chineseTopics) {
     await selectTopic(page, topic.name);

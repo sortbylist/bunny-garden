@@ -236,6 +236,7 @@ test('同版本扩课后可读取本机档和导入备份，仅为新增内容�
   const backup = JSON.parse(text);
   delete backup.data.subjects.english;
   delete backup.data.subjects.chinese.stages['chinese-3'];
+  delete backup.data.subjects.chinese.stages['chinese-4'];
   delete backup.data.subjects.chinese.stages['chinese-1'].topics['hanzi-structure'];
   const mathNode = topicNode(backup.data, 'math', 'math-1', math.id);
   const newCategory = Object.keys(mathNode.categories).find(id => id !== category);
@@ -255,6 +256,9 @@ test('同版本扩课后可读取本机档和导入备份，仅为新增内容�
   assert.deepEqual(loaded.state.rewards, state.rewards);
   assert.equal(loaded.state.settings.animations, false);
   assert.equal(loaded.state.settings.showPinyin, defaultState().settings.showPinyin);
+  for (const topic of chineseTopics.filter(item => item.stage.startsWith('第四阶段'))) {
+    assert.deepEqual(loaded.state.topics[topic.id], topicDefaults(topic));
+  }
   const exported = parseBackup(createBackup(loaded.state)).data;
   assert.deepEqual(phonicsCategory(exported), {});
   assert.deepEqual(topicNode(exported, 'math', 'math-1', math.id).categories[newCategory], {});

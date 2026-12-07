@@ -16,6 +16,16 @@ import { readingContextTopic } from './reading-context-data.js';
 import { readingParagraphsTopic } from './reading-paragraphs-data.js';
 import { readingStoriesTopic } from './reading-stories-data.js';
 import { readingSummaryTopic } from './reading-summary-data.js';
+import { pictureSpeakingTopic } from './writing-speaking-data.js';
+import { observationWritingTopic } from './writing-observation-data.js';
+import { practicalWritingTopic } from './writing-practical-data.js';
+import { compositionWritingTopic } from './writing-composition-data.js';
+import { storyWritingTopic } from './writing-story-data.js';
 
-export const chineseTopics = [dictionaryTopic, vocabularyTopic, relationsTopic, collocationTopic, patternsTopic, sentenceBuildingTopic, punctuationTopic, sentencePatternsTopic, sentenceRevisionTopic, vividExpressionTopic, similarCharactersTopic, characterReadingsTopic, readingInformationTopic, readingContextTopic, readingParagraphsTopic, poetryTopic, readingStoriesTopic, readingSummaryTopic];
+export const chineseTopics = [
+  dictionaryTopic, vocabularyTopic, relationsTopic, collocationTopic, patternsTopic,
+  sentenceBuildingTopic, punctuationTopic, sentencePatternsTopic, sentenceRevisionTopic, vividExpressionTopic,
+  similarCharactersTopic, characterReadingsTopic, readingInformationTopic, readingContextTopic, readingParagraphsTopic, poetryTopic, readingStoriesTopic, readingSummaryTopic,
+  pictureSpeakingTopic, observationWritingTopic, practicalWritingTopic, compositionWritingTopic, storyWritingTopic,
+];
 export const topicById = id => chineseTopics.find(topic => topic.id === id);

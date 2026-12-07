@@ -45,7 +45,7 @@ test('收藏总则、分类和特例帮助支持摘要、全文、返回焦点�
   await general.hover();
   await expect(page.locator('#reward-help-all')).toBeVisible();
   await page.locator('[data-action="reward-filter"][data-id="medal"]').click();
-  await expect(page.locator('.reward-card')).toHaveCount(15);
+  await expect(page.locator('.reward-card')).toHaveCount(18);
   await page.getByRole('button', { name: '查看奖牌规则', exact: true }).click();
   await expect(page.locator('.reward-help-content')).toContainText('12个小节');
   await page.getByRole('button', { name: '返回收藏册', exact: true }).click();

@@ -13,6 +13,7 @@ import { readingPassage } from './reading-view.js';
 import { learningAnswerLabel, learningBook, learningCardFooter, learningCardList, learningPosition, learningTokenClass, learningTools, practiceLearningLink, practiceNext, practiceQuestionMap, practiceResult, practiceReveal } from './learning-ui.js';
 import { renderCurriculum } from './navigation.js';
 import { englishLessonBody, englishActivity, englishQuizAudio, englishChoice, englishText } from './english-learning.js';
+import { writingStage } from './writing-content.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 const control = (action, label, attributes = '', style = 'outline-button') => `<button type="button" class="${style}" data-action="ct-${action}" ${attributes}>${label}</button>`;
@@ -20,17 +21,23 @@ const isLiteracyTopic = topic => topic.stage.startsWith('第三阶段');
 const isMathTopic = topic => topic.subject === 'math';
 const topicText = (topic, state) => topic.subject === 'chinese' || !topic.subject ? text => readingText(text, state.showPinyin) : escape;
 
-function activityCard(lesson, state) {
+function activityCard(lesson, state, writing) {
   const activity = lesson.activity;
   if (!activity) return '<p class="hz-caption">这是开放表达练习，可以说给家人听或写在纸上，不自动评分。</p>';
   const saved = state.activities[lesson.id] || { text: '', order: [], checked: false, showExample: false };
   if (activity.type === 'math') return `${control('activity-example', saved.showExample ? '收起参考思路' : '看看参考思路', `aria-expanded="${saved.showExample}"`)}
     ${saved.showExample ? `<p class="ct-sample" role="status">${escape(activity.sample)}</p>` : '<p class="hz-caption">先自己想一想，再展开思路检查。</p>'}`;
-  if (activity.type === 'write') return `<label class="ct-draft-label" for="ct-draft">${escape(activity.label || '我的句子（最多 500 字）')}</label><textarea id="ct-draft" data-action="ct-draft" maxlength="500" rows="4" placeholder="把你的想法写在这里，也可以先说给家人听。">${escape(saved.text)}</textarea>
-    <p class="hz-caption">草稿随学习进度保存在当前浏览器。开放表达不自动评分，也不以是否写得和例句一样来判断对错。</p>
-    <ul>${activity.checklist.map(item => `<li>${escape(item)}</li>`).join('')}</ul>
-    ${control('activity-example', saved.showExample ? '收起参考表达' : '看看参考表达', `aria-expanded="${saved.showExample}"`)}
-    ${saved.showExample ? `<p class="ct-sample">参考表达：${escape(activity.sample)}</p>` : ''}`;
+  if (activity.type === 'write') {
+    const sample = writing
+      ? `<div class="ct-sample"><strong>参考表达</strong><p>${escape(activity.sample)}</p></div>`
+      : `<p class="ct-sample">参考表达：${escape(activity.sample)}</p>`;
+    return `<label class="ct-draft-label" for="ct-draft">${escape(activity.label || '我的句子（最多 500 字）')}</label><textarea id="ct-draft" data-action="ct-draft" maxlength="500" rows="4" placeholder="${escape(activity.placeholder || '把你的想法写在这里，也可以先说给家人听。')}">
+${escape(saved.text)}</textarea>
+      <p class="hz-caption">草稿随学习进度保存在当前浏览器。开放表达不自动评分，也不以是否写得和例句一样来判断对错。</p>
+      <ul>${activity.checklist.map(item => `<li>${escape(item)}</li>`).join('')}</ul>
+      ${control('activity-example', saved.showExample ? '收起参考表达' : '看看参考表达', `aria-expanded="${saved.showExample}"`)}
+      ${saved.showExample ? sample : ''}`;
+  }
   const sentence = saved.order.map(index => activity.tokens[index]).join('');
   const paragraphOrder = activity.unit === '句段';
   const unit = paragraphOrder ? '句段' : '词块';
@@ -48,6 +55,7 @@ export function topicLearningCard(topic, state) {
   const lesson = lessons.find(item => item.id === state.lessonId);
   const index = lessons.indexOf(lesson);
   const literacy = isLiteracyTopic(topic);
+  const writing = topic.stage === writingStage;
   const category = topic.categories.find(item => item.id === state.category);
   const english = topic.subject === 'english';
   const title = item => english && !item.lines ? englishText(item.title) : read(item.title);
@@ -62,9 +70,9 @@ export function topicLearningCard(topic, state) {
   return `<section class="hz-card ct-lesson study-card ct-sentence-card" aria-label="${topic.name}学习卡">${heading}
     <div class="ct-lesson-intro"><h3 class="${learningTokenClass(lesson.title).trim()}" aria-label="${escape(lesson.title)}">${read(lesson.title)}</h3>${literacySupplement(lesson, state)}<p>${read(lesson.body)}</p></div>
     ${topic.subject === 'math' ? mathVisual(lesson.visual) : lessonVisual(topic, lesson, state.showPinyin)}
-    ${!literacy ? `<div class="section-title ct-example-heading"><h4>${icon('book')}${isMathTopic(topic) ? '看一看算例' : '读一读例句'}</h4><span>${isMathTopic(topic) ? '想清方法，再动笔算' : '读出意思，也读出语气'}</span></div>` : ''}
+    ${!literacy ? `<div class="section-title ct-example-heading"><h4>${icon('book')}${writing ? '读一读范例' : isMathTopic(topic) ? '看一看算例' : '读一读例句'}</h4>${writing ? '' : `<span>${isMathTopic(topic) ? '想清方法，再动笔算' : '读出意思，也读出语气'}</span>`}</div>` : ''}
     <ul class="ct-examples">${lesson.examples.map(example => `<li>${read(example)}</li>`).join('')}</ul>
-    <div class="hz-note ct-activity"><strong class="ct-activity-heading">${icon('pen')}说一说，试一试</strong><p>${read(lesson.task)}</p>${activityCard(lesson, state)}</div>
+    <div class="hz-note ct-activity"><strong class="ct-activity-heading">${icon('pen')}说一说，试一试</strong><p>${read(lesson.task)}</p>${activityCard(lesson, state, writing)}</div>
     ${state.preview ? '' : learningCardFooter('ct', { known: state.known.includes(lesson.id), category: state.category, index, total: lessons.length, hasPractice: topic.questions.some(question => question.category === state.category) })}</section>
     ${picker}`;
 }
@@ -106,6 +114,7 @@ export function dictionaryEntryCard(entry, read) {
 export function topicClassName(topic) {
   const classes = ['chinese-topic', 'ct-sentence-topic'];
   if (isLiteracyTopic(topic)) classes.push('ct-literacy-topic');
+  if (topic.stage === writingStage) classes.push('ct-writing-topic');
   if (isMathTopic(topic)) classes.push('math-topic');
   if (topic.subject === 'english') classes.push('en-topic');
   return classes.join(' ');

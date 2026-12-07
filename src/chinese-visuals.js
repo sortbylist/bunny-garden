@@ -1,4 +1,5 @@
 import { escapeText, readingText } from './chinese-reading.js';
+import { publicAsset } from './public-asset.js';
 
 const tree = (height, color = '#70a582') => `<path d="M78 148V${148 - height}" stroke="#8e6c53" stroke-width="10" stroke-linecap="round"/><ellipse cx="78" cy="${143 - height}" rx="34" ry="29" fill="${color}"/><path d="M34 153H126" stroke="#b5c7a1" stroke-width="4" stroke-linecap="round"/>`;
 const books = tidy => `<path d="M18 135H142" stroke="#947564" stroke-width="8" stroke-linecap="round"/>${[0, 1, 2, 3].map((index) => `<g transform="translate(${31 + index * 26} ${tidy ? 48 : 52 + index % 2 * 22}) rotate(${tidy ? 0 : [-18, 16, -10, 25][index]} 10 40)"><rect width="20" height="78" rx="3" fill="${['#b395c5', '#dfaa7b', '#8eb7ab', '#e4b1bc'][index]}"/><path d="M5 12H15M5 64H15" stroke="#fffaf2" stroke-width="2"/></g>`).join('')}`;
@@ -41,6 +42,10 @@ export function dictionaryDiagram(method, showPinyin = true) {
 }
 
 export function lessonVisual(topic, lesson, showPinyin = true) {
+  if (lesson.image) {
+    const { path, width, height, alt } = lesson.image;
+    return `<figure class="ct-visual"><img src="${escapeText(publicAsset(path))}" width="${width}" height="${height}" alt="${escapeText(alt)}"></figure>`;
+  }
   if (topic.id === 'dictionary') return dictionaryDiagram(lesson.category === 'radical' ? 'radical' : 'sound', showPinyin);
   if (topic.id === 'word-relations') {
     const mappings = { 'ant-明亮': 'bright', 'ant-宽阔': 'width', 'ant-整齐': 'tidy', 'ant-节约': 'water', 'ant-高': 'height', 'ant-长': 'length', 'ant-满': 'full', 'syn-高兴': 'happy', 'syn-欢乐': 'happy', wide: 'width' };

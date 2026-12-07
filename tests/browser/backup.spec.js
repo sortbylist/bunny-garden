@@ -51,7 +51,7 @@ test('完整导出、清空、重新导入恢复配置、三科进度、草稿�
   garden.hanzi = createHanziState();
   garden.hanzi.known = [hanziLessons[0].id];
   garden.topics = Object.fromEntries([...chineseTopics, ...mathTopics].map(topic => [topic.id, topicDefaults(topic)]));
-  const writingTopic = chineseTopics.find(topic => topic.lessons.some(lesson => lesson.activity?.type === 'write'));
+  const writingTopic = chineseTopics.find(topic => topic.id === 'practical-writing');
   const writingLesson = writingTopic.lessons.find(lesson => lesson.activity?.type === 'write');
   garden.topics[writingTopic.id].activities[writingLesson.id] = { text: '我要保留的写作草稿', order: [], checked: false, showExample: false };
   garden.topics[mathTopics[0].id].known = [mathTopics[0].lessons[0].id];
@@ -87,7 +87,7 @@ test('完整导出、清空、重新导入恢复配置、三科进度、草稿�
   expect(backup.data.subjects.english.selectedStage).toBe('english-1');
   expect(backup.data.subjects.english.stages['english-1'].selectedTopic).toBe('english-vocabulary');
   const chinese = backup.data.subjects.chinese.stages;
-  const writing = Object.values(chinese).find(stage => stage.topics[writingTopic.id]).topics[writingTopic.id];
+  const writing = chinese['chinese-4'].topics[writingTopic.id];
   expect(writing.categories[writingLesson.category].activities[writingLesson.id].text).toBe('我要保留的写作草稿');
   const phonics = backup.data.subjects.english.stages['english-1'].topics.phonics;
   expect(phonics.categories['lesson-1'].known).toEqual(english.known);
@@ -106,6 +106,8 @@ test('完整导出、清空、重新导入恢复配置、三科进度、草稿�
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([appStorageKey]);
   await page.reload();
   expect(await saved(page)).toEqual(restored);
+  await selectTopic(page, writingTopic.name);
+  await expect(page.locator('#ct-draft')).toHaveValue('我要保留的写作草稿');
   await page.locator('.subjects [data-id="math"]').click();
   await expect(page.getByRole('tab', { name: '加减法', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.locator('.subjects [data-id="english"]').click();
@@ -193,6 +195,8 @@ test('损坏与未来版本不修改记录，取消导入不覆盖，确认昵�
   existing.bookPages = { 'pinyin/initial': 'learn' };
   await seedStoredState(page, existing);
   await page.goto('/');
+  await selectTopic(page, '简单应用文');
+  await page.locator('#ct-draft').fill('备份取消后还在的留言条。');
   await openSettings(page);
   const before = await saved(page);
   await upload(page, '{broken');
