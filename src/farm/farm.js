@@ -12,25 +12,25 @@ export const farmSpecies = [
     id: 'black-spotted-frog', kind: 'animal', habitat: 'pond', name: '黑斑蛙', price: 2,
     description: '黑斑蛙喜欢池塘、水田和近水的草丛。背上有深色斑纹，小的时候住在水里。',
     stages: [
-      { id: 'tadpole', name: '蝌蚪', idle: 'tail', care: 0, area: 1, x: 96, y: 69, description: '蝌蚪在浅水里靠尾巴游动，常在水草附近活动。' },
-      { id: 'young-frog', name: '小青蛙', idle: 'hop', care: 6, area: 2, x: 37, y: 39, growthDuration: 5600, description: '小青蛙能在岸边蹲坐和跳跃。仔细看，它的背上有深色斑纹。' },
+      { id: 'tadpole', detailArt: 'tadpole-detail', name: '蝌蚪', idle: 'tail', care: 0, area: 1, x: 96, y: 69, description: '蝌蚪在浅水里靠尾巴游动，常在水草附近活动。' },
+      { id: 'young-frog', detailArt: 'young-frog-detail', name: '小青蛙', idle: 'hop', care: 6, area: 2, x: 37, y: 39, growthDuration: 5600, description: '小青蛙能在岸边蹲坐和跳跃。仔细看，它的背上有深色斑纹。' },
     ],
   },
   {
     id: 'lotus', kind: 'plant', habitat: 'pond', name: '荷花', price: 3,
     description: '荷花长在水里。圆叶、粉色花朵和带着一格格种子的莲蓬，都是这株植物的样子。',
     stages: [
-      { id: 'lotus-leaves', name: '长叶', idle: 'sway', care: 0, area: 1, x: 55, y: 63, description: '荷叶圆圆的，有的浮在水面，有的由长长的叶柄托起来。' },
-      { id: 'lotus-flower', name: '开花', idle: 'sway', care: 2, area: 1, x: 55, y: 63, description: '一根长花梗把荷花托出水面，花瓣围着黄色的花心。' },
-      { id: 'lotus-pod', name: '莲蓬', idle: 'sway', care: 2, area: 1, x: 55, y: 63, description: '花瓣落后可以看到莲蓬。仔细找找，每个小孔里可以长出一颗种子。' },
+      { id: 'lotus-leaves', detailArt: 'lotus-leaves-detail', name: '长叶', idle: 'sway', care: 0, area: 1, x: 55, y: 63, description: '荷叶圆圆的，有的浮在水面，有的由长长的叶柄托起来。' },
+      { id: 'lotus-flower', detailArt: 'lotus-flower-detail', name: '开花', idle: 'sway', care: 2, area: 1, x: 55, y: 63, description: '一根长花梗把荷花托出水面，花瓣围着黄色的花心。' },
+      { id: 'lotus-pod', detailArt: 'lotus-pod-detail', name: '莲蓬', idle: 'sway', care: 2, area: 1, x: 55, y: 63, description: '花瓣落后可以看到莲蓬。仔细找找，每个小孔里可以长出一颗种子。' },
     ],
   },
   {
     id: 'mallard', kind: 'animal', habitat: 'pond', name: '绿头鸭', price: 4,
     description: '绿头鸭有扁嘴和带蹼的脚，会在水面划行，也会到岸上休息。这里展示从小鸭长成成年雄鸭的路线。',
     stages: [
-      { id: 'duckling', name: '绒毛小鸭', idle: 'float', care: 0, area: 2, x: 25, y: 62, description: '小鸭身上有黄褐色的绒毛，脚趾之间的蹼帮助它划水。' },
-      { id: 'mallard', name: '成年绿头鸭', idle: 'step', care: 5, area: 2, x: 74, y: 65.7, growthDuration: 5600, description: '成年雄鸭有绿色的头、白色颈圈和橙色的脚，会在岸边用嘴整理羽毛。' },
+      { id: 'duckling', detailArt: 'duckling-detail', name: '绒毛小鸭', idle: 'float', care: 0, area: 2, x: 25, y: 62, description: '小鸭身上有黄褐色的绒毛，脚趾之间的蹼帮助它划水。' },
+      { id: 'mallard', detailArt: 'mallard-detail', name: '成年绿头鸭', idle: 'step', care: 5, area: 2, x: 74, y: 65.7, growthDuration: 5600, description: '成年雄鸭有绿色的头、白色颈圈和橙色的脚，会在岸边用嘴整理羽毛。' },
     ],
   },
   ...flowerFieldSpecies,

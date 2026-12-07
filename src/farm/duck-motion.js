@@ -3,18 +3,18 @@ import { publicAsset } from '../public-asset.js';
 export const ducklingArt = publicAsset('/farm/duckling.webp');
 export const mallardArt = publicAsset('/farm/mallard-gait.webp');
 
-export function ducklingPose() {
+export function ducklingPose(source = ducklingArt) {
   return `<svg class="farm-sprite" viewBox="0 0 396 402" aria-hidden="true">
     <ellipse class="farm-float-ripple" cx="190" cy="304" rx="91" ry="11"/>
     <svg class="farm-float-body" x="10" y="10" width="376" height="380" viewBox="0 0 376 380">
-      <image href="${ducklingArt}" width="958" height="380"/>
+      <image${source ? ` href="${source}"` : ''} width="958" height="380"/>
     </svg>
     <ellipse class="farm-float-ripple" cx="190" cy="309" rx="100" ry="12"/>
   </svg>`;
 }
 
-export function mallardPose() {
-  const image = `<image href="${mallardArt}" width="624" height="272"/>`;
+export function mallardPose(source = mallardArt) {
+  const image = `<image${source ? ` href="${source}"` : ''} width="624" height="272"/>`;
   return `<svg class="farm-sprite farm-mallard" viewBox="0 0 320 296" aria-hidden="true">
     <ellipse class="farm-mallard-shadow" cx="169" cy="273" rx="53" ry="6"/>
     <g class="farm-step-foot" data-step-side="far" style="--farm-step-origin: 166px 219px">

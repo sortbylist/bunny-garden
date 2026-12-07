@@ -6,12 +6,12 @@ import { icon } from '../icons.js';
 import { farmHabitats, farmHabitatById, farmSpecies, farmSpeciesById, farmCareLabel, farmCareCost, farmCareAnimationLead, farmGrowth, farmGrowthDuration, farmTotalCare } from './farm.js';
 import { frogPoses, frogPoseArt } from './frog-poses.js';
 import { ducklingArt, ducklingPose, mallardArt, mallardPose } from './duck-motion.js';
-import { createPanoramaLoader } from './farm-panorama.js';
+import { createFarmImageLoader } from './farm-image-loader.js';
 
 export const farmDebugEnabled = import.meta.env.DEV;
 
 const art = id => publicAsset(`/farm/${id}.webp`);
-const portrait = (stage, closeArt) => `<img src="${art(closeArt ? stage.sceneArt ?? stage.id : stage.id)}" alt="" draggable="false">`;
+const portrait = image => `<img${image ? ` src="${art(image)}"` : ''} alt="" draggable="false">`;
 const progressBar = (label, value, max) => `<progress aria-label="${label}" value="${value}" max="${max}"></progress>`;
 const noticeDuration = 3000;
 const guideStatuses = { all: '全部', available: '可领养', adopted: '已领养' };
@@ -94,7 +94,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   let carePosition = 0;
   let mapPosition = 0;
   const habitatPositions = new Map();
-  const panoramas = createPanoramaLoader();
+  const panoramas = createFarmImageLoader();
   const action = (name, label, symbol = '', className = 'farm-button', attributes = '') =>
     button(`farm-${name}`, label, symbol, className, attributes);
   const go = (name, id, label, symbol, className) =>
@@ -110,15 +110,16 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
   const careHasKeyboardFocus = () => document.activeElement?.matches(':focus-visible') && careControls()?.contains(document.activeElement);
   const resize = new ResizeObserver(() => { if (selectedId) placeCare(); });
 
-  function figure(stage, { closeArt = false } = {}) {
+  function figure(stage, { image = stage.id, deferArt = false } = {}) {
     const cutaway = stage.soil !== undefined;
     const sizing = stage.size || cutaway ? ` style="--form-size:${stage.size ?? 1};${cutaway ? `--soil-line:${stage.soil}%` : ''}"` : '';
     const attributes = `class="farm-figure${cutaway ? ' farm-cutaway' : ''}" data-form="${stage.id}"${stage.idle ? ` data-idle="${stage.idle}"` : ''}${stage.grounded ? ' data-grounded' : ''}${sizing}`;
-    if (stage.idle === 'tail') {
-      return `<farm-tadpole ${attributes}>${portrait(stage)}<canvas aria-hidden="true"></canvas></farm-tadpole>`;
+    if (stage.idle === 'tail' && !deferArt) {
+      return `<farm-tadpole ${attributes}>${portrait(stage.id)}<canvas aria-hidden="true"></canvas></farm-tadpole>`;
     }
-    const sheet = poseSheets[stage.id];
-    return `<span ${attributes}>${cutaway ? '<span class="farm-soil" aria-hidden="true"></span>' : ''}${sheet ? sheet.render() : portrait(stage, closeArt)}</span>`;
+    const sheet = deferArt && stage.detailArt ? undefined : poseSheets[stage.id];
+    const picture = sheet ? sheet.render(deferArt ? null : undefined) : portrait(deferArt ? null : image);
+    return `<span ${attributes}>${cutaway ? '<span class="farm-soil" aria-hidden="true"></span>' : ''}${picture}</span>`;
   }
 
   function dispose() {
@@ -215,7 +216,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     clearCare();
     show(habitatScene(habitat()));
     const viewport = strip();
-    stopPanorama = panoramas.show(viewport, art(habitat().scene));
+    stopPanorama = panoramas.showPanorama(viewport, art(habitat().scene));
     viewport.scrollLeft = habitatPositions.get(habitatId) ?? 0;
     bindResidentHover(viewport);
     let lastPosition = viewport.scrollLeft;
@@ -276,7 +277,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     const guideLabel = mature ? `aria-label="${name}，已完全长大，打开图鉴"` : '';
     const canCare = !unadopted && next?.care && !replay;
     const bodyLabel = unadopted ? `查看${name}的领养提示` : canCare ? `照料${name}` : `查看${name}的成长状态`;
-    const body = action('select-body', figure(stage, { closeArt: true }), '', 'farm-resident-body',
+    const body = action('select-body', figure(stage, { image: stage.sceneArt }), '', 'farm-resident-body',
       `data-id="${species.id}" aria-label="${bodyLabel}" ${canCare ? 'aria-expanded="false"' : ''} ${replay ? 'tabindex="-1"' : ''}`);
     return `<div class="farm-creature" data-id="${species.id}" data-stage="${stage.id}" ${unadopted ? 'data-unadopted' : ''} ${mature ? 'data-mature' : ''} ${waiting ? 'data-waiting' : ''} style="${creaturePosition(stage, entry)}">
       <div class="farm-actor">
@@ -622,13 +623,17 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       <div class="collection-body">
         <figure class="farm-observation-figure">
           <div class="farm-observation-frame">
-            <div class="farm-observation-viewport" role="region" aria-label="观察图片，放大后可拖动或用方向键查看" tabindex="0">
-              <div class="farm-observation-art farm-form-picture">${figure(stage, { closeArt: true })}</div>
+            <div class="farm-observation-image">
+              <div class="farm-observation-viewport" role="region" aria-label="观察图片，超出窗口时可拖动或用方向键查看" tabindex="0">
+                <div class="farm-observation-art farm-form-picture">${figure(stage, { deferArt: true })}</div>
+              </div>
             </div>
             <div class="farm-observation-controls" role="group" aria-label="图片缩放">
               <button type="button" class="icon-button" aria-label="缩小图片" data-zoom="-25" aria-disabled="true">−</button>
-              <output aria-label="当前缩放比例">100%</output>
-              <button type="button" class="icon-button" aria-label="放大图片" data-zoom="25" aria-disabled="false">+</button>
+              <output aria-label="相对于原图的缩放比例"></output>
+              <button type="button" class="icon-button" aria-label="放大图片" data-zoom="25" aria-disabled="true">+</button>
+              <button type="button" class="outline-button" data-observation-size="fit" aria-disabled="true">查看全图</button>
+              <button type="button" class="outline-button" data-observation-size="original" hidden>查看原图 100%</button>
             </div>
           </div>
           <figcaption>${stage.soil === undefined ? '放大示意' : '地下侧视 · 放大示意'}</figcaption>
@@ -636,35 +641,96 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
         <p class="farm-observation-description">${escape(stage.description)}</p>
       </div>`;
     const viewport = viewer.querySelector('.farm-observation-viewport');
+    const artwork = viewport.querySelector('.farm-observation-art');
+    const artworkFigure = artwork.firstElementChild;
+    const image = artworkFigure.querySelector('img');
+    const sprite = artworkFigure.querySelector('svg');
+    const observationImages = createFarmImageLoader();
     const controls = viewer.querySelector('.farm-observation-controls');
     const shrink = controls.querySelector('[data-zoom="-25"]');
     const enlarge = controls.querySelector('[data-zoom="25"]');
     const output = controls.querySelector('output');
-    const minZoom = 100;
+    const fit = controls.querySelector('[data-observation-size="fit"]');
+    const original = controls.querySelector('[data-observation-size="original"]');
     const maxZoom = 250;
-    let zoom = minZoom;
+    let zoom;
+    let fitZoom;
+    let followsFit = true;
+    let imageSize;
     let drag;
     let wheelDelta = 0;
     let lastWheelAt = 0;
-    function changeZoom(delta, anchorX = viewport.clientWidth / 2, anchorY = viewport.clientHeight / 2) {
-      const next = Math.max(minZoom, Math.min(maxZoom, zoom + delta));
-      if (next === zoom) return;
-      const pointX = (viewport.scrollLeft + anchorX) / viewport.scrollWidth;
-      const pointY = (viewport.scrollTop + anchorY) / viewport.scrollHeight;
-      zoom = next;
-      viewport.style.setProperty('--observation-zoom', `${zoom}%`);
-      viewport.toggleAttribute('data-zoomed', zoom > minZoom);
-      viewport.scrollLeft = pointX * viewport.scrollWidth - anchorX;
-      viewport.scrollTop = pointY * viewport.scrollHeight - anchorY;
-      output.value = `${zoom}%`;
-      shrink.setAttribute('aria-disabled', zoom === minZoom);
-      enlarge.setAttribute('aria-disabled', zoom === maxZoom);
+    const minZoom = () => Math.min(25, fitZoom);
+
+    function updatePanning() {
+      viewport.toggleAttribute('data-pannable',
+        viewport.scrollWidth > viewport.clientWidth || viewport.scrollHeight > viewport.clientHeight);
     }
+
+    function resizeArtwork(next) {
+      zoom = next;
+      artwork.style.width = `${imageSize.width * zoom / 100}px`;
+      artwork.style.height = `${imageSize.height * zoom / 100}px`;
+      output.value = `${Math.round(zoom)}%`;
+      shrink.setAttribute('aria-disabled', zoom === minZoom());
+      enlarge.setAttribute('aria-disabled', zoom === maxZoom);
+      fit.setAttribute('aria-disabled', zoom === fitZoom);
+      original.hidden = fitZoom === 100;
+      original.setAttribute('aria-disabled', zoom === 100);
+      updatePanning();
+    }
+
+    function updateFit() {
+      if (!imageSize) return;
+      const artworkPadding = parseFloat(getComputedStyle(artwork).paddingLeft);
+      const width = viewport.clientWidth - artworkPadding * 2;
+      const height = viewport.clientHeight - artworkPadding * 2;
+      if (width <= 0 || height <= 0) return;
+      fitZoom = Math.min(1, width / imageSize.width, height / imageSize.height) * 100;
+      resizeArtwork(followsFit ? fitZoom : Math.max(minZoom(), zoom));
+    }
+
+    function startObservation() {
+      if (!viewer.open) return;
+      const width = image?.naturalWidth ?? sprite?.viewBox.baseVal.width;
+      const height = image?.naturalHeight ?? sprite?.viewBox.baseVal.height;
+      if (!width || !height) return;
+      imageSize = { width, height };
+      updateFit();
+    }
+
+    function zoomAt(next, anchorX, anchorY) {
+      const frame = viewport.getBoundingClientRect();
+      const before = artworkFigure.getBoundingClientRect();
+      const x = anchorX ?? frame.left + frame.width / 2;
+      const y = anchorY ?? frame.top + frame.height / 2;
+      const pointX = (x - before.left) / before.width;
+      const pointY = (y - before.top) / before.height;
+      resizeArtwork(next);
+      const after = artworkFigure.getBoundingClientRect();
+      viewport.scrollBy(after.left + pointX * after.width - x, after.top + pointY * after.height - y);
+    }
+
+    function changeZoom(delta, anchorX, anchorY) {
+      if (!imageSize) return;
+      const next = Math.max(minZoom(), Math.min(maxZoom, zoom + delta));
+      if (next === zoom) return;
+      followsFit = next === fitZoom;
+      zoomAt(next, anchorX, anchorY);
+    }
+
     controls.addEventListener('click', event => {
       const control = event.target.closest('[data-zoom]');
       if (control) changeZoom(Number(control.dataset.zoom));
+      else if (imageSize && event.target === fit) {
+        followsFit = true;
+        resizeArtwork(fitZoom);
+      } else if (imageSize && event.target === original) {
+        followsFit = false;
+        zoomAt(100);
+      }
     });
-    viewer.querySelector('.farm-observation-frame').addEventListener('wheel', event => {
+    viewport.addEventListener('wheel', event => {
       if (event.ctrlKey || !event.deltaY) return;
       event.preventDefault();
       if (drag) return;
@@ -672,12 +738,11 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       lastWheelAt = event.timeStamp;
       wheelDelta += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
       if (Math.abs(wheelDelta) < 40) return;
-      const bounds = viewport.getBoundingClientRect();
-      changeZoom(-Math.sign(wheelDelta) * Number(enlarge.dataset.zoom), event.clientX - bounds.left, event.clientY - bounds.top);
+      changeZoom(-Math.sign(wheelDelta) * Number(enlarge.dataset.zoom), event.clientX, event.clientY);
       wheelDelta = 0;
     }, { passive: false });
     viewport.addEventListener('pointerdown', event => {
-      if (zoom === minZoom || !event.isPrimary || event.button !== 0) return;
+      if (!viewport.hasAttribute('data-pannable') || !event.isPrimary || event.button !== 0) return;
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
       viewport.setPointerCapture(event.pointerId);
       viewport.dataset.dragging = '';
@@ -695,7 +760,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       });
     }
     viewport.addEventListener('keydown', event => {
-      if (zoom === minZoom) return;
+      if (!viewport.hasAttribute('data-pannable')) return;
       const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       const direction = directions[event.key];
       if (!direction) return;
@@ -709,7 +774,11 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
         if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) viewer.close();
       }
     });
+    const observeViewport = new ResizeObserver(updateFit);
     viewer.addEventListener('close', () => {
+      stopLoading();
+      observationImages.clear();
+      observeViewport.disconnect();
       viewer.remove();
       observation = null;
       const replacement = fromScene ? sceneCreature(species.id)?.querySelector('.farm-observe') :
@@ -719,6 +788,21 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
     }, { once: true });
     document.body.append(viewer);
     viewer.showModal();
+    observeViewport.observe(viewport);
+    const source = stage.detailArt ? art(stage.detailArt) : stageArt(stage);
+    const stopLoading = observationImages.show(viewport, source, {
+      label: '观察图片',
+      className: 'farm-observation-status',
+      display: url => {
+        if (image) {
+          image.addEventListener('load', startObservation, { once: true });
+          image.src = url;
+        } else {
+          for (const part of sprite.querySelectorAll('image')) part.setAttribute('href', url);
+          startObservation();
+        }
+      },
+    });
   }
 
   function guideStage(species, stage, stageIndex, { adoption, index, progress }) {
@@ -966,7 +1050,7 @@ export function createFarmView({ button, escape, account, commit, motionEnabled,
       if (focus) target.focus({ preventScroll: true });
       scheduleAutomaticGrowth();
     };
-    const stopBackground = panoramas.show(viewport, art(entry.scene), () => {
+    const stopBackground = panoramas.showPanorama(viewport, art(entry.scene), () => {
       if (!canAnimate()) {
         restore();
         return;

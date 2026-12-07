@@ -143,7 +143,7 @@
   top: min(0px, calc((100cqh - 100cqw / var(--scene-ratio)) / 2));
   background: #d3e2cb var(--habitat-image, none) center / 100% 100% no-repeat;
 }
-.farm-panorama-status {
+.farm-image-status {
   position: absolute;
   z-index: 1;
   inset: 50% auto auto 50%;
@@ -156,9 +156,9 @@
   box-shadow: 0 4px 16px #293d3126;
   text-align: center;
 }
-.farm-panorama-status:not([hidden]) { display: grid; justify-items: center; gap: 8px; }
-.farm-panorama-status p { margin: 0; font-size: 14px; font-weight: 700; }
-.farm-panorama-progress:not([hidden]) {
+.farm-image-status:not([hidden]) { display: grid; justify-items: center; gap: 8px; }
+.farm-image-status p { margin: 0; font-size: 14px; font-weight: 700; }
+.farm-image-progress:not([hidden]) {
   display: flex;
   width: 100%;
   align-items: center;
@@ -168,8 +168,8 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.farm-panorama-progress progress { flex: 1; min-width: 0; accent-color: var(--farm-green); }
-.farm-panorama-progress span:empty { display: none; }
+.farm-image-progress progress { flex: 1; min-width: 0; height: 8px; accent-color: var(--farm-green); }
+.farm-image-progress span:empty { display: none; }
 .farm-scene-actions, .farm-scene-back, .farm-pan-hint {
   position: absolute;
   top: var(--farm-control-inset);
@@ -322,11 +322,17 @@
   --collection-width: 740px;
 }
 .farm-observation-figure { display: grid; gap: 8px; margin: 0; text-align: center; }
-.farm-observation-frame { position: relative; min-width: 0; }
+.farm-observation-frame { display: grid; gap: 8px; min-width: 0; }
+.farm-observation-image { position: relative; min-width: 0; }
+.farm-observation-status {
+  --farm-green: var(--ui-button-text);
+  --farm-paper: #fffdf9;
+  border-color: #eadfe6;
+}
 .farm-observation-viewport {
   display: flex;
   min-width: 0;
-  height: clamp(160px, min(60dvh, calc(85dvh - 160px)), 520px);
+  height: clamp(96px, min(60dvh, calc(85dvh - 242px)), 520px);
   overflow: hidden;
   scrollbar-width: none;
   user-select: none;
@@ -335,31 +341,28 @@
   border-radius: 16px;
   background: #fffaf8;
 }
-.farm-observation-viewport[data-zoomed] { cursor: grab; touch-action: none; }
+.farm-observation-viewport[data-pannable] { cursor: grab; touch-action: none; }
 .farm-observation-viewport[data-dragging] { cursor: grabbing; }
 .farm-observation-viewport:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .farm-observation-art {
   flex: none;
-  width: var(--observation-zoom, 100%);
-  height: var(--observation-zoom, 100%);
+  box-sizing: content-box;
+  width: 0;
+  height: 0;
   margin: auto;
   padding: 12px;
 }
-.farm-observation-art .farm-figure { min-height: 0; }
+.farm-observation .farm-observation-art > .farm-figure { width: 100%; min-height: 0; }
 .farm-observation-figure figcaption { color: var(--ui-feedback-text); font-size: 12px; text-align: start; }
 .farm-observation-controls {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px;
-  border: 1px solid #eadfe6;
-  border-radius: 14px;
-  background: #fffdf9;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .farm-observation-controls .icon-button { width: 44px; height: 44px; font-size: 22px; }
+.farm-observation-controls .outline-button { min-height: 44px; padding-inline: 8px; }
 .farm-observation-controls [aria-disabled="true"] { opacity: .5; cursor: default; }
 .farm-observation-controls output { min-width: 4ch; font-size: 13px; font-variant-numeric: tabular-nums; }
 .farm-observation-description { margin: 10px 0 0; font-size: 15px; line-height: 1.65; }

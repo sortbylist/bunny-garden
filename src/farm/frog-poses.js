@@ -9,11 +9,11 @@ const frames = [
   { name: 'flight', left: -9, top: 3, scale: 1.22 },
 ];
 
-export function frogPoses() {
+export function frogPoses(source = frogPoseArt) {
   return `<svg class="farm-sprite farm-pose farm-frog-pose" viewBox="0 0 355 278" aria-hidden="true">
     ${frames.map(({ name, left, top, scale }, index) =>
       `<svg class="farm-frog-frame" data-pose="${name}" x="${left}" y="${top}" width="${frameWidth * scale}" height="${frameHeight * scale}" viewBox="${index * frameWidth} 0 ${frameWidth} ${frameHeight}">
-        <image href="${frogPoseArt}" width="${sheetWidth}" height="${frameHeight}"/>
+        <image${source ? ` href="${source}"` : ''} width="${sheetWidth}" height="${frameHeight}"/>
       </svg>`,
     ).join('')}</svg>`;
 }

@@ -1,7 +1,7 @@
 const feedbackDelay = 1000;
 const stallTimeout = 60000;
 
-export function createPanoramaLoader() {
+export function createFarmImageLoader() {
   const loaded = new Map();
   const pending = new Map();
 
@@ -69,14 +69,13 @@ export function createPanoramaLoader() {
     };
   }
 
-  function show(viewport, source, ready) {
-    const panorama = viewport.querySelector('.farm-panorama');
+  function show(viewport, source, { label, className, display, ready }) {
     const status = document.createElement('div');
-    status.className = 'farm-panorama-status';
+    status.className = `farm-image-status ${className}`;
     status.hidden = true;
     status.innerHTML = `<p role="status"></p>
-      <div class="farm-panorama-progress">
-        <progress aria-label="栖息地画面加载进度" max="100"></progress>
+      <div class="farm-image-progress">
+        <progress aria-label="${label}加载进度" max="100"></progress>
         <span aria-hidden="true"></span>
       </div>
       <button type="button" class="farm-button" hidden>重试</button>`;
@@ -85,7 +84,6 @@ export function createPanoramaLoader() {
     const percentText = status.querySelector('span');
     const progressRow = progress.parentElement;
     const retry = status.querySelector('button');
-    const display = url => panorama.style.setProperty('--habitat-image', `url("${url}")`);
     const update = ({ url, failed, percent }) => {
       if (url) {
         clearTimeout(timer);
@@ -99,7 +97,7 @@ export function createPanoramaLoader() {
         status.hidden = false;
         progressRow.hidden = true;
         retry.hidden = false;
-        message.textContent = '栖息地画面加载失败';
+        message.textContent = `${label}加载失败`;
       } else {
         if (percent === undefined) progress.removeAttribute('value');
         else progress.value = percent;
@@ -116,7 +114,7 @@ export function createPanoramaLoader() {
       update({});
       timer = setTimeout(() => {
         status.hidden = false;
-        message.textContent = '正在加载栖息地画面';
+        message.textContent = `正在加载${label}`;
       }, feedbackDelay);
       unsubscribe = subscribe(source, update);
     };
@@ -139,10 +137,20 @@ export function createPanoramaLoader() {
     };
   }
 
+  function showPanorama(viewport, source, ready) {
+    const panorama = viewport.querySelector('.farm-panorama');
+    return show(viewport, source, {
+      label: '栖息地画面',
+      className: 'farm-panorama-status',
+      display: url => panorama.style.setProperty('--habitat-image', `url("${url}")`),
+      ready,
+    });
+  }
+
   function clear() {
     for (const url of loaded.values()) URL.revokeObjectURL(url);
     loaded.clear();
   }
 
-  return { show, clear };
+  return { show, showPanorama, clear };
 }
